@@ -22,6 +22,8 @@
 #      install; they are the release's two assets (until hg-657 Bash.exe and Bash.exe.sha256 were attached beside
 #      them). The installer's content follows Bash.exe: a publish whose Bash.exe the newest release already carries
 #      makes no release, so a change to the manifest, the start file or KNOWN_ISSUES.md alone ships with the next build;
+#      but a changed Wombat build (installer/wombat.build) makes one: the release text names it, and the newest release
+#      is "already carried" only when its text names this Bash.exe AND this Wombat build (the architect, 2026-11-28: yes);
 #   4. after the uploads, the installer is downloaded back from its public URL and must match its SHA-256 (one left on
 #      the release by an earlier run: the release's own .sha256), or exit 1;
 #   5. this machine's own install (~/.bash/bin) is upgraded by running the downloaded installer --silent (PATH: its
@@ -55,6 +57,7 @@ binrev=${stamp##* }
 [[ $binrev =~ ^[0-9]+$ ]] && [ "$binrev" -le "$rev" ] ||
 	die "dist/Bash.exe is rev $binrev, newer than the published rev $rev: a release carries a build of what it publishes (publish first)"
 sum=$(sha256sum < "$exe" | cut -c1-64)
+wbuild=$(head -1 "$root/installer/wombat.build" | tr -d '\r')   # the Wombat build the installer carries: a release is due when it changes too (the architect, 2026-11-28)
 work=$(mktemp -d) || die "mktemp failed"
 trap 'rm -rf "$work"' EXIT
 # 2b. the installer, from this same Bash.exe
@@ -63,8 +66,9 @@ bash "$root/tools/installer.sh" > "$work/installer.log" 2>&1 || { cat "$work/ins
 setup_sum=$(sha256sum < "$setup" | cut -c1-64)
 [ "$(cut -c1-64 "$setup.sha256")" = "$setup_sum" ] || die "$setup does not match its .sha256"
 grep -q "installer: payload from $stamp;" "$work/installer.log" || die "the installer was not built from $stamp"
-body=$(printf '%s\n\ncsharpBash-setup.exe installs %s (Native AOT, win-x64: one file, no .NET runtime needed; that Bash.exe'"'"'s SHA-256: %s): Bash.exe, sh.exe (a hard link to it) and the start file claude.cmd into %%USERPROFILE%%/.bash/bin, and this build'"'"'s KNOWN_ISSUES.md into %%USERPROFILE%%/.bash; it asks before adding that folder to PATH (default no).\nInstaller SHA-256: %s\n\nHow to use it with Claude Code: README.md.' \
+body=$(printf '%s\n\ncsharpBash-setup.exe installs %s (Native AOT, win-x64: one file, no .NET runtime needed; that Bash.exe'"'"'s SHA-256: %s): Bash.exe, sh.exe (a hard link to it), wombat.exe with git.exe a hard link to it (Wombat, a git-compatible tool for Windows) and the start file claude.cmd into %%USERPROFILE%%/.bash/bin; git'"'"'s settings for Wombat into %%USERPROFILE%%/.bash/etc; Wombat'"'"'s README and documents into %%USERPROFILE%%/.bash/wombat; and this build'"'"'s KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md into %%USERPROFILE%%/.bash; it asks before adding that folder to PATH (default no).\nInstaller SHA-256: %s\n\nHow to use it with Claude Code: README.md.' \
 	"$("$GIT" log -1 --format=%b HEAD)" "$stamp" "$sum" "$setup_sum")
+body+=$'\n\n'"Wombat in this installer: $wbuild."
 create=$(jq -n --arg t "$tag" --arg c "$head" --arg n "C#Bash hg rev $rev" --arg b "$body" \
 	'{tag_name: $t, target_commitish: $c, name: $n, body: $b, draft: false, prerelease: false}') || die "jq failed"
 if [ -n "$dry" ]; then
@@ -91,8 +95,8 @@ if [ "$code" = 404 ]; then
 	# GitHub's edge redirecting it to the PREVIOUS release's Bash.exe.sha256 for a while after hg-600 (2026-11-01).
 	# The newest release's TEXT names its Bash.exe's SHA-256 (every release's has, hg-657's and before as "SHA-256: <sum>")
 	newest=$(curl -s "https://api.github.com/repos/$REPO/releases/latest" | jq -r '.body // empty')
-	if [ -n "$newest" ] && grep -qF "$sum" <<< "$newest"; then
-		echo "release: the newest release already carries this Bash.exe ($stamp, SHA-256 $sum): no release for $tag"
+	if [ -n "$newest" ] && grep -qF "$sum" <<< "$newest" && grep -qF "$wbuild" <<< "$newest"; then
+		echo "release: the newest release already carries this Bash.exe ($stamp, SHA-256 $sum) and $wbuild: no release for $tag"
 		exit 0
 	fi
 	split "$(api POST "https://api.github.com/repos/$REPO/releases" -H 'Content-Type: application/json' --data-binary "$create")"

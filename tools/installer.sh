@@ -77,7 +77,7 @@ printf '[core]\n\tsymlinks = false\n' > "$payload/gitconfig" || die "cannot stag
 mkdir -p "$payload/wombat/docs" || die "cannot make $payload/wombat/docs"
 for f in KNOWN_ISSUES.md KNOWN_LIMITATIONS.md docs/USING.md README.md; do cp "$W/$f" "$payload/wombat/$f" || die "cannot stage Wombat's $f"; done
 sed "s/@VERSION@/$ver (hg $rev)/" "$root/installer/csharpBash.json" > "$out/csharpBash.json" || die "cannot write the manifest"
-echo "installer: payload from $stamp and $wbuild; product version $ver (hg $rev)"
+echo "installer: payload from $stamp; $wbuild; product version $ver (hg $rev)"   # release.sh matches "payload from <stamp>;"
 
 # 2. validate and build, the release gate
 "$IG" validate "$out/csharpBash.json" --payload "$payload" --release || die "InstallGen refused the manifest"

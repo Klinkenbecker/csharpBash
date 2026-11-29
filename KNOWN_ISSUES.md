@@ -15,6 +15,25 @@ Report a new issue, with the build, as a GitHub issue.
   and `cal --bogus` all print this month, status 0. util-linux cal prints the whole year for the first two and refuses
   an unknown option (not compared here: this machine has no other cal). Until fixed: `cal MONTH YEAR`.
 
+## Requested, not built yet
+
+Things C#Bash does not do yet that have been asked for, with how often, and the way until then. An entry moves to
+the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it is decided against.
+
+- **`sed`'s `e` command** (asked for once, 2026-11-27). `sed '/b/e echo X'` (run a command and print its output before
+  the line) and `e` alone (run the line as a command), as GNU sed 4.8 does (`a`, `X`, `b`). C#Bash's `sed` hands them
+  on to the next `sed` on PATH, as it does any command it lacks; an older `sed` there may lack `-i` or `e` itself, and
+  a script such as `/b/e ...` reaches a Windows program converted as a path (KNOWN_LIMITATIONS, "A Windows program
+  gets MSYS-form paths converted"). Until then: insert text with `r file` or `i\`.
+- **`BASH_EXECUTION_STRING`** (noticed missing 2026-11-22, asked for 2026-11-25): bash sets it to the text given with `-c`;
+  C#Bash leaves it unset, so a command cannot read back exactly how it was started. Until then: none.
+- **jq's `def` and `foreach` in the in-process jq** (asked for by 2026-11-07, and again 2026-11-17): today they go to a full jq through
+  the fallback chain (WSL's, when the chain has it; KNOWN_LIMITATIONS has the way without one).
+- **jq's `todate` in the in-process jq** (asked for once, 2026-11-26): epoch seconds as an ISO time. Today it goes to
+  a full jq through the fallback chain.
+- **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
+  available (KNOWN_LIMITATIONS, "Not available").
+
 ## Fixed in build 999 (first released as hg-1001), since hg-905 (build 885)
 
 - **999:** `tr` read an option after its first operand (found 2026-11-27): `tr a -d` deleted `a`, where GNU's maps it to

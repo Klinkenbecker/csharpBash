@@ -15242,3 +15242,40 @@ a second release of the same build ("Fixed in build 999 (first released as hg-10
 that is 999, run this morning, and Bash.exe is unchanged; the quiet requests existed only for the benchmark, so they
 were skipped and he is told. wombat-3a's note (dist/Bash.exe by path looks in its own folder first, not a scratch
 .bash/bin) is the designed order.
+
+## 2026-11-27 -- STOPPED (a conflict, his to settle): pushed hg 1016, but release.sh made no release
+**Status:** AWAITING HIM. publish.sh: console suite 338/0; GitHub main = git ab42788 = hg 1016; then the release failed
+on installer.sh's report line (reworded to name Wombat's build, so release.sh's check `payload from <stamp>;` missed):
+fixed (the semicolon back after the stamp) and release.sh's description now lists Wombat's pair, etc/, .bash/wombat and
+both KNOWN_ files; a dry run passed (hg-1016, installer SHA-256 49aafd2f...). The real retry: "the newest release
+already carries this Bash.exe (...999...): no release for hg-1016": release.sh releases only when Bash.exe changes, and
+this release changes only the installer's payload (Wombat 185). **Live inconsistency:** GitHub main's README (hg 1016)
+says the installer includes Wombat; releases/latest (hg-1001) does not. This machine's install: ~/.bash/bin has the
+185 pair (hand swap); ~/.bash/wombat is absent (no installer run since).
+**[CLAUDE] position, for his word:** extend release.sh's guard: a release is also due when the installer's payload
+differs from the newest release's (here Wombat's pin), so it still never re-releases an identical installer; the
+other way, a new Bash.exe build, would need a deploy and a fresh benchmark on a quiet machine for no C#Bash change.
+Falsifier: he wants a release only for a C#Bash change, then main's README goes back to hg-1001's words until one.
+
+## 2026-11-28 -- RULED (the architect): feature requests live in KNOWN_ISSUES, in a section of their own
+**Status:** Active. His question *"should it be in DICISIONS or KNOWN_ISSUES in its own section?"*, Claude's
+recommendation (KNOWN_ISSUES: his 2026-11-17 rule that every report enters KNOWN_ISSUES; DECISIONS is append-only and
+holds decisions, a request's count changes; the count is what he chooses features by and can be shown without names;
+the lifecycle stays in the two user files: requested, then fixed, or KNOWN_LIMITATIONS "Not available" if decided
+against; falsifier: a published KNOWN_ISSUES showing only wrong answers), and the whole features list moved with it;
+his answer: *"yes"*. Done: KNOWN_ISSUES gains "Requested, not built yet" (sed's e, moved out of "Open";
+BASH_EXECUTION_STRING; jq def and foreach; jq todate; coproc), each with dates of asking and the way until then, no
+names. [CLAUDE] Counts corrected while moving: BASH_EXECUTION_STRING was noticed missing 2026-11-22 and asked for
+2026-11-25 (one ask, not two); jq def asked for by 2026-11-07 and again 2026-11-17, whether that is "the second
+request" of the 2026-11-07 deferral is still his (A3). The anchor's features list now points there; the Wombat-swap
+contract tool stays internal in the anchor.
+
+## 2026-11-28 -- RULED (the architect: "yes"): a changed Wombat build makes a release; release.sh extended
+**Status:** Active. Extends the 2026-10-29 rule (the Releases page lists builds, not publishes). Put to him: "Should I
+extend the guard and release hg-1016?" ([CLAUDE] position: a release is also due when the installer's payload differs
+from the newest release's; falsifier: releases only for a C#Bash change). His answer: *"yes"*. **Built:** release.sh
+reads installer/wombat.build; the release text ends "Wombat in this installer: <line>"; the guard skips only when the
+newest release's text names this Bash.exe's SHA-256 AND this Wombat build (hg-1001's names none, so the next release
+goes out). [CLAUDE] Released as the tip, not hg-1016: release.sh builds the installer from the working tree (hg 1019+,
+with KNOWN_ISSUES' new Requested section), so a release tagged hg-1016 would carry newer files than its tag; publish.sh
+pushes the tip and releases it under its own number (the benchmark gate still passes: build 999).

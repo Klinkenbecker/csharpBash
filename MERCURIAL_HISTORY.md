@@ -12,11 +12,15 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1017 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1021 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1020 | 2026-11-28 | RULED (his yes): a changed Wombat build makes a release: release.sh names the Wombat build in the release text and skips only when the newest release names both; DECISIONS; anchor |
+| 1019 | 2026-11-28 | RULED (his yes): feature requests live in KNOWN_ISSUES 'Requested, not built yet' (sed e moved from Open; BASH_EXECUTION_STRING; jq def/foreach; jq todate; coproc), counts and dates, no names; anchor points there; DECISIONS |
+| 1018 | 2026-11-27 | KNOWN_ISSUES + bugs list (21): sed's e command not built in (handed on; the /b/... conversion is PortableGit's bash's too); anchor |
+| 1017 | 2026-11-27 | STOPPED: pushed hg 1016 but no release (release.sh releases only on a changed Bash.exe); installer.sh's report line fixed for release.sh's check; release.sh's description lists Wombat; DECISIONS; anchor |
 | 1016 | 2026-11-27 | BUILT for the publish: Wombat 185 as wombat.exe with git.exe a hard link (installer: source, manifest link, README, sandbox checks; pin 185); README names the pair; KNOWN_ISSUES heading for a second release of build 999; ~/.bash/bin swapped (records); DECISIONS |
 | 1015 | 2026-11-27 | GREENLIT (his): publish when Wombat's next build arrives (read as the build after 127); the steps; anchor refreshed |
 | 1014 | 2026-11-27 | README Trademark note: every Git marked (wombat-3a's correction under his rule; his 'whatever is correct' on the exception); DECISIONS |
