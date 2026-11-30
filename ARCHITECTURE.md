@@ -18,7 +18,7 @@ bashisms (`[[ ]]`, indexed & associative arrays, `local`, arithmetic expansion, 
 expansion), and ships an in-process implementation of the common AT&T System V command set so
 everyday scripts run without paying Windows' process-spawn cost.
 
-Non-goals: full bash 5.x fidelity (no `coproc`; process substitution only as `<()` by a temp file, not streamed, §10), no true
+Non-goals: full bash 5.x fidelity (process substitution only as `<()` by a temp file, not streamed, §10), no true
 job-control process groups, no real Unix VFS. See [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md)
 §"Out of Scope" for the live list, and §9 below for the platform divergences that follow from
 "no `fork()`".
@@ -333,10 +333,13 @@ Two model points:
   (rev 503), its commands on /dev/null so they cannot eat the items to come.
 - **Loud, never silent.** Every tool parses its options with the
   strict `Opts` parser; an option or construct it does not implement raises
-  `UnsupportedOptionException`. `Builtins.TryExecute` then re-runs the command through a PATH
-  external of the same name if one resolves, otherwise reports the option and exits 2.
+  `UnsupportedOptionException`. `Builtins.TryExecute` then hands the command on along the fallback
+  chain (the configured folders, PATH, WSL: `Fallbacks`) to a program of the same name if one
+  resolves, otherwise reports the option and exits 2. An option no version of any tool has (a short
+  option that is no ASCII letter or digit; unzip excepted) is refused in GNU's words and status,
+  never handed on (`NoVersionHas`, `RefuseInvalidOption`).
   `BASH_COREUTILS=builtin` forbids the fall-through, `=external` prefers the external whenever
-  one exists. A PATH that lacks the tool therefore fails visibly instead of returning a wrong
+  one exists. A chain that lacks the tool therefore fails visibly instead of returning a wrong
   answer.
 - **awk is an interpreter of a contract, not a port.** The lexer decides regex-vs-division by the previous
   token, the parser is a small recursive descent to an AST, and values carry awk's
@@ -483,7 +486,7 @@ The interactive subsystem lives in `IO/`:
 - **`History`** — persisted to `~/.bash_history`, ignoring consecutive duplicates, bounded by
   `HISTSIZE`.
 - **`CompletionEngine`** — command/file/variable completion.
-- **`PromptExpander`** — `PS1`/`PS2` escape and parameter expansion.
+- **`PromptExpander`** — prompt escapes, decoded for the shell's own expansion of PS1, PS2, PS4 and `${x@P}`.
 
 `Program.cs` orchestrates **invocation and startup**: it parses flags (`-c`, a script path,
 `-l`/`--login`, `-i`, `--norc`, `--noprofile`, `--rcfile`), then dispatches to one of three

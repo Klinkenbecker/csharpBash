@@ -50,3 +50,11 @@ dd rc=1: dd: invalid option -- '%'|Try 'dd --help' for more information.|
 iconv rc=64: iconv: invalid option -- '%'|Try `iconv --help' or `iconv --usage' for more information.|
 sed rc=1: sed: invalid option -- '%'|Usage: sed [OPTION]... {script-only-if-no-other-script} [input-file]...|
 xargs rc=1: xargs: invalid option -- '%'|Try 'xargs --help' for more information.|
+== an option that is "-"
+grep rc=2: grep: invalid option -- '-'|Usage: grep [OPTION]... PATTERNS [FILE]...|
+sort rc=2: sort: invalid option -- '-'|Try 'sort --help' for more information.|
+ls rc=2: ls: invalid option -- '-'|Try 'ls --help' for more information.|
+wc rc=1: wc: invalid option -- '-'|Try 'wc --help' for more information.|
+cat rc=1: cat: invalid option -- '-'|Try 'cat --help' for more information.|
+uniq rc=1: uniq: invalid option -- '-'|Try 'uniq --help' for more information.|
+cut rc=1: cut: invalid option -- '-'|Try 'cut --help' for more information.|

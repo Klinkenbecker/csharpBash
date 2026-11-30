@@ -751,7 +751,7 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 			return elems is not null ? string.Join(" ", elems.Select(Apply)) : Apply(ValueOf());
 			}
 
-		// ${x@Q} ${x@U} ${x@u} ${x@L} ${x@E} ${x@a} ${x@A}
+		// ${x@Q} ${x@U} ${x@u} ${x@L} ${x@E} ${x@P} ${x@a} ${x@A}
 		if (op[0] == '@' && op.Length == 2)
 			{
 			string Xf(string s) => op[1] switch
@@ -760,7 +760,8 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 				'U' => s.ToUpperInvariant(),
 				'u' => s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s,
 				'L' => s.ToLowerInvariant(),
-				'E' => s,
+				'E' => Bash.Lexer.Lexer.DecodeAnsiC(s),   // as $'...' (it returned the value as it was: bugs list 25)
+				'P' => _eval.ExpandPrompt(s),   // as a prompt string; it returned the value as it was (bugs list 24)
 				'a' => Attrs(name),
 				'A' => $"{name}={QuoteForQ(s)}",
 				_   => s,
@@ -801,7 +802,6 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 		}
 
 	private string QuoteForQ(string s) => s.Length == 0 ? "''" : "'" + s.Replace("'", "'\\''") + "'";
-
 	/// <summary>The word of `${x:-word}` / `${x:=word}` / `${x:+word}` / `${x:?word}` as ONE string
 	/// (an assignment value, `:=`, `?`'s message, any string context): tilde, parameter, command
 	/// and arithmetic expansion and quote removal, the word's own blanks kept, nothing split or

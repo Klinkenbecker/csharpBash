@@ -4,10 +4,11 @@ namespace Bash.Evaluator;
 /// Raised by an in-process coreutil for an option (or option value) it does not
 /// implement. The dispatcher applies DECISIONS 2026-09-04 #2: fall through to a PATH
 /// external of the same name when one exists, otherwise fail loudly with exit 2.
-/// Never silently ignore.
+/// Never silently ignore. A short option arrives as `-` and its character, so the message drops that one dash only:
+/// the option `-` itself keeps its character (`-- '-'`, as GNU's).
 /// </summary>
 public sealed class UnsupportedOptionException(string tool, string option, string? reason = null)
-	: Exception(reason is null ? $"{tool}: invalid option -- '{option.TrimStart('-')}'" : $"{tool}: {option}: {reason}")
+	: Exception(reason is null ? $"{tool}: invalid option -- '{(option.Length == 2 && option[0] == '-' ? option[1..] : option.TrimStart('-'))}'" : $"{tool}: {option}: {reason}")
 	{
 	public string Tool { get; } = tool;
 	public string Option { get; } = option;

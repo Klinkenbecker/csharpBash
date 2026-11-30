@@ -28,18 +28,21 @@
 #   4. git stages EXACTLY hg's tracked files (those .gitignore does not exclude), the two history files
 #      and deletions; any other untracked file is listed and never added;
 #   5. commit with the message file; push with the token as an http.extraHeader given on the command
-#      line only (git 2.28 here: its credential prompt needs /dev/tty and it predates GIT_CONFIG_COUNT),
+#      line only (the form measured 2026-09-14 on git 2.28, whose credential prompt needed /dev/tty and which predates
+#      GIT_CONFIG_COUNT; it still works on the PortableGit 2.56 named below, so it stayed),
 #      output masked; then the header must be absent from git config and the remote main must be HEAD;
-#   6. tools/release.sh: GitHub release hg-<tip> with the installer built from the deployed dist/Bash.exe and its
-#      SHA-256, downloaded back and checked (2026-10-29, the installer plan's phase 1; the token on curl's stdin, never a
-#      command line). Bash.exe alone is no longer an asset (the architect, 2026-11-07).
+#   6. tools/release.sh: GitHub release hg-<tip>, its assets the installer csharpBash-setup.exe, built from the deployed
+#      dist/Bash.exe, and its .sha256, downloaded back and checked (2026-10-29, the installer plan's phase 1; the token on
+#      curl's stdin, never a command line); made only when the newest release lacks this Bash.exe or this Wombat build
+#      (installer/wombat.build). Bash.exe alone is no longer an asset (the architect, 2026-11-07).
 # The token is briefly visible on git's command line to processes of the same user.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 die() { echo "publish: $*" >&2; exit 2; }
-# Git is configured, never searched for: it is on no PATH (the architect, 2026-10-19: Git is reached nowhere but
-# here and in the benchmark). The same git.exe this script used from PATH until then.
+# git (PortableGit) is configured, never searched for: it is reached by path here, in tools/release.sh and in the
+# benchmark (the architect, 2026-10-19, before release.sh: here and in the benchmark only). The same git.exe this script
+# used from PATH until then. Wombat's git.exe comes first on a C#Bash session's PATH, but these scripts do not use it.
 GIT=F:/Tools/PortableGit/bin/git.exe
 [ -x "$GIT" ] || die "Git not found at $GIT (configured at the top of this script)"
 [ $# -eq 2 ] || die "usage: tools/publish.sh <message-file> <token-file>"
@@ -105,6 +108,7 @@ remote=$("$GIT" ls-remote origin refs/heads/main | cut -f1)
 [ "$remote" = "$head" ] || die "the push did not land: remote main is $remote, HEAD is $head"
 echo "publish: GitHub main = git $("$GIT" rev-parse --short HEAD) = hg rev $tip"
 
-# 6. the release: the deployed Bash.exe and its SHA-256 attached to GitHub release hg-<tip> (docs/installer-plan.md,
-#    phase 1); its own contract tool, so a release that fails after the push above can be retried alone
+# 6. the release: the installer built from the deployed Bash.exe, and its .sha256, attached to GitHub release hg-<tip>
+#    (docs/installer-plan.md, phase 1), made only when the newest release lacks this Bash.exe or this Wombat build; its
+#    own contract tool, so a release that fails after the push above can be retried alone
 bash "$root/tools/release.sh" "$tokfile" || die "pushed, but the release failed: retry with 'bash tools/release.sh <token-file>'"

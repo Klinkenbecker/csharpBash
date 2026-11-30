@@ -712,32 +712,116 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		throw new ExitException(code);
 		}
 
-	// cal: current month (no args) or a given `month year` (2 args). Whole-year not supported.
+	// cal, as Ubuntu 22.04's (ncal 12.1.7 in cal mode, the reference ruled 2026-11-27; bugs list 9, measured 2026-11-29):
+	// `cal`, `cal MONTH YEAR`, `cal YEAR` and `-y` (the whole year), `-3` (the months around one), `-1`; a month is 22
+	// columns (20 and two spaces) with six week rows; cal-mode options C#Bash lacks (-j -m -A -B -d) are handed on; any
+	// other option is refused with ncal's usage, status 64 (it printed this month for anything, status 0).
+	private static readonly string[] CalUsage =
+		[
+		"Usage: cal [general options] [-jy] [[month] year]",
+		"       cal [general options] [-j] [-m month] [year]",
+		"       ncal -C [general options] [-jy] [[month] year]",
+		"       ncal -C [general options] [-j] [-m month] [year]",
+		"       ncal [general options] [-bhJjpwySM] [-H yyyy-mm-dd] [-s country_code] [-W number of days] [[month] year]",
+		"       ncal [general options] [-Jeo] [year]",
+		"General options: [-31] [-A months] [-B months] [-d yyyy-mm]",
+		];
+
 	private static int Cal(List<string> args)
 		{
-		var nums = args.Where(a => int.TryParse(a, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _)).Select(a => int.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+		bool wholeYear = false, three = false;
+		var ops = new List<string>();
+		foreach (var a in args)
+			{
+			if (a.Length < 2 || a[0] != '-') { ops.Add(a); continue; }   // -3 and -1 are options
+			for (int k = 1; k < a.Length; k++)
+				{
+				char c = a[k];
+				if (c == 'y') wholeYear = true;
+				else if (c == '3') three = true;
+				else if (c == '1') three = false;
+				else if (c is 'j' or 'm' or 'A' or 'B' or 'd') throw new UnsupportedOptionException("cal", "-" + c);
+				else
+					{
+					if (c != 'h') Console.Error.WriteLine($"cal: invalid option -- '{c}'");
+					foreach (var u in CalUsage) Console.Error.WriteLine(u);
+					return 64;
+					}
+				}
+			}
 		var now = DateTime.Now;
 		int month = now.Month, year = now.Year;
-		if (nums.Count >= 2) { month = nums[0]; year = nums[1]; }
-		if (month < 1 || month > 12) { Console.Error.WriteLine("cal: invalid month"); return 1; }
-
-		var first = new DateTime(year, month, 1);
-		int days = DateTime.DaysInMonth(year, month);
-		int startCol = (int)first.DayOfWeek;   // Sunday = 0
-		string title = $"{first:MMMM} {year}";
-		int pad = Math.Max(0, (20 - title.Length) / 2);
-		Console.WriteLine(new string(' ', pad) + title);
-		Console.WriteLine("Su Mo Tu We Th Fr Sa");
-		var sb = new System.Text.StringBuilder();
-		for (int i = 0; i < startCol; i++) sb.Append("   ");
-		for (int day = 1; day <= days; day++)
+		static bool Year(string s, out int y) => int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out y) && y is >= 1 and <= 9999;
+		if (ops.Count == 1)
 			{
-			sb.Append($"{day,2}");
-			if ((startCol + day - 1) % 7 == 6) { Console.WriteLine(sb.ToString()); sb.Clear(); }
-			else sb.Append(' ');
+			if (!Year(ops[0], out year)) { Console.Error.WriteLine($"cal: year `{ops[0]}' not in range 1..9999"); return 64; }
+			wholeYear = !three;
 			}
-		if (sb.Length > 0) Console.WriteLine(sb.ToString().TrimEnd());
+		else if (ops.Count >= 2)
+			{
+			if (!CalMonth(ops[0], out month)) { Console.Error.WriteLine($"cal: {ops[0]} is neither a month number (1..12) nor a name"); return 64; }
+			if (!Year(ops[1], out year)) { Console.Error.WriteLine($"cal: year `{ops[1]}' not in range 1..9999"); return 64; }
+			}
+		var o = Console.Out;
+		if (wholeYear)
+			{
+			o.WriteLine(new string(' ', (60 - year.ToString(System.Globalization.CultureInfo.InvariantCulture).Length) / 2) + year);
+			for (int row = 0; row < 4; row++)
+				{
+				if (row > 0) o.WriteLine();
+				CalRow(o, [(year, row * 3 + 1), (year, row * 3 + 2), (year, row * 3 + 3)], withYear: false);
+				}
+			return 0;
+			}
+		if (three)
+			{
+			var mid = new DateTime(year, month, 1);
+			var (p, n) = (mid.AddMonths(-1), mid.AddMonths(1));
+			o.WriteLine(new string(' ', (60 - year.ToString(System.Globalization.CultureInfo.InvariantCulture).Length) / 2) + year);
+			CalRow(o, [(p.Year, p.Month), (year, month), (n.Year, n.Month)], withYear: false);
+			return 0;
+			}
+		CalRow(o, [(year, month)], withYear: true);
 		return 0;
+		}
+
+	/// <summary>A month number 1..12, or an English month name or its first three letters, any case.</summary>
+	private static bool CalMonth(string s, out int month)
+		{
+		if (int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out month)) return month is >= 1 and <= 12;
+		var names = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+		for (int i = 0; i < 12; i++)
+			if (s.Length >= 3 && names[i].StartsWith(s, StringComparison.OrdinalIgnoreCase)) { month = i + 1; return true; }
+		month = 0; return false;
+		}
+
+	/// <summary>Months side by side, each 22 columns: its title (centered in 20, with the year for a lone month), the
+	/// weekday line, six week rows.</summary>
+	private static void CalRow(TextWriter o, (int Year, int Month)[] months, bool withYear)
+		{
+		var lines = new System.Text.StringBuilder[8];
+		for (int l = 0; l < 8; l++) lines[l] = new System.Text.StringBuilder();
+		foreach (var (y, m) in months)
+			{
+			var first = new DateTime(y, m, 1);
+			string name = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames[m - 1];
+			string title = withYear ? $"{name} {y}" : name;
+			lines[0].Append((new string(' ', (20 - title.Length) / 2) + title).PadRight(22));
+			lines[1].Append("Su Mo Tu We Th Fr Sa  ");
+			int start = (int)first.DayOfWeek, days = DateTime.DaysInMonth(y, m);
+			for (int w = 0; w < 6; w++)
+				{
+				var week = new System.Text.StringBuilder();
+				for (int d = 0; d < 7; d++)
+					{
+					int day = w * 7 + d - start + 1;
+					week.Append(day >= 1 && day <= days ? day.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(2) : "  ");
+					if (d < 6) week.Append(' ');
+					}
+				lines[2 + w].Append(week.Append("  "));
+				}
+			}
+		foreach (var l in lines) o.WriteLine(l.ToString());
 		}
 
 	// ── job control ─────────────────────────────────────────────────────────────

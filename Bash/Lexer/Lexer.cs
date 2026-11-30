@@ -46,6 +46,20 @@ public sealed class Lexer
 		_col  = 1;
 		}
 
+	/// <summary>A string's backslash escapes decoded as `$'...'` decodes them, by the same code: `${x@E}`
+	/// (2026-11-29, bugs list 25).</summary>
+	public static string DecodeAnsiC(string s)
+		{
+		var lx = new Lexer(s);
+		var sb = new System.Text.StringBuilder();
+		while (lx._pos < s.Length)
+			{
+			if (lx.Peek() == '\\' && lx._pos + 1 < s.Length) { lx.Advance(); sb.Append(lx.ConsumeAnsiEscape(inQuote: false)); }
+			else sb.Append(lx.Advance());
+			}
+		return sb.ToString();
+		}
+
 	/// <summary>The source text being tokenized (the parser slices function definitions from it).</summary>
 	public string Source => _src;
 
@@ -426,10 +440,18 @@ public sealed class Lexer
 		return Make(TokenType.Dollar, "$", startLine, startCol);
 		}
 
-	private char ConsumeAnsiEscape()
+	// `inQuote`: inside $'...', where a `'` always ends the string (bash finds the end before decoding), so `\c` before
+	// it, or at the end, stays the two characters `\c`, as GNU's; ${x@E} decodes a value with no closing quote
+	private string ConsumeAnsiEscape(bool inQuote = true)
 		{
 		char c = Advance();
-		return c switch
+		if (c == 'c')   // `\cX` is control-X, `\c?` DEL (it was `cX`: 2026-11-29, bugs list 26)
+			{
+			if (_pos >= _src.Length || (inQuote && Peek() == '\'')) return "\\c";
+			char x = Advance();
+			return ((char)(x == '?' ? 0x7f : char.ToUpperInvariant(x) & 0x1f)).ToString();
+			}
+		return (c switch
 			{
 			'a'        => '\a',
 			'b'        => '\b',
@@ -450,7 +472,7 @@ public sealed class Lexer
 			'U'        => (char)ConsumeHexEscape(8),
 			>= '0' and <= '7' => Bash.Evaluator.ShellEncoding.ByteChar(ConsumeOctalEscape(c)),
 			_          => c
-			};
+			}).ToString();
 		}
 
 	private int ConsumeHexEscape(int maxDigits)

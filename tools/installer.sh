@@ -5,9 +5,9 @@
 #
 # A CONTRACT TOOL. It runs one way:
 #   1. the payload, staged in dist.installer/payload (ignored): dist/Bash.exe, installer/claude.cmd with CRLF line
-#      ends (the start file, cmd's own format), and KNOWN_ISSUES.md with its "This copy" line naming the build (for
-#      %USERPROFILE%/.bash, beside unserviced.jsonl; 2026-11-07); Wombat's deploy/git.exe (the build installer/wombat.build
-#      names, refused otherwise), etc/gitconfig and an empty etc/gitattributes, Wombat's three user files for
+#      ends (the start file, cmd's own format), and KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md, each with its "This copy" line naming the build (for
+#      %USERPROFILE%/.bash, beside unserviced.jsonl; 2026-11-07); Wombat's deploy/wombat.exe (git.exe made a hard link to it by the installer; the build installer/wombat.build
+#      names, refused otherwise), etc/gitconfig and an empty etc/gitattributes, Wombat's four user files (README.md, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, docs/USING.md) for
 #      %USERPROFILE%/.bash/wombat (2026-11-27); the manifest installer/csharpBash.json with @VERSION@ written from
 #      dist/Bash.exe's stamp ("1.0.0 (hg N)");
 #   2. InstallGen (specification 2; its location from INSTALLGEN or tools/installgen.path, never written here) validates and builds with --release,
@@ -16,17 +16,19 @@
 #   3. the installer proves itself: a silent install into dist.installer/sandbox through a test-redirection file
 #      (home sent there, PATH skipped; nothing outside the sandbox is touched), then: exit 0; Bash.exe reports the
 #      deployed stamp; sh.exe is the same file (`-ef`, C#Bash 579+) and the report says "hard link to Bash.exe
-#      (confirmed)"; claude.cmd is the start file, byte for byte; KNOWN_ISSUES.md is the staged one, in the home folder;
-#      git.exe reports the pinned Wombat build; etc/gitconfig, etc/gitattributes and wombat/ are the staged ones;
+#      (confirmed)"; claude.cmd is the start file, byte for byte; KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md are the
+#      staged ones, in the home folder; git.exe reports the pinned Wombat build and is the same file as wombat.exe, the
+#      report saying "hard link to wombat.exe (confirmed)"; etc/gitconfig is the staged bytes, etc/gitattributes is
+#      empty, and the wombat/ files are the staged ones;
 #   4. installer/try-install.cmd (CRLF) beside the installer: a REAL install from a Command Prompt, then its checks.
-# What it does not do: release it. The architect, 2026-11-01: "We're not shipping until I say so." tools/release.sh
-# does not attach it until he does.
+# What it does not do: release it. tools/release.sh does: the installer is the release's asset (shipped from
+# 2026-11-01).
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 die() { echo "installer: $*" >&2; exit 2; }
 [[ $root == [A-Za-z]:/* ]] || die "the repository's path is '$root', not a drive path (X:/...): run this in C#Bash"
-# InstallGen's location belongs to this machine, so no published file names it: INSTALLGEN in the environment, or the
+# InstallGen's location belongs to this machine, so no user document names it: INSTALLGEN in the environment, or the
 # one line in tools/installgen.path (ignored by hg and git; the architect, 2026-11-01)
 IG=${INSTALLGEN:-}
 [ -n "$IG" ] || { [ -f "$root/tools/installgen.path" ] && IG=$(head -1 "$root/tools/installgen.path" | tr -d '\r'); }
@@ -34,8 +36,8 @@ IG=${INSTALLGEN:-}
 [ -x "$IG" ] || die "InstallGen not found at $IG (from INSTALLGEN or tools/installgen.path)"
 # Wombat's git.exe ships too (the architect, 2026-11-27: "IT SHIPS IN THE INSTALLER, IT GOES IN THE USER DOCS"): its
 # repository folder belongs to this machine as InstallGen's does (WOMBAT, or the one line in tools/wombat.path, ignored);
-# the build shipped is the one installer/wombat.build names, the third line of its `git.exe --version`, as the Wombat
-# session names it fit to ship; deploy/git.exe and Wombat's three user files must all be that build
+# the build shipped is the one installer/wombat.build names, the third line of its `wombat.exe --version`, as the Wombat
+# session names it fit to ship; deploy/wombat.exe (git.exe made a hard link to it by the installer) and Wombat's KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md and docs/USING.md must all be that build
 W=${WOMBAT:-}
 [ -n "$W" ] || { [ -f "$root/tools/wombat.path" ] && W=$(head -1 "$root/tools/wombat.path" | tr -d '\r'); }
 [ -n "$W" ] || die "Wombat's location is not set: write its repository folder into tools/wombat.path, or set WOMBAT"
@@ -68,9 +70,10 @@ grep -qxF "**This copy:** installed with $stamp." "$payload/KNOWN_ISSUES.md" || 
 sed "s|^\*\*This copy:\*\*.*|**This copy:** installed with $stamp.|" "$root/KNOWN_LIMITATIONS.md" > "$payload/KNOWN_LIMITATIONS.md" ||
 	die "cannot stage KNOWN_LIMITATIONS.md"
 grep -qxF "**This copy:** installed with $stamp." "$payload/KNOWN_LIMITATIONS.md" || die "KNOWN_LIMITATIONS.md has no '**This copy:**' line to name the build"
-# Wombat: git.exe for bin; ~/.bash/etc/gitconfig (core.symlinks = false, Wombat's standing ruling) and an empty
-# gitattributes, the bytes as agreed 2026-11-11; its three user files in ~/.bash/wombat, where their names do not
-# collide with C#Bash's and their links to each other still work
+# Wombat: wombat.exe for bin, with git.exe a hard link to it; ~/.bash/etc/gitconfig (core.symlinks = false, Wombat's
+# standing ruling) and an empty gitattributes, the bytes as agreed 2026-11-11; its four user files (README.md,
+# KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, docs/USING.md) in ~/.bash/wombat, where their names do not collide with
+# C#Bash's and their links to each other still work
 cp "$wgit" "$payload/wombat.exe" || die "cannot stage wombat.exe"   # the installer makes git.exe a hard link to it
 printf '[core]\n\tsymlinks = false\n' > "$payload/gitconfig" || die "cannot stage gitconfig"
 : > "$payload/gitattributes" || die "cannot stage gitattributes"

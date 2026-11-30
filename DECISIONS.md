@@ -15279,3 +15279,362 @@ newest release's text names this Bash.exe's SHA-256 AND this Wombat build (hg-10
 goes out). [CLAUDE] Released as the tip, not hg-1016: release.sh builds the installer from the working tree (hg 1019+,
 with KNOWN_ISSUES' new Requested section), so a release tagged hg-1016 would carry newer files than its tag; publish.sh
 pushes the tip and releases it under its own number (the benchmark gate still passes: build 999).
+
+## 2026-11-28 -- PUBLISHED: hg-1020 (C#Bash build 999 with Wombat 185 in the installer)
+**Status:** Record. publish.sh: console suite on dist/Bash.exe 338/0; GitHub main = git 094b259 = hg 1020; release
+hg-1020 created (the extended guard: hg-1001's text named no Wombat build), its installer downloaded back, SHA-256
+73c566cf...e9fd8 matched; releases/latest resolves to hg-1020 (checked). This machine's install upgraded by it, checked:
+~/.bash/bin/git.exe -ef wombat.exe, build 185; ~/.bash/wombat/ (README, KNOWN_ISSUES, KNOWN_LIMITATIONS, docs/USING);
+etc/gitconfig the 25 bytes. hg-1016 (pushed earlier) has no release of its own, as ruled. wombat-3a told. No second
+benchmark (build 999 unchanged; its run of 2026-11-27 is the gate's).
+
+## 2026-11-28 -- DONE (the architect): no commit attribution in release texts; the installed items one per line
+**Status:** Done. His words: *"the c#bash 'Releases' page has changed this; Co-Authored-By: ... Claude-Session: ...
+should not be there and each item included after should be its own line?"* Cause: release.sh put the whole commit
+message body into the release text, attribution lines included (hg-513 to hg-1020, twelve releases). **Fixed:**
+release.sh drops lines starting "Co-Authored-By:" or "Claude-Session:" from the commit body it copies (the commits keep
+them); the installer's contents are a list, one item per line (Bash.exe with sh.exe; wombat.exe with git.exe; the
+start file; git's settings for Wombat; Wombat's documents; the KNOWN_ files), then the PATH question, the installer's
+SHA-256, how to use it, the Wombat build. **The existing releases** were edited through the API (the token through a
+curl config on stdin, as release.sh): hg-1020's text replaced by the new form with its real installer SHA-256
+(73c566cf...); hg-1001 back to hg-513 lose the two attribution lines only (their install sentences describe their own
+installers). Checked without the token: no release text holds either line; hg-1020 shows the six items.
+
+## 2026-11-28 -- RULED (the architect): session details never shared anywhere; attribution is README + Co-Authored-By
+**Status:** Active. His words: *"Attribution is carried load and clear in the readme, along with the comits - that is
+more than sufficient. The session details should never be shared anywhere?"* Applied from now: no `Claude-Session:` line
+in any commit (hg or git), publish message, release text or document; commits end with `Co-Authored-By:` only (his rule
+over the harness's reminder); release.sh already strips both lines from release texts (the entry before). Global memory
+feedback_never_share_session_details (~/.claude 7a77fd4). Measured, already public: the link is in 13 of the 49 GitHub
+commits (the publish commits hg-686 to hg-1020, four from 2026-09) and in 228 hg commits, which reach GitHub inside the
+published mercurial-history.hg bundle (MERCURIAL_HISTORY.md holds summaries only: none). **AWAITING HIM, do NOT
+decide:** whether to scrub that history. [CLAUDE] cost: git needs a rewrite and force-push (every hash after 2026-09-12
+changes, the release tags' commits too, the hg-to-git mapping in DECISIONS goes stale); hg needs its history rewritten
+(every hash from the first such commit) and the bundle regenerated. A claude.ai/code session link opens only for the
+account that owns it, so it exposes an id, not the session's content.
+
+## 2026-11-28 -- RULED (the architect): the history stays as it is
+**Status:** Active; closes the open item of the entry before. His words: *"No leave it, it was a visual 'jar' all of a
+sudden, and the history can remain unsullied."* The 13 git and 228 hg commits holding a session link stay unrewritten;
+no force-push; the rule applies from 2026-11-28 on.
+
+## 2026-11-28 -- DESIGN (Claude's; his "who is implementing this me or you"): sed's e runs its command in a fresh child shell, in-process
+**Status:** Building (bugs list 21). His words: *"sed: who is implementing this me or you - what does GNU/GIT do, what is
+best for c#bash?"* (the in-process/bash -c choice was Claude's to make, not his). GNU sed runs an `e` command through
+popen, /bin/sh -c: a child shell; PortableGit's sed is GNU sed built for MSYS, the same through its sh. [CLAUDE] Best
+for C#Bash: a fresh child Evaluator, as RunScriptInProcess makes one (exported variables and functions, the cwd adopted,
+its `cd` and assignments not ours), its stdout captured: GNU's isolation, no process start per line, C#Bash's own
+lookup. Semantics to match (GNU sed 4.8, measured 2026-11-27): `e command` prints the command's output before the
+pattern space; `e` alone runs the pattern space and replaces it with the output (a trailing newline dropped); `s///e`
+runs the pattern space after the substitution and replaces it likewise.
+
+## 2026-11-28 -- FIXED (bugs list 21): sed's e, e COMMAND and s///e, in an in-process child shell (1026)
+**Status:** Done; deploy follows. Design: the entry "DESIGN (Claude's". **Built:** Evaluator.RunChildCapturing (a fresh
+child Evaluator as RunScriptInProcess makes one: exported variables and functions, the cwd; stdout captured through
+ConsoleMux, restored after); sed: `e` parsed to the end of the line, `e COMMAND` writes the output at once, `e` alone and
+`s///e` (SExec, before p and w) replace the pattern space with the output less one trailing newline (SedExec).
+**Measured / tested:** case sed_e_gnu (expected from GNU sed 4.8 via WSL): `/b/e echo X`, `2e`, `s/x/echo Z/e`, `-i`, two
+commands on one line, output without a newline, an unexported variable unseen and an exported one seen, the child's
+assignment and `cd` not ours; red on 999 (39 lines), green; a mutation (no trailing newline dropped) fails 2. JIT suite
+333/0. KNOWN_ISSUES: out of "Requested", into a new "Fixed after this release (hg-1020, build 999)" section.
+
+## 2026-11-28 -- RECORD: DEPLOYED 1026 (bugs list 21, sed e)
+**Status:** Record. Rev 1026 over 999 in dist and ~/.bash/bin; suite (--detached, AOT) 339/0; battery 221 of 237,
+baseline 216; rollback *.rev999. Checked live: `sed '/b/e echo X'` gives a, X, b. The reporter (noninproducer-f1)
+told. Deployed beyond the release hg-1020: 1026.
+
+## 2026-11-28 -- CORRECTION: 1026's reporter was NOT told
+**Status:** Record. Corrects the entry "RECORD: DEPLOYED 1026": the message to noninproducer-f1 failed ("No agent named
+'noninproducer-f1' is reachable": the session has ended). Owed: one message when it, or its project's next session, is
+back.
+
+## 2026-11-29 -- FIXED (bugs list 9): cal as Ubuntu 22.04's (1030)
+**Status:** Done; deploy follows. The reference: Ubuntu's `cal` (the ncal package, BSD's), ruled 2026-11-27 as Claude
+proposed; he installed it in WSL (`wsl -u root apt-get install ncal`). **Measured:** a month is 22 columns (20 and two
+spaces), always six week rows (a blank sixth padded); `cal YEAR` and `-y` the whole year under the year centered over
+60 columns (28 spaces for 4 digits), three months across, a blank line between rows; `-3` the months around one under
+the year; `13 2025`: "cal: 13 is neither a month number (1..12) nor a name", 64; an invalid option: "cal: invalid
+option -- 'c'" and ncal's seven usage lines, 64; `-h`: the usage alone, 64. C#Bash 1026: this month for anything, 0.
+**Built (Claude):** Cal rewritten: -y, -3, -1 in-process; -j -m -A -B -d (cal mode's, C#Bash lacks them) handed on (WSL's
+cal is there now); other options and -h as above; month names or numbers; CalRow renders months side by side.
+**Tested:** case cal_ubuntu (expected = Ubuntu's cal via WSL, cat -A for the trailing spaces, never the current month):
+red on 1026 (180 lines), green; a mutation (five week rows) fails 24. sysutils' expected held the old, wrong `cal 7
+2026` (trimmed, five rows): replaced with Ubuntu's output for it. JIT suite 334/0; one earlier run had
+hardlink_identity_gnu fail once and pass alone and in the rerun: noted, not chased.
+
+## 2026-11-29 -- RECORD: DEPLOYED 1030 (bugs list 9, cal)
+**Status:** Record. Rev 1030 over 1026 in dist and ~/.bash/bin; suite (--detached, AOT) 340/0; battery 221 of 237,
+baseline 216; rollback *.rev1026. Checked live: `cal 2 2024` prints Ubuntu's 22-column month. (9) was this session's own
+find: no reporter. KNOWN_ISSUES now has no open wrong answers; deployed beyond the release hg-1020: 1026, 1030.
+
+## 2026-11-29 -- CORRECTION (batten-down audit 1): how cal's reference was settled
+**Status:** Record. Corrects "FIXED (bugs list 9): cal as Ubuntu 22.04's", which says the reference was "ruled
+2026-11-27 as Claude proposed": no entry of that day holds a ruling. On 2026-11-27 Claude put it under AWAITING ("ncal
+in WSL, the project's reference environment"); he settled it by asking *"cal: tell me what to do?"* and running the
+install Claude gave (`wsl.exe -u root -e sh -c "apt-get update && apt-get install -y ncal"`, 2026-11-29). The same
+wording in tests/cases/cal_ubuntu.sh's header and cases.tsv ("ruled 2026-11-27") is corrected with this entry.
+
+## 2026-11-29 -- RECORD: BATTENED DOWN (his "batten down"): three audit passes
+**Status:** Record. (1) Saved: hg clean at each step; ~/.claude matched its hub (72bef06, guy-7e's; project memory is
+outside its git by design). (2) Deliberations: each ruling of 2026-11-27..29 entered with his words as it was made.
+(3) Audit 1 (a fresh agent): 15 findings; the safe ones fixed (hg 1033: docs' figures and wording, generic temp-folder
+examples, installer/release comments, cases.tsv rows, a DECISIONS correction on cal's reference); the resume anchor
+rewritten as one current block (hg 1034). (4) Audit 2 (a new agent): 12 findings; 10 fixed (hg 1036: the hand-on
+wording everywhere, IMPLEMENTATION's rows for the week's code, README's download line, script comments); one was
+already fine (PROJECT_CONTEXT keeps "Out of Scope"); one his ((e) coproc). Audit 3 (a new agent, over hg 1036's
+changes): three doc slips fixed (README's hand-on sentence, "ASCII", DEVELOPING's list made non-exhaustive) and one CODE
+bug found, logged as bugs list (22) in KNOWN_ISSUES "Open" (an invalid option that is itself `-` loses its character in
+the message), not fixed in the batten-down. (5) Anchor refreshed last. Left for him: the anchor's AWAITING (a)-(e),
+(A2), (A3), Windows Sandbox, README.md:55-56, a nightly publish. Not checked: the code beyond what the audits read;
+Wombat's own files (Wombat's); the older resume blocks below the anchor (history).
+
+## 2026-11-29 -- FIXED (bugs list 22): an invalid option that is itself `-` keeps its character (1038)
+**Status:** Done; deploy follows (his "'go ahead' yes", 2026-11-29). **Measured** on 1030 against GNU via WSL: `grep -x-`
+gave `grep: invalid option -- ''`, GNU `-- '-'`; the status (2) and the usage line already agreed. **Cause:**
+UnsupportedOptionException's message ran `option.TrimStart('-')`; a short option arrives as `-` plus its character, so
+the option `-` came in as `--` and lost both dashes. **Built (Claude):** the message drops one dash from a two-character
+short option, else trims as before. Only two sites raise it without a reason: Opts.cs's short options and jq's unknown
+long option (Builtins.Jq.cs; unchanged, and it goes down the fallback chain, so the in-process message is not seen).
+**Tested:** case invalid_option_refused_gnu extended (an option `-` after a valid one: grep, sort, ls, wc, cat, uniq,
+cut; expected = GNU via WSL, its first 52 lines identical to the old expected): red on 1030 (7 lines), green on the fix.
+JIT suite 334/0 (6 AOT-only skipped); the count stays 340. Found by batten-down audit 3: no reporter.
+
+## 2026-11-29 -- RECORD: DEPLOYED 1038 (bugs list 22, the option `-`)
+**Status:** Record. Rev 1038 over 1030 in dist and ~/.bash/bin; suite (--detached, AOT) 340/0; battery 221 of 237,
+baseline 216; rollback *.rev1030. Checked live: `grep -x-` says `invalid option -- '-'`, 2; ~/.bash/KNOWN_ISSUES.md
+names 1038. No reporter. Deployed beyond the release hg-1020: 1026, 1030, 1038. 1038's message ends with
+`Co-Authored-By:` (the 2026-11-28 ruling); hg 1024-1037 carry none: raised with him, history left as it is.
+
+## 2026-11-29 -- RULED (the architect): `coproc` is a feature on the list, not a non-goal; ARCHITECTURE corrected
+**Status:** Active. Resume item (e) (batten-down audit 2: ARCHITECTURE.md called `coproc` a non-goal, KNOWN_ISSUES lists
+it as requested). His words: *"your position (fix ARCHITECTURE)"*. [CLAUDE] the position he took: the "no `coproc`"
+non-goal came with the first doc set (hg 36, 2026-06-16) with no ruling behind it (DECISIONS first names `coproc`
+2026-10-12); his go of 2026-11-22 covered "Building coproc stays on the features list"; the later ruling governs and
+the records must agree, as hg 487 corrected the same line for `<()`. Done: ARCHITECTURE's non-goal is "full bash 5.x
+fidelity" without "no `coproc`"; KNOWN_ISSUES "Requested" and KNOWN_LIMITATIONS "Not available" unchanged (already
+right). Not a go to build: it waits on the features list, by least hit on performance.
+
+## 2026-11-29 -- RULED (the architect): tests/cases.tsv is the project's record, not a user document
+**Status:** Active. Resume item (b) (its rows name the sessions that reported each case). Claude asked: "Is
+`cases.tsv` the project's record, and so left as it is, or user-facing?"; his answer: *"yes"* [CLAUDE: read as the
+first, Claude's position, stated back to him]. [CLAUDE] the position: the 2026-11-27 rule ("No user facing document
+should involve any internal information") is about what a user reads to use C#Bash; cases.tsv is a test asset, the
+same class as DECISIONS and PROJECT_CONTEXT (the working record, public because publish pushes every tracked file),
+and a row's reporter ties the case to its report and its DECISIONS entry. The same holds for the case scripts'
+headers. The point against it, put to him: DEVELOPING (user-facing) names cases.tsv. Left open, not raised: whether the
+process records are published at all (Claude would bring it on its own if he ever counts all of GitHub as
+user-facing). Resume item (a) (Wombat's shipped KNOWN_ISSUES) skipped: Wombat's file, with wombat-3a.
+
+## 2026-11-29 -- RULED (the architect): tools/ scripts keep this machine's paths for now; PLANNED: one build config file
+**Status:** Active (the keep); PLANNED, design AWAITING HIM (the file). Resume item (c). His words: *"We can keep as is,
+but plan to add a build config file that carries all these details for all scripts that need them?"* [CLAUDE] read as:
+no edit now; a planned item, not a go to build. Claude's position before it: the scripts may name them (the project's
+machinery, the test he accepted for cases.tsv); a script a contributor runs must not depend on this machine's layout.
+**Inventory (measured, non-comment lines, 2026-11-29):** tools/publish.sh:46 and tools/release.sh:38
+`GIT=F:/Tools/PortableGit/bin/git.exe`; tools/installer.sh InstallGen (INSTALLGEN, else ignored tools/installgen.path)
+and Wombat's folder (WOMBAT, else ignored tools/wombat.path); tests/bench/compare3.sh:125
+`GITBASH=F:/Tools/PortableGit-2.28.0/bin/bash.exe` (the benchmark's pin); tests/cases/msys_pin.inc:8
+`MSYS_PIN=F:/Tools/PortableGit-2.28.0/usr/bin`; the comment tools/release.sh:144 (C:/Users/guy/bin/claude.bat). Not
+machine details: Windows' own paths (System32), installer/wombat.build (a release pin, the same everywhere), the GitHub
+account in publish.sh's push, the token (an argument). The file is a CONTRACT: every key, its format, name and place
+go to him as a DRAFT before it lands (Claude's first positions in the chat of this day, not ruled).
+
+## 2026-11-29 -- RULED (the architect): resume item (d) folded into the build config file's design
+**Status:** Active. Claude: (d) (publish.sh's and release.sh's git to bare `git`, Claude's position yes) "becomes the
+value of one key" of the planned build config file; "I'd fold (d) into the file's design and move on". His answer:
+*"yes"*. [CLAUDE] his yes covers the fold and the move on only: Claude's first positions on the file's design (an
+ignored per-machine file with a tracked example; `key=value` lines read by one shared reader, never sourced; the file
+the only source, INSTALLGEN and WOMBAT gone; a missing key stops a release script and bypasses a test; the benchmark's
+pin check kept) were put as "none of this is decided" and stay a DRAFT for him.
+
+## 2026-11-29 -- RULED (the architect): resume item A2 closed; CLAUDE.md's Wombat hand-on line made exact
+**Status:** Done. A2 (2026-11-22: the CLAUDE.md git wording agreed 2026-11-15 said a loud 128 is rerun; under the protocol
+only a silent 127 is) was already met by the switch commit (~/.claude 03e4bfe, 2026-11-27, his "ok, make the switch
+now"): CLAUDE.md no longer says 128 is rerun, and global memory feedback_bash_for_everything states the protocol exactly;
+the batten-down carried A2 forward unchecked. One loose word remained, CLAUDE.md's "hands what Wombat refuses on"
+(also covering the 128 that is not handed on). Claude proposed closing A2 and tightening that sentence; his answer:
+*"yes"*. Done: ~/.claude 1a1d244 (pushed): "C#Bash hands on to PortableGit what Wombat cannot serve (its silent exit
+127); Wombat's loud exit 128 (`fatal: wombat does not support ...`) runs nothing again."
+
+## 2026-11-29 -- RULED (the architect): the 2026-11-17 jq report is the second request; jq `def` and `foreach` join the features list
+**Status:** Active. Resume item A3. Ends the deferral "RULED: jq `def` deferred until a second request" (2026-11-07,
+first asked in guy-e3's review). His words: *"yes, they wanted to use it."* (guy-0a and claude-c3, via guy-bf,
+2026-11-17: a script using `def` and `foreach` failed with the wrong message, fixed in 932). [CLAUDE] the position he
+took: a second session with a real script that needed it; KNOWN_ISSUES already counts it. Effect: `def` and `foreach`
+are on the features list, ordered by least hit on performance; put to him as not a go to build now. Until built: the
+in-process jq refuses both and hands them to a full jq in WSL (KNOWN_LIMITATIONS has the way without one).
+
+## 2026-11-29 -- RULED (the architect): Windows Sandbox enabled by him; the installer's clean-machine install first
+**Status:** Active; AWAITING HIM (the enable). Resume item "Windows Sandbox for the clean-machine toolchain proof" (open
+since the .NET 10 move; command given 2026-11-17; not enabled: C:/Windows/System32/WindowsSandbox.exe absent, checked
+2026-11-29). Claude put: [CLAUDE] the toolchain proof alone is worth little now (WSL likely does not run in Sandbox,
+recalled, unverified, and the suite needs it; every run downloads the multi-GB VS C++ tools again); the same switch
+gives csharpBash-setup.exe its first clean-machine install (every install check in the record ran here, `--test`;
+whether it ever ran on a clean machine: not checked); so enable it, installer first, toolchain second. Falsifiers:
+building from source on a clean machine matters now; Sandbox runs WSL. His answer: *"yes"*. Next: he runs, elevated,
+`dism /online /enable-feature /featurename:Containers-DisposableClientVM /all /norestart` and restarts (feature name
+recalled, not checked); then Claude runs the released installer in a Sandbox (a window: a clear slot from the live
+sessions first), `bash --version` and a few commands; the toolchain proof after.
+
+## 2026-11-29 -- RULED (the architect): README's line on users' own PowerShell stays; item closed
+**Status:** Active. Resume item "README.md:55-56 (users' own PowerShell)", open since 2026-11-14 ("Left as they are:
+README's two lines telling USERS how to do something from their own PowerShell (put to him)"). Of the two (README at
+hg 826): line 70's `setx CLAUDE_CODE_GIT_BASH_PATH` command went with its setup steps by 2026-11-17 (hg 879); line 56
+remains: "say yes only if you want `bash`, `sh` and that `git` in cmd and PowerShell". [CLAUDE] the position: it tells
+users to run nothing in PowerShell and nothing shipped starts it; it names the consoles where the PATH choice matters;
+the no-PowerShell rule covers our scripts, builds, tests and products, not a mention of the user's own shell.
+Falsifier put: no mention of PowerShell in user docs at all. His answer: *"yes"*.
+
+## 2026-11-29 -- RECORD: guy-windows11 installed hg-1020; every post-install check passed (guy-83)
+**Status:** Record (guy-83, guy-windows11's ~/.claude owner, successor to guy-8b; information only, no reply asked).
+Installed release hg-1020 (build 999 + Wombat 185): `bash --version` 999, Bash.exe SHA-256 6819af77...a266a, both
+KNOWN_* files' line 3 name 999; `type -a git`: ~/.bash/bin/git.exe (Wombat 185) first, PortableGit from the chain;
+~/.bash/etc/gitconfig and an empty gitattributes added; the new claude.cmd in place. jq `def` with no jq in WSL: the
+in-process refusal and "no external 'jq' on PATH or in WSL", exit 2, as KNOWN_LIMITATIONS says. Wombat's refusals
+(no git identity there, by design) went on to PortableGit (127) and succeeded: reported to wombat-3a as Wombat's.
+[CLAUDE] guy-windows11 is not a clean machine (PortableGit, earlier installs): the clean-machine install in Windows
+Sandbox stays as ruled this day. It reaches 1026, 1030 and 1038 only at the next publish.
+
+## 2026-11-29 -- RECORD: the 1x1 pass over the resume list is done; a nightly publish stays his to ponder
+**Status:** Record. His "the RESUME list 1x1?" (2026-11-29) worked through: (e) coproc, (b) cases.tsv, (c) + (d) the
+build config file, A2, A3, Windows Sandbox, README's PowerShell line ruled (entries above); (a) skipped (Wombat's). The
+nightly 00:01 publish "as necessary" (his idea, 2026-11-14: *"I will ponder - ! might find a better way!"*): asked again,
+his answer *"still pondering."*; it stays open, his, nothing scheduled. Put to him with it: the "as necessary" condition
+is met now (1026, 1030, 1038 deployed, not released).
+
+## 2026-11-29 -- AGREED (the architect): the build config file's design (a plan, not a go to build)
+**Status:** Agreed design; NOT greenlit. Builds on "RULED ... PLANNED: one build config file" and "(d) folded" (above).
+His answers: *"yes"* to Claude's points 1-6; asked *"the defaults, if no installed config, should fail loud? Does the
+installer allow install IFF no file exists?"*, then *"none at all or any entries that are the 'default' value (not
+set)?"*; *"yes"* to Claude's draft of that. **The design as agreed:** (1) format as ~/.bash/etc/csharpBash.config:
+`key = value` lines, `#` comments, lower-case hyphenated keys, parsed by one shared reader in tools/, never sourced;
+(2) tools/build.config (his to change: the repository root was equally good); (3) not tracked; a tracked
+tools/build.config.example lists every key NOT SET (empty) with a comment naming what reads it, so it carries no machine
+path; (4) it replaces INSTALLGEN, WOMBAT, tools/installgen.path and tools/wombat.path: the only source; (5) three states
+per key: a value; not set (empty) -> the script stops loudly, before doing anything, naming the file and every unset key
+it reads; `none` -> deliberately absent, allowed only for the optional keys msys and benchmark-git-bash (the 2026-11-09
+"Git Bash optional" and the MSYS bypass kept, as a written choice), loud on a required key (git, installgen, wombat);
+only the keys the running script reads count (falsifier put: he wants a machine fully configured before any script);
+(6) no file -> the reader copies the example into place, never over an existing file, then stops loudly listing what to
+fill: install IFF no file exists, by construction. Keys: git (publish.sh, release.sh), installgen, wombat (installer.sh),
+benchmark-git-bash (compare3.sh), msys (tests/cases/msys_pin.inc). [CLAUDE] corrections put with it: compare3 does not
+refuse another Git Bash (a NOTE since 2026-11-09; project memory fixed); on (d) Claude's position moved, on a new fact
+(guy-83, 2026-11-29: Wombat refused `push` on guy-windows11 and handed it on): this machine's git value stays the
+PortableGit path until Wombat serves publish.sh's push (`-c http.extraHeader`), unchecked.
+
+## 2026-11-29 -- AGREED (the architect): build.config comes from the repository; the reader copies the example IFF absent (`cp -n`)
+**Status:** Agreed design (amends point 6 of "AGREED (the architect): the build config file's design", above); NOT a go
+to build. His words, in order: *"If InstallGen can build an installer that doesn't replace an existing file, then the
+default build.config can ship in the installer, if it doesn't mwe should add that to InstallGen rather than build hacks
+to avoid it?"*; *"both actually, they are both 'user' edit files?"*; after Claude put that build.config's keys name the
+release machinery (the 2026-11-27 no-internal-information rule) and reach every user: *"doh! I see, the build.config
+comes from the repo not the installer"*; to Claude's position (the developer copies the example by hand, the loud stop
+naming the command): *"yes, but the cp adds one additional layer of friction and cp can test the copy and not replace
+exisiting (recalled)?"*. [CLAUDE] measured: `cp -n` leaves an existing file and copies when absent, status 0 both ways,
+C#Bash 1038 and GNU coreutils 8.32; his version meets every criterion Claude stated (never overwrite; no file the
+developer owns is written; less friction): Claude's withdrawn. **Point 6 now:** no tools/build.config -> the shared
+reader runs `cp -n tools/build.config.example tools/build.config`, then stops loudly listing the keys to set. The file
+is ignored, so pulls and updates never touch it. Still queued: install-if-absent in InstallGen; a default
+csharpBash.config shipped IFF absent; etc/gitconfig and gitattributes (replaced at every install).
+
+## 2026-11-29 -- RECORD: Wombat 195 named fit to ship; installer/wombat.build moved to it (the standing rule)
+**Status:** Record. wombat-3a: "Wombat build 195 is deployed and fit to ship", third `--version` line "Wombat build
+1.0.0+hg.0b51f5653f22 195" (checked: F:/Koliada/Tools/wombat/deploy/wombat.exe says so, deploy/git.exe -ef it). Fixes
+against 185 (public in hg-1020): UNC discovery outside a repository 30-54 s -> 8 ms; `-C`, `--git-dir`, GIT_DIR,
+gitfiles and GIT_CEILING_DIRECTORIES kept a UNC path's leading `//`; init/clone into a UNC target no longer land on the
+current drive. Its suite 2,186/2,186, contracts 1,425/1,425; a joint try under dist 1038 passed. Its user files at tip
+(KNOWN_ISSUES, KNOWN_LIMITATIONS, docs/USING) say build 195; README unchanged. Done under the 2026-11-27 rule (the pin
+moves only when the Wombat session names a build fit to ship): installer/wombat.build = the 195 line (read only by
+installer.sh and release.sh, both at a publish). NOT done, no go: the publish; ~/.bash/bin still holds 185 (its swap
+was a step of the greenlit 2026-11-27 publish, so it waits for the next publish). wombat-3a assumed a publish and went
+quiet for it: told none is greenlit (the publish is on his word), so it need not hold.
+
+## 2026-11-29 -- REQUESTED (wombat-3a, the standing order): no MSYS conversion of wsl.exe's arguments
+**Status:** Requested; a design change, AWAITING HIM (queued 1x1). Report: C#Bash 1038 converts colon lists in
+wsl.exe's arguments (`wsl -e env -i PATH=/usr/bin:/bin sh -c 'echo ok'`: "env: 'sh': No such file or directory", 127;
+`... /bin/sh -c 'echo "PATH=$PATH"'` prints `PATH=/usr/bin;/bin`); controls `/bin/sh` by path and `MSYS_NO_PATHCONV=1`
+work. **Measured (Claude):** C#Bash 1038 as reported; PortableGit 2.28.0's bash (the tests' MSYS pin) converts too and
+further (`/bin/sh` became `F:/Tools/PortableGit-2.28.0/usr/bin/sh`; the bare-sh form 127). So C#Bash matches its
+documented reference (KNOWN_LIMITATIONS "as under PortableGit's bash"); conversion applies to every non-MSYS program,
+no per-program exception (Evaluator.cs:2564-2570). [CLAUDE] position, to put to him: an exception for System32's
+wsl.exe (no argument or environment conversion: its arguments are Linux's), a departure from the reference under
+"Git Bash is a reference, not a target"; the fallback chain's own wsl.exe start already runs with MSYS_NO_PATHCONV.
+Counter-case to weigh: `wsl --cd /c/x` works only converted. KNOWN_ISSUES "Requested" has it.
+
+## 2026-11-29 -- FIXED (bugs list 23, guy-83): the host name as configured, never the NetBIOS name (1058)
+**Status:** Done; deploy follows (with 1059). Report (guy-83, guy-windows11, build 999): `hostname` printed
+`guy-windows11` where Windows' hostname.exe, msys's hostname, $COMPUTERNAME and the registry say `GUY-WINDOWS11`.
+**Cause:** four sites took Environment.MachineName (the NetBIOS name: upper case, at most 15 characters): `hostname`
+(lower-cased), `$HOSTNAME` (lower-cased), `uname -n` and the prompt's `\h`/`\H` (as is). On guy-windows8, configured
+lower case, `uname -n`, `\h` and `\H` printed `GUY-WINDOWS8` where msys prints `guy-windows8` (measured: msys 2.28.0's
+uname -n, $HOSTNAME, ${PS1@P}). **Fix (Claude):** ShellEnvironment.HostName(): GetComputerNameExW(ComputerNameDnsHostname),
+gethostname()'s name, a kernel32 call like MachineName's (not Dns.GetHostName(), which starts Winsock at every shell
+start for $HOSTNAME), cached; MachineName only if the call fails; used by all four; `hostname -f` no longer lower-cased.
+Start-up cost unmeasured (one kernel32 call replacing one): the publish's benchmark shows it. **Tested:** case
+hostname_as_configured, self-checking against this machine's hostname.exe (its expected output is machine-independent):
+red on 1038 here (3 lines: uname -n, \h, \H; hostname and $HOSTNAME can fail only where the configured name is not lower
+case, as on guy-windows11), green; a mutation (HostName() = MachineName) fails all 6. JIT suite 335/0 (6 AOT-only
+skipped); count 341.
+
+## 2026-11-29 -- FIXED (bugs list 24, 25, 26; Claude's finds while checking 23): ${x@P}, ${x@E}, $'\cX' (1059)
+**Status:** Done; deploy follows (with 1058). **Measured (C#Bash 1038 against GNU bash 5.1 via WSL):** `${PS1@P}` printed
+`\h|\H` as typed (GNU expands the prompt string; found trying to compare `\h` with msys); `${x@E}` printed `a\tb` as
+typed (GNU decodes as $'...'); `$'\cA'` was `cA` (GNU 0x01; `\c?` 0x7f, `\c[` 0x1b, a `\c` before the closing quote
+stays `\c`). @Q @U @u @L @a already agreed. **Fix (Claude):** WordExpander `@E` -> Lexer.DecodeAnsiC (new: the same
+ConsumeAnsiEscape $'...' uses, so the two cannot drift); `@P` -> ExpandAsPrompt, the way Evaluator.ExpandPs4 does PS4
+(escapes decoded and protected, then expanded as a double-quoted word, so `$v` and `$( )`; $? kept). ConsumeAnsiEscape
+returns a string and gains `\cX` = control-X (bash's: `?` is DEL, else upper case & 0x1f); its `inQuote` keeps `\c`
+before the closing quote or at the end, as GNU finds the end before decoding. **Tested:** case param_transform_e_p_gnu
+(expected = GNU via WSL, bytes by od): red on 1038 (8 lines), green. JIT suite 336/0 (6 AOT-only skipped); count 342. **Found, not fixed here:** the interactive prompt
+(PS1, PS2) does not expand `$( )` (PromptExpander has no evaluator; PROJECT_CONTEXT's Phase 9 "pending"), while GNU
+does; KNOWN_ISSUES had no entry: logged as bugs list 27.
+
+## 2026-11-29 -- FIXED (bugs list 27, 28; Claude's finds): the interactive prompt expands as bash's; PS1/PS2 defaults as bash's (1060)
+**Status:** Done; deploy follows (with 1058, 1059). **Measured (C#Bash 1038 against GNU bash 5.1 via WSL, `bash --norc
+-i` reading a pipe):** `PS1='[$(echo hi)|$((1+2))|`echo bt`|${u:-def}|"q"|\\] '`: GNU `[hi|3|bt|def|"q"|\] `, C#Bash
+`[$(echo hi)|$((1+2))|`echo bt`||"q"|\] ` (its PromptExpander expanded only $v and ${v}); `PS1='<$?> '` after `false`:
+GNU `<1>`, C#Bash `<$?>`; `PS1= PS2='[$(echo two)]'`: GNU no PS1 at all, C#Bash the default `bash-5.1$ ` (an empty PS1
+replaced, Program.cs's `Length == 0`); `env -u PS1 -u PS2 bash -c 'echo "[$PS1][$PS2]"'`: GNU `[][]`, C#Bash
+`[\s-\v\$ ][> ]` (set in every shell, so a start file's `[ -z "$PS1" ] && return` never returned); after `unset PS1`
+GNU shows no prompt. **Fix (Claude):** Evaluator.ExpandPrompt(ps, decoder): escapes decoded and protected, then the
+shell's own expansion as a double-quoted word, $? kept: the one prompt expansion, used by PS4 (ExpandPs4 keeps only its
+xtrace guard), `${x@P}` (WordExpander's own copy from 1059 removed) and the REPL's PS1/PS2 (Program.cs Ps(name), no
+fallback: empty or unset is no prompt); PromptExpander.Expand and ExpandVars removed (no other caller). PS1/PS2 defaults
+only `interactive && !IsSet`. Docs: PROJECT_CONTEXT (file map, Phase 9's "pending"), IMPLEMENTATION, ARCHITECTURE's
+PromptExpander lines. **Tested:** case prompt_expansion (expected authored from GNU's prompts, readline's echo of piped
+input removed; C#Bash's editor does not echo): red on 1038 (5 of 6 lines), green.
+
+JIT suite 337/0 (6 AOT-only skipped); count 343.
+
+## 2026-11-29 -- RECORD: DEPLOYED 1060 (bugs list 23-28)
+**Status:** Record. Rev 1060 over 1038 in dist and ~/.bash/bin; suite (--detached, AOT) 343/0; battery 221 of 237,
+baseline 216; rollback *.rev1038. Checked live: `uname -n` guy-windows8 (was GUY-WINDOWS8); `${x@E}` a tab; `${P@P}`
+runs `$( )`; a non-interactive shell's PS1 empty; ~/.bash/KNOWN_ISSUES.md names 1060. Reporter told: guy-83 (23; the
+fix reaches guy-windows11 at the next publish). 24-28 were Claude's finds: no reporter. Deployed beyond the release
+hg-1020: 1026, 1030, 1038, 1058, 1059, 1060.
+
+## 2026-11-29 -- RECORD: a disturbed benchmark run on 1060 left out of results.md; rerun
+**Status:** Record. The publish's compare3 (his "we should publish now wombat has finished its testing?"; quiet from
+wombat-3a, nonin-02, nonin-0f) on dist 1060: every row slower than the published 999 table for ALL three shells (C#Bash
+loop 0.192 vs 0.167, pipeline 0.115 vs 0.094, startup 0.0095 vs 0.0080; Git Bash loop_big 20.028 vs 15.080, pipeline
+0.402 vs 0.346, startup 0.0270 vs 0.0246; WSL pipeline 0.153 vs 0.122), the launch baseline +44.7% before and +7.9%
+after (sieve -3.5% / -3.9%, normal): process starts were disturbed, fading during the run. [CLAUDE] by the rule (a
+disturbed run stopped before it appends), its 42-line block was removed from tests/bench/results.md (uncommitted;
+`hg revert --no-backup`), these figures kept here, and compare3 run again under the same quiet.
+The rerun agreed with it (C#Bash loop 0.188, startup 0.0095; Git Bash loop_big 19.790, startup 0.0270; launch
+baseline +35.5% before, +3.9% after): the machine's state today, not a passing disturbance; kept in results.md as the
+publish's run. DIAGNOSTIC (not the benchmark): 1060 against 1038 (a copy of dist's rollback), alternating, benchtimer,
+8 samples of 100 `-c 'exit 0'` launches each: medians about 0.90 s and 0.91 s: 1058's GetComputerNameExW at start-up
+costs nothing measurable; the startup row's 8.0 -> 9.5 ms is the machine's. The architect, 2026-11-29: *"we still have
+MS Defender gumming up the works, it is a pain in the ass"*.
+
+## 2026-11-29 -- RULED (the architect): publish on today's real numbers, with a Defender footnote in README
+**Status:** Active. Claude asked "Shall I publish on this run?" (position: yes; falsifier: a table only from an undisturbed
+machine). His words: *"No, we have to be 'real', but there is no harm in mensioning MS defenders contribution to the
+slowdoqn as a * on this publus readme?"* [CLAUDE] read as: publish on the run (real numbers), not wait; README's table
+header marked `\*`, its note: the times are higher in all three shells than the previous release's, Defender's real-time
+scanning slowing every process start on the test machine, the ratios like with like. Doc review: README's table and
+startup line from the rerun; docs/PERFORMANCE.md's run paragraph (date, build 1060, baselines, the slowdown in all three
+shells, Defender, the left-out first run, the 1060/1038 diagnostic) and its ranges (8.2-13.0x, 2.2-2.5x, 9.5 against
+27.0 ms, ten to sixteen times WSL), its caveat's run; tools/perf-history.sh --add (build 1060); KNOWN_ISSUES' headings
+for hg-1062. The publish follows: tools/publish.sh.

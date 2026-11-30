@@ -1871,14 +1871,23 @@ public sealed class Evaluator
 
 	private string ExpandPs4(string ps4)
 		{
-		// prompt escapes first (`\s`, `\v`, `\u`, `\w`, …; they printed raw), protected from the expansion that follows
-		if (ps4.Contains('\\'))
-			ps4 = new Bash.IO.PromptExpander(_env, () => (History?.Count ?? 0) + 1, () => (History?.Count ?? 0) + 1).DecodeForExpansion(ps4);
-		var status = _env.LastExitCode;
 		Options.XTrace = false;   // a $( ) in PS4 traced itself, expanding PS4 again
-		try   { return _expander.ExpandToString(new Word([new DoubleQuotedPart(Parser.Parser.ParseDoubleQuotedText(ps4))])); }
-		catch (FatalShellException ex) when (ex.ExpansionError) { return ps4; }
-		finally { Options.XTrace = true; _env.LastExitCode = status; }
+		try     { return ExpandPrompt(ps4); }
+		finally { Options.XTrace = true; }
+		}
+
+	/// <summary>A prompt string as bash expands one (PS1, PS2, PS4, `${x@P}`): its escapes (`\s`, `\v`, `\u`, `\w`, …)
+	/// decoded and protected, then the shell's own expansion of it as a double-quoted word (`$v`, `${v:-w}`, `$( )`,
+	/// `` ` ` ``, `$(( ))`), $? kept. <paramref name="decoder"/> carries the interactive shell's history and command
+	/// numbers (`\!`, `\#`). The interactive prompt expanded only `$v` and `${v}` (2026-11-29, bugs list 27).</summary>
+	public string ExpandPrompt(string ps, Bash.IO.PromptExpander? decoder = null)
+		{
+		if (ps.Contains('\\'))
+			ps = (decoder ?? new Bash.IO.PromptExpander(_env, () => (History?.Count ?? 0) + 1, () => (History?.Count ?? 0) + 1)).DecodeForExpansion(ps);
+		var status = _env.LastExitCode;
+		try     { return _expander.ExpandToString(new Word([new DoubleQuotedPart(Parser.Parser.ParseDoubleQuotedText(ps))])); }
+		catch (FatalShellException ex) when (ex.ExpansionError) { return ps; }
+		finally { _env.LastExitCode = status; }
 		}
 
 	/// <summary>One line of set -x output, under PS4: to the descriptor BASH_XTRACEFD names when it is open, else stderr,
@@ -2298,6 +2307,28 @@ public sealed class Evaluator
 			else if (a.Length > 1 && a[0] is '-' or '+' && a[1..].All(c => "abefhkmnptuvxBCEHPT".Contains(c))) set.Add(a);
 			}
 		return (set, shopt);
+		}
+
+	/// <summary>Run <paramref name="command"/> in a fresh child shell, as `sh -c` would (sed's `e`, bugs list 21): it gets the
+	/// exported variables and functions and the cwd, and its `cd` and assignments are its own; its stdout is captured and
+	/// returned. In-process: no process start per line.</summary>
+	public string RunChildCapturing(string command)
+		{
+		var child = new Evaluator();
+		foreach (var (k, v) in _env.GetExportedVars()) { child._env.Set(k, v); child._env.Export(k); }
+		foreach (var n in _exportedFunctions)
+			if (_functions.TryGetValue(n, out var fd)) { child._functions[n] = fd; child._exportedFunctions.Add(n); }
+		child._env.SetArg0("sh");
+		child._env.AdoptCwd(_env);
+		child._env.Set("PWD", child._env.Cwd);
+		var captured = new System.Text.StringBuilder();
+		var saved = ConsoleMux.Capture();
+		using var sw = new System.IO.StringWriter(captured, System.Globalization.CultureInfo.InvariantCulture) { NewLine = "\n" };
+		ConsoleMux.SetOut(sw); ConsoleMux.Raw = null; ConsoleMux.Capturing = true;
+		try   { child.RunString(command, origin: "sh"); }
+		catch (ExitException) { }
+		finally { sw.Flush(); ConsoleMux.Apply(saved); _env.ReassertProcessCwd(); }
+		return captured.ToString();
 		}
 
 	/// <summary>Run a bash/sh script in a fresh child shell (approximates a forked

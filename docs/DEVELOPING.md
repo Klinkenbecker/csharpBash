@@ -5,14 +5,14 @@ it: [Using C#Bash](USING.md).
 
 ## Architecture
 
-The pipeline and the four design documents: [the README's Architecture section](../README.md#architecture).
+The pipeline and the two design documents: [the README's Architecture section](../README.md#architecture).
 
 ## Build · run · test
 
 ```sh
 dotnet build -c Release            # builds Bash.sln (.NET 10 SDK)
 Bash/bin/Release/net10.0/Bash.exe   # run it (or: Bash.exe -c '<command>')
-bash tests/run-tests.sh                    # 338 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
+bash tests/run-tests.sh                    # 343 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
 bash tests/compat/run-compat.sh            # 237-probe differential battery against WSL's GNU bash
 ```
 
@@ -55,7 +55,7 @@ The development tooling is another matter. Each outside system has one job, and 
 | | Used by | For |
 |---|---|---|
 | **WSL** (`wsl.exe -e bash`, Ubuntu: GNU bash 5.1, coreutils, gawk, jq) | the battery (`tests/compat/run-compat.sh`), the `bash -n` corpus (`tests/corpus/run-n.sh`), the `df` check (`tests/df/compare-wsl.sh`), the benchmark's third column, the `fallback_chain` case's WSL part (a `SKIP` line without WSL); and by hand, to produce a test case's expected output | **The reference.** Every behavior is matched against GNU bash on Linux. The corpus and `df` scripts run *in* WSL's bash and start C#Bash through WSL's interop. |
-| **Git® for Windows** (PortableGit, configured at the top of each script: the benchmark pins 2.28.0 in the folder its `GITBASH` line names, `publish.sh` uses the one its `GIT` line names) | the benchmark (`tests/bench/compare3.sh`, and the older `compare.sh`), `tools/publish.sh` | **Git® Bash** (PortableGit's bash) is one of the shells the benchmark times; either PortableGit's bash or C#Bash may run it, and its table names which (C#Bash is the reference way since 2026-11-14). **`git.exe`** is how `publish.sh` pushes to GitHub (the project's VCS is Mercurial). Nothing else reaches PortableGit; the development machine keeps it off PATH. |
+| **Git® for Windows** (PortableGit, configured at the top of each script: the benchmark pins 2.28.0 in the folder its `GITBASH` line names, `publish.sh` uses the one its `GIT` line names) | the benchmark (`tests/bench/compare3.sh`, and the older `compare.sh`), `tools/publish.sh` | **Git® Bash** (PortableGit's bash) is one of the shells the benchmark times; either PortableGit's bash or C#Bash may run it, and its table names which (C#Bash is the reference way since 2026-11-14). **`git.exe`** is how `publish.sh` pushes to GitHub (the project's VCS is Mercurial), and `tools/release.sh` uses the same PortableGit by path. Nothing else reaches PortableGit; the development machine keeps it off PATH. |
 | **MSYS**, optional (`tests/cases/msys_pin.inc`: pinned to that PortableGit 2.28.0's `usr/bin`; else the first PATH folder holding `msys-2.0.dll`) | nine suite cases: `coreutils_external`, `device_names`, `msys_arguments`, `msys_append_shared`, `msys_inherited_append`, `msys_redirects`, `native_args_msys`, `rm_reserved_names`, `awk_fallthrough` | They test how C#Bash runs MSYS programs. **Without an MSYS, the case prints `BYPASSED: <reason>`**: shown in red, named on its own summary line (`!!! N BYPASSED, NOT TESTED`), repeated by `deploy.sh`, never a failure. |
 | **git on PATH**, optional | two suite cases: `native_args_git`, `dev_tty_git_prompt` | How C#Bash runs git. Without it, the case prints `SKIP: <reason>`: a skip, never a pass. |
 | **The Visual Studio C++ tools**: any edition (Build Tools for Visual Studio is enough) with the components `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` and a Windows SDK (`...Windows11SDK.26100`); `vswhere.exe` comes with the installer | `tools/publish-aot.cmd` (and so `tools/deploy.sh` and `compare3.sh --build`), which finds the newest released install holding the C++ tools through vswhere | The Native AOT link step. |
@@ -84,7 +84,7 @@ Run it from the repository root, on a quiet machine, either way:
 
 ```sh
 dist/Bash.exe tests/bench/compare3.sh                              # C#Bash runs it: the reference way (2026-11-14)
-<PortableGit-2.28.0>/bin/bash.exe tests/bench/compare3.sh    # Git Bash runs it too (rows agree within a few percent)
+<PortableGit-2.28.0>/bin/bash.exe tests/bench/compare3.sh    # PortableGit's bash runs it too (rows agree within a few percent)
 ```
 
 At a publish, once README's table is updated from the run, `bash tools/perf-history.sh --add` appends the deployed
@@ -106,7 +106,7 @@ tests/       the test runner (run-tests.sh, cases.tsv) + cases/ and expected/; c
 tools/       publish-aot.cmd (the ship build); deploy.sh, publish.sh, release.sh and installer.sh (the project's own deploy, push,
              GitHub release and installer; the installer's manifest and start file are in installer/); benchtimer (the
              benchmark's launcher and clock, and its --sieve baseline); bench.csx, attrib.csx
-*.md         README + the four project docs
+*.md         README, ARCHITECTURE, IMPLEMENTATION, KNOWN_ISSUES, KNOWN_LIMITATIONS, MERCURIAL_HISTORY, and the other root .md files
 mercurial-history.hg   full Mercurial history (hg bundle)
 ```
 

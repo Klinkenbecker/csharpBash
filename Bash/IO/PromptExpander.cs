@@ -4,9 +4,8 @@ using Bash.Evaluator;
 namespace Bash.IO;
 
 /// <summary>
-/// Expands a bash prompt string (PS1/PS2) — first the backslash escapes
-/// (\u \h \w \$ …), then promptvars ($VAR / ${VAR}). Command substitution in
-/// prompts ($(...)) is not yet supported. \[ and \] (non-printing-region markers)
+/// Decodes a bash prompt string's backslash escapes (\u \h \w \$ …) for the shell's own expansion to follow
+/// (Evaluator.ExpandPrompt: PS1, PS2, PS4, `${x@P}`). \[ and \] (non-printing-region markers)
 /// are stripped: the line editor measures prompt width from the real cursor
 /// position, so the markers are unnecessary here.
 /// </summary>
@@ -15,8 +14,6 @@ public sealed class PromptExpander(ShellEnvironment env, Func<int> historyNumber
 	private readonly ShellEnvironment _env = env;
 	private readonly Func<int> _historyNumber = historyNumber;
 	private readonly Func<int> _commandNumber = commandNumber;
-
-	public string Expand(string ps) => ExpandVars(Decode(ps, protect: false));
 
 	/// <summary>The backslash escapes only, decoded for the shell's own expansion to follow (PS4, as bash's
 	/// decode_prompt_string with promptvars): `\$` stays escaped, and every decoded value has its `\`, `$` and `` ` ``
@@ -41,7 +38,7 @@ public sealed class PromptExpander(ShellEnvironment env, Func<int> historyNumber
 				{
 				case 'u': Add(Environment.UserName); break;
 				case 'h': Add(HostShort()); break;
-				case 'H': Add(Environment.MachineName); break;
+				case 'H': Add(ShellEnvironment.HostName()); break;
 				case 'w': Add(Cwd(full: true)); break;
 				case 'W': Add(Cwd(full: false)); break;
 				case 's': Add("bash"); break;
@@ -77,40 +74,11 @@ public sealed class PromptExpander(ShellEnvironment env, Func<int> historyNumber
 		return sb.ToString();
 		}
 
-	// ── promptvars: $VAR / ${VAR} ────────────────────────────────────────────────
-
-	private string ExpandVars(string s)
-		{
-		var sb = new StringBuilder();
-		int i = 0;
-		while (i < s.Length)
-			{
-			if (s[i] == '$' && i + 1 < s.Length)
-				{
-				if (s[i + 1] == '{')
-					{
-					int end = s.IndexOf('}', i + 2);
-					if (end > 0) { sb.Append(_env.Get(s[(i + 2)..end])); i = end + 1; continue; }
-					}
-				else if (char.IsLetter(s[i + 1]) || s[i + 1] == '_')
-					{
-					int j = i + 1;
-					while (j < s.Length && (char.IsLetterOrDigit(s[j]) || s[j] == '_')) j++;
-					sb.Append(_env.Get(s[(i + 1)..j]));
-					i = j;
-					continue;
-					}
-				}
-			sb.Append(s[i++]);
-			}
-		return sb.ToString();
-		}
-
 	// ── helpers ──────────────────────────────────────────────────────────────────
 
 	private static string HostShort()
 		{
-		var h = Environment.MachineName;
+		var h = ShellEnvironment.HostName();
 		int dot = h.IndexOf('.');
 		return dot >= 0 ? h[..dot] : h;
 		}

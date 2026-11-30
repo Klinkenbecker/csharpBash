@@ -11,4 +11,10 @@ for t in grep cut sort ls diff cmp env timeout head wc uniq cat tail od date tee
 	out=$("$t" -% 2>&1 < /dev/null); rc=$?; n=3; [ "$t" = sed ] && n=2   # sed: GNU prints its whole usage, C#Bash its usage line
 	printf '%s rc=%s: %s\n' "$t" "$rc" "$(printf '%s\n' "$out" | head -$n | tr '\n' '|')"
 done
+# 2026-11-29 (bugs list 22): an option that is itself `-`, after a valid one, keeps its character in the message
+echo '== an option that is "-"'
+for to in grep:x sort:r ls:a wc:l cat:n uniq:c cut:s; do
+	t=${to%:*}; out=$("$t" "-${to#*:}-" 2>&1 < /dev/null); rc=$?
+	printf '%s rc=%s: %s\n' "$t" "$rc" "$(printf '%s\n' "$out" | head -2 | tr '\n' '|')"
+done
 cd / && rm -rf "$d"

@@ -2,7 +2,7 @@
 # Release: attach the installer, built from the deployed Bash.exe, and its SHA-256 to a GitHub Release for the published
 # hg rev, so nobody has to build C#Bash to use it (docs/installer-plan.md, phase 1; the architect, 2026-10-29: "fix mv
 # first and then P1 & 2"). Bash.exe itself is no longer an asset (the architect, 2026-11-07: "drop bash.exe from the
-# github release"): it ships inside the installer, with sh.exe, claude.cmd and that build's KNOWN_ISSUES.md.
+# github release"): it ships inside the installer, with sh.exe, wombat.exe (git.exe a hard link to it), claude.cmd, etc/ and wombat/, and that build's KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md.
 #
 #   bash tools/release.sh <token-file> [--dry-run]     (tools/publish.sh calls it once its push has landed; run it
 #                                                        alone to retry a release that failed)
@@ -28,7 +28,7 @@
 #      the release by an earlier run: the release's own .sha256), or exit 1;
 #   5. this machine's own install (~/.bash/bin) is upgraded by running the downloaded installer --silent (PATH: its
 #      default, not added), then checked: the released build (its stamp and SHA-256), sh.exe the same file
-#      (2026-11-02), the start file and KNOWN_ISSUES.md (2026-11-07).
+#      (2026-11-02), the start file and KNOWN_ISSUES.md (2026-11-07), and KNOWN_LIMITATIONS.md (2026-11-12).
 # The token reaches curl on its standard input (`--config -`), never on a command line, and nothing prints it.
 # --dry-run: everything up to the first request, then what would be sent; needs no token and no network.
 set -u
@@ -66,8 +66,8 @@ bash "$root/tools/installer.sh" > "$work/installer.log" 2>&1 || { cat "$work/ins
 setup_sum=$(sha256sum < "$setup" | cut -c1-64)
 [ "$(cut -c1-64 "$setup.sha256")" = "$setup_sum" ] || die "$setup does not match its .sha256"
 grep -q "installer: payload from $stamp;" "$work/installer.log" || die "the installer was not built from $stamp"
-body=$(printf '%s\n\ncsharpBash-setup.exe installs %s (Native AOT, win-x64: one file, no .NET runtime needed; that Bash.exe'"'"'s SHA-256: %s): Bash.exe, sh.exe (a hard link to it), wombat.exe with git.exe a hard link to it (Wombat, a git-compatible tool for Windows) and the start file claude.cmd into %%USERPROFILE%%/.bash/bin; git'"'"'s settings for Wombat into %%USERPROFILE%%/.bash/etc; Wombat'"'"'s README and documents into %%USERPROFILE%%/.bash/wombat; and this build'"'"'s KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md into %%USERPROFILE%%/.bash; it asks before adding that folder to PATH (default no).\nInstaller SHA-256: %s\n\nHow to use it with Claude Code: README.md.' \
-	"$("$GIT" log -1 --format=%b HEAD)" "$stamp" "$sum" "$setup_sum")
+body=$(printf '%s\n\ncsharpBash-setup.exe installs %s (Native AOT, win-x64: one file, no .NET runtime needed; that Bash.exe'"'"'s SHA-256: %s):\n\n- Bash.exe, with sh.exe a hard link to it, into %%USERPROFILE%%/.bash/bin\n- wombat.exe, with git.exe a hard link to it (Wombat, a git-compatible tool for Windows), into %%USERPROFILE%%/.bash/bin\n- the start file claude.cmd, into %%USERPROFILE%%/.bash/bin\n- git'"'"'s settings for Wombat (gitconfig, gitattributes), into %%USERPROFILE%%/.bash/etc\n- Wombat'"'"'s README and documents, into %%USERPROFILE%%/.bash/wombat\n- this build'"'"'s KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md, into %%USERPROFILE%%/.bash\n\nIt asks before adding %%USERPROFILE%%/.bash/bin to PATH (default no).\n\nInstaller SHA-256: %s\n\nHow to use it with Claude Code: README.md.' \
+	"$("$GIT" log -1 --format=%b HEAD | grep -v -E '^(Co-Authored-By|Claude-Session):')" "$stamp" "$sum" "$setup_sum")   # the commit's attribution lines stay in git, not in the release text (the architect, 2026-11-28)
 body+=$'\n\n'"Wombat in this installer: $wbuild."
 create=$(jq -n --arg t "$tag" --arg c "$head" --arg n "C#Bash hg rev $rev" --arg b "$body" \
 	'{tag_name: $t, target_commitish: $c, name: $n, body: $b, draft: false, prerelease: false}') || die "jq failed"

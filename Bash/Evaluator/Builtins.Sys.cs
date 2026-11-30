@@ -155,7 +155,7 @@ public sealed partial class Builtins
 		var ver = Environment.OSVersion.Version;
 		string kernel = $"MINGW64_NT-{ver.Major}.{ver.Minor}-{ver.Build}";
 		if (all || o.Has('s') || args.Count == 0 || (!o.Has('n') && !o.Has('r') && !o.Has('v') && !o.Has('m') && !o.Has('p') && !o.Has('i') && !o.Has('o'))) parts.Add(kernel);
-		if (all || o.Has('n')) parts.Add(Environment.MachineName);
+		if (all || o.Has('n')) parts.Add(ShellEnvironment.HostName());
 		if (all || o.Has('r')) parts.Add($"{ver.Major}.{ver.Minor}.{ver.Build}");
 		if (all || o.Has('v')) parts.Add($"#{ver.Build} C#Bash");
 		if (all || o.Has('m')) parts.Add(arch);
@@ -186,8 +186,8 @@ public sealed partial class Builtins
 			catch { Console.WriteLine(""); }
 			return 0;
 			}
-		var name = Environment.MachineName.ToLowerInvariant();
-		if (o.Has('f')) { try { name = System.Net.Dns.GetHostEntry("").HostName.ToLowerInvariant(); } catch { } }
+		var name = ShellEnvironment.HostName();   // as configured, never case-folded (bugs list 23)
+		if (o.Has('f')) { try { name = System.Net.Dns.GetHostEntry("").HostName; } catch { } }
 		if (o.Has('d')) { int dot = name.IndexOf('.'); name = dot < 0 ? "" : name[(dot + 1)..]; }
 		if (o.Has('s')) { int dot = name.IndexOf('.'); if (dot > 0) name = name[..dot]; }
 		Console.WriteLine(name);

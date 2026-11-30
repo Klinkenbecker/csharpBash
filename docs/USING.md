@@ -13,7 +13,7 @@ To skip building it: run the installer (README, "Use it with Claude Code"; from 
    ```cmd
    tools\publish-aot.cmd            REM -> dist\Bash.exe, ~7 MiB
    ```
-   One static executable. No .NET runtime on the target, and **~9 ms startup, against ~23 ms for Git® Bash (PortableGit's bash) as Claude Code starts it** — which matters because Claude Code spawns a shell for *every* tool call. The build machine needs the supported toolchain, two free downloads: the .NET 10 SDK and the Visual Studio C++ build tools ([Developing C#Bash, "The supported toolchain"](DEVELOPING.md#the-supported-toolchain): what to install, the one-line install, the license condition). The script finds the C++ tools itself; if AOT fails, read the comment at the top of it before concluding your toolchain is missing.
+   One static executable. No .NET runtime on the target, and **~8 ms startup, against ~25 ms for Git® Bash (PortableGit's bash) as Claude Code starts it** — which matters because Claude Code spawns a shell for *every* tool call. The build machine needs the supported toolchain, two free downloads: the .NET 10 SDK and the Visual Studio C++ build tools ([Developing C#Bash, "The supported toolchain"](DEVELOPING.md#the-supported-toolchain): what to install, the one-line install, the license condition). The script finds the C++ tools itself; if AOT fails, read the comment at the top of it before concluding your toolchain is missing.
 
    The managed alternatives, if you cannot or would rather not build AOT:
    ```sh
@@ -70,9 +70,9 @@ A `set` in `claude.bat` reaches Claude Code and what it starts, nothing else, so
 
 - **Write paths with forward slashes** (`C:/x/y` or `/c/x/y`). A backslash is the shell's escape character, and a Windows program handed `/c/x` gets `C:/x`, as under PortableGit's bash (a colon list, `/c/x:/f/y`, gets `C:/x;F:/y`; any other argument with a colon is passed as typed); pass a switch to `cmd` as `cmd //c …`, except under `MSYS_NO_PATHCONV=1` or `MSYS2_ARG_CONV_EXCL='*'`, which turn the `//` escape off with the rest: write `cmd /c` there (as in PortableGit's bash). The same goes inside an argument after the first `=` and after `-` and one letter (`--file=/c/x` → `--file=C:/x`, `-I/c/x` → `-IC:/x`), and for the program's environment (`X=/c/x prog`, or an exported `X`, reaches it as `C:/x`); a word holding `;` is passed whole, a bare `/c` or `/` as typed. `MSYS_NO_PATHCONV=1` turns all of it off, `MSYS2_ARG_CONV_EXCL` (`*` or `;`-separated prefixes) the arguments, `MSYS2_ENV_CONV_EXCL` (prefixes of `NAME=value`) the environment, as in PortableGit's bash. A nested `bash` (this shell) and an MSYS program get the environment as typed.
 - **One temp folder.** `/tmp`, `$TMP`, `$TEMP` and `$TMPDIR` all name the same folder, with forward slashes
-  (`F:/TEMP`): the one `TMP` named when the shell started (else `TEMP`, else your own temp folder). A Windows path
+  (`C:/Users/me/AppData/Local/Temp`): the one `TMP` named when the shell started (else `TEMP`, else your own temp folder). A Windows path
   assigned to `TMP`, `TEMP` or `TMPDIR` is stored with forward slashes (`TMP='F:\x'` reads `F:/x`), so Claude Code's
-  own `export TEMP='F:\TEMP' TMP='F:\TEMP'` before every command reads `F:/TEMP` too. A C#Bash started
+  own `export TEMP='C:\Users\me\AppData\Local\Temp' TMP='C:\Users\me\AppData\Local\Temp'` before every command reads `C:/Users/me/AppData/Local/Temp` too. A C#Bash started
   from C#Bash keeps that folder, whatever `TMP`, `TEMP` or `TMPDIR` you give it; any other program gets what you give
   it. `mktemp` uses `$TMPDIR`, so `TMPDIR=/x mktemp` puts the file in `/x`.
 - **Write files with LF line ends**, not CRLF. Every tool C#Bash provides writes LF, and every bash tool expects it.
@@ -110,7 +110,10 @@ Claude Code's per-command wrapper, its shell snapshot (`bash -c -l`), cwd tracki
 ### The fallback chain
 
 A command C#Bash does not provide itself and its own folder does not hold, or a C#Bash tool given an option it does not
-have, is looked for in these steps, in the order `%USERPROFILE%/.bash/etc/csharpBash.config` gives:
+have, is looked for in these steps, in the order `%USERPROFILE%/.bash/etc/csharpBash.config` gives. An option no version
+of any tool has is never handed on (since build 996): a short option that is no ASCII letter or digit, such as `-%` or
+the `- x` that `grep -F "- x"` reads as options, is refused in GNU's words and status (not unzip's: Info-ZIP's has
+`-$`, `-:` and `-^`). The steps:
 
 ```
 # %USERPROFILE%/.bash/etc/csharpBash.config
@@ -151,7 +154,7 @@ arguments, redirections and unread input, using the next program of that name in
 out), WSL included when it is a step; with none (WSL lacking it too) it says `<name>: <program> does not serve this request, and
 unix-tools has no other` and the status is 127. Any other exit status is the program's answer, an error included, and
 is never run again. This applies to every program in that folder, yours included, but C#Bash's own `bash` and `sh`,
-whose 127 is a script's "command not found", an answer: the `git.exe` the installer puts there (Wombat, a git for Windows)
+whose 127 is a script's "command not found", an answer: the `git.exe` the installer puts there (Wombat, a git-compatible tool for Windows)
 follows it; a program that exits 127 for
 another reason is run again, which is its owner's to avoid. **C#Bash marks the calls it will run again:** the program
 has `BASH_RERUN_ON_127=1` in its environment (unless the mark is written on the command, below) only when it was found

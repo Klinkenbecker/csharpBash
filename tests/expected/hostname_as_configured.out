@@ -1,0 +1,6 @@
+hostname: as configured
+hostname -s: as configured
+uname -n: as configured
+HOSTNAME: as configured
+prompt \h: as configured
+prompt \H: as configured

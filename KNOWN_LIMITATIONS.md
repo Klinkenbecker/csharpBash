@@ -34,7 +34,7 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
 ## By design
 
 - **One temp folder: `$TMP`, `$TEMP` and `$TMPDIR` in a C#Bash started from C#Bash are its parent's folder, not what
-  was given for it.** `TMP=/tmp/x bash -c 'echo "$TMP"'` prints the folder (`F:/TEMP`), where GNU bash prints
+  was given for it.** `TMP=/tmp/x bash -c 'echo "$TMP"'` prints the folder (`C:/Users/me/AppData/Local/Temp`), where GNU bash prints
   `/tmp/x`, so every shell of a family shares one /tmp. To hand a temp folder to a program, give it to that program
   (`TMP=/tmp/x prog` reaches it), or to mktemp with `-p`.
 - **`> /dev/stdin` when stdin is a pipe or a here-document is "Permission denied"**, status 1. GNU bash writes into

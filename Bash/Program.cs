@@ -182,8 +182,11 @@ if (login) evaluator.Options.MarkLoginShell();
 if (evaluator.Env.Get("BASH_VERSION").Length == 0) evaluator.Env.Set("BASH_VERSION", BashVersion);
 evaluator.Env.Set("CSHARPBASH_BUILD", BuildStamp());          // "1.0.0+hg.<hash>[+] <rev>[+]"
 evaluator.Env.Set("CSHARPBASH_REV", BuildRev().ToString());   // integer, 0 if unstamped
-if (evaluator.Env.Get("PS1").Length == 0) evaluator.Env.Set("PS1", @"\s-\v\$ ");
-if (evaluator.Env.Get("PS2").Length == 0) evaluator.Env.Set("PS2", "> ");
+// PS1 and PS2 as bash sets them: in an interactive shell, when unset; an empty one stays empty (no prompt), and a
+// non-interactive shell has none, so `[ -z "$PS1" ] && return` works (both were set in every shell, an empty one
+// replaced: 2026-11-29, bugs list 28)
+if (interactive && !evaluator.Env.IsSet("PS1")) evaluator.Env.Set("PS1", @"\s-\v\$ ");
+if (interactive && !evaluator.Env.IsSet("PS2")) evaluator.Env.Set("PS2", "> ");
 // Python writes a pipe or file in the ANSI codepage (cp1252) on Windows, so `py x.py | cat` printed
 // mojibake and crashed on a character cp1252 lacks (UnicodeEncodeError); on Linux it writes UTF-8, the
 // encoding this shell reads. UTF-8 for its pipes and files, unless the environment already says
@@ -267,11 +270,8 @@ var prompt = new PromptExpander(evaluator.Env, () => history.Count + 1, () => co
 // sets TreatControlCAsInput, so Ctrl+C is delivered as a key there instead.)
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; evaluator.RequestInterrupt(); };
 
-string Ps(string name, string fallback)
-	{
-	var v = evaluator.Env.Get(name);
-	return prompt.Expand(v.Length > 0 ? v : fallback);
-	}
+// a prompt as bash shows it: escapes, then $v, $( ) (bugs list 27); empty or unset is no prompt (bugs list 28)
+string Ps(string name) => evaluator.ExpandPrompt(evaluator.Env.Get(name), prompt);
 
 while (true)
 	{
@@ -279,7 +279,7 @@ while (true)
 	var promptCmd = evaluator.Env.Get("PROMPT_COMMAND");
 	if (promptCmd.Length > 0) evaluator.RunString(promptCmd, reportErrors: false);
 
-	string? line = editor.ReadLine(Ps("PS1", @"\s-\v\$ "));
+	string? line = editor.ReadLine(Ps("PS1"));
 	if (line is null) { evaluator.RunExitTrap(); break; }
 	if (line.Trim() == "") continue;
 
@@ -293,7 +293,7 @@ while (true)
 		// both removed, splicing the next line directly on (bash semantics).
 		if (EndsWithLineContinuation(source))
 			{
-			var more = editor.ReadLine(Ps("PS2", "> "));
+			var more = editor.ReadLine(Ps("PS2"));
 			if (more is null) { aborted = true; break; }
 			source = source[..^1] + more;
 			continue;
@@ -306,13 +306,13 @@ while (true)
 			}
 		catch (LexException ex) when (ex.Incomplete)
 			{
-			var more = editor.ReadLine(Ps("PS2", "> "));
+			var more = editor.ReadLine(Ps("PS2"));
 			if (more is null) { aborted = true; break; }
 			source += "\n" + more;
 			}
 		catch (ParseException ex) when (ex.Incomplete)
 			{
-			var more = editor.ReadLine(Ps("PS2", "> "));
+			var more = editor.ReadLine(Ps("PS2"));
 			if (more is null) { aborted = true; break; }
 			source += "\n" + more;
 			}

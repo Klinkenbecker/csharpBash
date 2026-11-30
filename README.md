@@ -4,29 +4,33 @@ You don't need WSL, MSYS2, Cygwin or .NET: it is one program. It also runs nearl
 
 It was built to be the shell Claude Code uses on Windows. Claude Code starts a fresh shell for every tool call, and that is exactly what C#Bash is fast at.
 
-**Download:** [the installer, `csharpBash-setup.exe`](https://github.com/Klinkenbecker/csharpBash/releases/latest/download/csharpBash-setup.exe) (one file, no .NET runtime needed; it installs `Bash.exe`, `sh.exe`, `wombat.exe` with `git.exe` a hard link to it (Wombat, a git-compatible tool for Windows), a start file and that build's [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)) · [all releases](https://github.com/Klinkenbecker/csharpBash/releases), each with its SHA-256. Releases up to hg-657 also carried `Bash.exe` on its own.
+**Download:** [the installer, `csharpBash-setup.exe`](https://github.com/Klinkenbecker/csharpBash/releases/latest/download/csharpBash-setup.exe) (one file, no .NET runtime needed; it installs `Bash.exe`, `sh.exe`, Wombat's `wombat.exe` and `git.exe` (Wombat is a git-compatible tool for Windows), a start file, and that build's [known issues](KNOWN_ISSUES.md) and [limitations](KNOWN_LIMITATIONS.md): [step 2 below](#use-it-with-claude-code) lists them) · [all releases](https://github.com/Klinkenbecker/csharpBash/releases), each with its SHA-256. Releases up to hg-657 also carried `Bash.exe` on its own.
 
 > **Provenance, stated plainly.** The architecture was human-directed; the code was written, tested, and optimized by Claude (Anthropic). It was developed under **Mercurial**: the full commit history is in [`MERCURIAL_HISTORY.md`](MERCURIAL_HISTORY.md), and the real repository ships as the `mercurial-history.hg` bundle (`hg unbundle mercurial-history.hg`). The story behind it: [*It's moosh all the way down*](https://www.linkedin.com/pulse/its-moosh-all-way-down-guy-mcilroy-mer9c/).
 
 **Money talks, bullshit walks:**
 
-| benchmark (seconds) | C#Bash | Git® Bash | WSL bash | vs Git® | vs WSL |
+| benchmark (seconds)\* | C#Bash | Git® Bash | WSL bash | vs Git® | vs WSL |
 |---|---:|---:|---:|---:|---:|
-| `loop` — 200 k `while` iterations | **0.167** | 1.509 | 0.412 | 9.0× | 2.5× |
-| `arith` — 200 k `$(( ))` evaluations | **0.244** | 2.081 | 0.598 | 8.5× | 2.5× |
-| `func` — 100 k function calls | **0.225** | 2.332 | 0.564 | 10.4× | 2.5× |
-| `loop_big` — 2 M iterations | **1.468** | 15.080 | 3.433 | 10.3× | 2.3× |
-| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.062** | 14.620 | 0.848 | **236×** | 13.7× |
-| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.094** | 0.346 | 0.122 | 3.7× | 1.3× |
-| `find` — walk 400 files | **0.014** | 0.127 | 0.228 | 9.1× | 16.3× |
-| startup — `bash -c 'exit 0'` | **0.0080** | 0.0246 | 0.0988 | 3.1× | 12.3× |
+| `loop` — 200 k `while` iterations | **0.188** | 1.540 | 0.413 | 8.2× | 2.2× |
+| `arith` — 200 k `$(( ))` evaluations | **0.250** | 2.139 | 0.615 | 8.6× | 2.5× |
+| `func` — 100 k function calls | **0.243** | 2.369 | 0.569 | 9.7× | 2.3× |
+| `loop_big` — 2 M iterations | **1.526** | 19.790 | 3.567 | 13.0× | 2.3× |
+| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.063** | 16.671 | 0.969 | **265×** | 15.4× |
+| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.116** | 0.438 | 0.123 | 3.8× | 1.1× |
+| `find` — walk 400 files | **0.018** | 0.152 | 0.204 | 8.4× | 11.3× |
+| startup — `bash -c 'exit 0'` | **0.0095** | 0.0270 | 0.1013 | 2.8× | 10.7× |
+
+\* The times are higher in all three shells than in the previous release's table: Microsoft Defender's real-time
+scanning was slowing every process start on the test machine. All three ran under the same conditions, so the ratios
+compare like with like.
 
 Every row gives the same output in all three shells, so a fast wrong answer can't count as a win. Where the speed
 comes from:
 
 - **No new process per command.** The `coreutils` row runs 900 small commands. Under Git® Bash (PortableGit's bash) that is 900 Windows
   processes; under C#Bash it is none.
-- **It starts fast:** 8.0 ms, against 24.6 ms for PortableGit's bash or WSL's 98.8 ms. Claude Code pays that on every call.
+- **It starts fast:** 9.5 ms, against 27.0 ms for PortableGit's bash or WSL's 101.3 ms. Claude Code pays that on every call.
 - **It remembers where programs are.** On Windows, finding a program on a long PATH is slow, and not finding one is
   slower still. C#Bash remembers both, so a simple Claude Code call takes about 11 ms in all.
 
@@ -115,9 +119,11 @@ Everything, in detail: [Features](docs/FEATURES.md).
 
 ## What it won't do
 
-- **Quietly ignore an option it doesn't support.** It says so, and if the real program is on your PATH, it runs that
-  instead. Each such request goes into a log in your own profile (nothing is sent anywhere), which is our list of what
-  to add next.
+- **Quietly ignore an option it doesn't support.** It hands the call on along
+  [the fallback chain](docs/USING.md#the-fallback-chain) (by default your PATH, then WSL) to the real program, if one
+  is there, and otherwise says so. Each such request goes into a log in your own profile (nothing is sent anywhere), which is our list of what
+  to add next. An option no version of the tool has (a short option that is no ASCII letter or digit, as in `grep -F "- x"`)
+  is refused in GNU's words and status, not handed on.
 - **A few bash features are missing,** and say so rather than pretend: restricted mode, POSIX mode, programmable
   completion (`complete`), and `>( )`.
 - **Windows' own limits still apply:** a program whose path is over 260 characters can't be started, and a file name
@@ -125,7 +131,7 @@ Everything, in detail: [Features](docs/FEATURES.md).
 
 ## How it's tested
 
-338 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
+343 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
 bug fails a test instead of becoming its expected answer. A battery of 237 probes runs the same commands through both
 shells and compares them. Building and testing it yourself, and how the source is laid out: [Developing C#Bash](docs/DEVELOPING.md).
 

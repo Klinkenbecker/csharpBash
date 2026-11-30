@@ -653,6 +653,10 @@ public sealed partial class Builtins
 		public Regex? Re;
 		}
 
+	/// <summary>sed's `e` (alone) and `s///e`: <paramref name="command"/> run in a fresh child shell, its output with one
+	/// trailing newline dropped, as GNU's (bugs list 21).</summary>
+	private string SedExec(string command) { var o = _eval.RunChildCapturing(command); return o.EndsWith('\n') ? o[..^1] : o; }
+
 	private sealed class SedCmd
 		{
 		public SedAddr? A1, A2;
@@ -662,7 +666,7 @@ public sealed partial class Builtins
 		public string Text = "";        // a/i/c text, label, file, y sets
 		public Regex? SRe;
 		public string SRepl = "";
-		public bool SGlobal, SPrint, SIcase;
+		public bool SGlobal, SPrint, SIcase, SExec;   // SExec: s///e, the result run as a command (bugs list 21)
 		public int SNth;
 		public string? SWriteFile;
 		public int JumpTo = -1;         // for { : index of matching }, for b/t/T resolved label index
@@ -1080,7 +1084,7 @@ public sealed partial class Builtins
 						else throw Bad($"unknown option to `s'");
 						}
 					// only a command that is otherwise valid goes elsewhere for `e`
-					if (exec) throw new UnsupportedOptionException("sed", "s///e", "executing the pattern space as a command is not available");
+					cmd.SExec = exec;
 					var opts = (ic ? RegexOptions.IgnoreCase : RegexOptions.None) | (multiline ? RegexOptions.Multiline : RegexOptions.None);
 					// `s//x/`: the last regex used (null here), as GNU; it was refused always (2026-10-28)
 					if (pat.Length == 0)
@@ -1137,7 +1141,7 @@ public sealed partial class Builtins
 					}
 				case 'd': case 'D': case 'p': case 'P': case 'n': case 'N': case '=': case 'h': case 'H': case 'g': case 'G': case 'x': case 'z': case 'F':
 					break;
-				case 'e': throw new UnsupportedOptionException("sed", "e", "executing commands is not available");
+				case 'e': SkipWs(); cmd.Text = ReadToEol().Trim(); break;   // GNU: the command runs to the end of the line
 				default: throw Bad($"unknown command: `{c}'");
 				}
 			prog.Cmds.Add(cmd);
@@ -1323,6 +1327,7 @@ public sealed partial class Builtins
 						if (changed)
 							{
 							substituted = true;
+							if (cmd.SExec) ps = SedExec(ps);   // s///e: the result run, the output replacing it (before p and w: GNU's "ep")
 							if (cmd.SPrint) output.Line(ps, psEnded);
 							if (cmd.SWriteFile is not null) shared.For(cmd.SWriteFile).Line(ps, psEnded);
 							}
@@ -1352,6 +1357,8 @@ public sealed partial class Builtins
 					case 'x': (ps, hold) = (hold, ps); (psEnded, holdEnded) = (holdEnded, psEnded); pc++; continue;
 					case 'z': ps = ""; pc++; continue;
 					case 'F': output.Text(input.Name + "\n"); pc++; continue;
+					// e COMMAND: its output first, as GNU's; e alone: the pattern space run, the output replacing it (bugs list 21)
+					case 'e': if (cmd.Text.Length > 0) output.Text(_eval.RunChildCapturing(cmd.Text)); else ps = SedExec(ps); pc++; continue;
 					case 'r':
 						{
 						try { appendQueue.Add(ShellEncoding.ReadAllText(ShellEnvironment.TranslatePath(cmd.Text))); } catch { }

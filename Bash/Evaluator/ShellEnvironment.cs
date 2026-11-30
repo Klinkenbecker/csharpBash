@@ -223,7 +223,7 @@ public sealed class ShellEnvironment
 		SetIfUnset("OSTYPE",   "msys");                 // DECISIONS 2026-09-04 (1)
 		SetIfUnset("MACHTYPE", "x86_64-pc-msys");
 		SetIfUnset("HOSTTYPE", "x86_64");
-		SetIfUnset("HOSTNAME", LowerInvariant(Environment.MachineName));
+		SetIfUnset("HOSTNAME", HostName());
 		SetIfUnset("IFS",      " \t\n");
 		SetIfUnset("BASH",     exe);
 		SetIfUnset("OPTIND",   "1");
@@ -635,6 +635,23 @@ public sealed class ShellEnvironment
 		if (v.Indexed is not null) return v.Indexed.TryGetValue(0, out var e0) ? e0 : "";
 		if (v.Assoc is not null) return v.Assoc.TryGetValue("0", out var k0) ? k0 : "";
 		return "";   // declared with no value (`local x`): it hides an outer x but is unset
+		}
+
+	// The host name as configured (gethostname()'s, what Windows' hostname.exe and msys print), for hostname, uname -n,
+	// $HOSTNAME and the prompt's \h and \H. Not Environment.MachineName: that is the NetBIOS name, upper case and at most
+	// 15 characters (2026-11-29, bugs list 23). GetComputerNameExW is a kernel32 call, as MachineName's is: no Winsock.
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	private static extern bool GetComputerNameExW(int nameType, char[] buffer, ref uint size);
+	private const int ComputerNameDnsHostname = 1;
+	private static string? _hostName;
+	public static string HostName()
+		{
+		if (_hostName is not null) return _hostName;
+		var buffer = new char[256];
+		uint size = (uint)buffer.Length;
+		return _hostName = GetComputerNameExW(ComputerNameDnsHostname, buffer, ref size) && size > 0
+			? new string(buffer, 0, (int)size)
+			: Environment.MachineName;
 		}
 
 	// ToLowerInvariant without TextInfo, which loads ICU (~0.7 ms) on every start; a non-ASCII string still uses it

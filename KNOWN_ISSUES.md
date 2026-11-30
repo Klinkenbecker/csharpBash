@@ -11,28 +11,57 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-- **`cal` reads only `cal MONTH YEAR` and ignores everything else** (found 2026-11-24, 926). `cal 2025`, `cal -y 2025`
-  and `cal --bogus` all print this month, status 0. util-linux cal prints the whole year for the first two and refuses
-  an unknown option (not compared here: this machine has no other cal). Until fixed: `cal MONTH YEAR`.
+- **`timeout` ends the command at once, whatever signal `-s` names** (found 2026-11-29, 1060). `timeout -s INT 60 prog`
+  stops `prog` and everything under it when time runs out, so a Windows console program's Ctrl+C handler never runs and
+  it cannot finish cleanly; GNU's `timeout` sends the signal named (TERM by default). The status (124) is right. Until
+  fixed: no graceful stop by `timeout`.
 
 ## Requested, not built yet
 
 Things C#Bash does not do yet that have been asked for, with how often, and the way until then. An entry moves to
-the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it is decided against.
+the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it is decided against. An entry that KNOWN_LIMITATIONS already lists under "Not available" keeps its way there until it is built.
 
-- **`sed`'s `e` command** (asked for once, 2026-11-27). `sed '/b/e echo X'` (run a command and print its output before
-  the line) and `e` alone (run the line as a command), as GNU sed 4.8 does (`a`, `X`, `b`). C#Bash's `sed` hands them
-  on to the next `sed` on PATH, as it does any command it lacks; an older `sed` there may lack `-i` or `e` itself, and
-  a script such as `/b/e ...` reaches a Windows program converted as a path (KNOWN_LIMITATIONS, "A Windows program
-  gets MSYS-form paths converted"). Until then: insert text with `r file` or `i\`.
 - **`BASH_EXECUTION_STRING`** (noticed missing 2026-11-22, asked for 2026-11-25): bash sets it to the text given with `-c`;
   C#Bash leaves it unset, so a command cannot read back exactly how it was started. Until then: none.
 - **jq's `def` and `foreach` in the in-process jq** (asked for by 2026-11-07, and again 2026-11-17): today they go to a full jq through
   the fallback chain (WSL's, when the chain has it; KNOWN_LIMITATIONS has the way without one).
 - **jq's `todate` in the in-process jq** (asked for once, 2026-11-26): epoch seconds as an ISO time. Today it goes to
   a full jq through the fallback chain.
+- **`wsl`'s arguments left as typed** (asked for once, 2026-11-29): `wsl -e env -i PATH=/usr/bin:/bin /bin/sh -c 'echo
+  "$PATH"'` prints `/usr/bin;/bin`, because a Windows program's colon lists are converted (as PortableGit's bash also
+  does, measured); but `wsl`'s arguments are Linux arguments. Until then: `MSYS_NO_PATHCONV=1 wsl ...`.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
+
+## Fixed after this release (hg-1062, build 1060), for the next
+
+None.
+
+## Fixed in build 1060 (first released as hg-1062), since hg-1020 (build 999)
+
+- **1060:** the interactive prompt expanded only `$var` and `${var}` (found 2026-11-29): `PS1='[$(echo hi)] '` showed
+  `[$(echo hi)] `. `PS1` and `PS2` now expand as bash's: escapes, then `${v:-w}`, `$( )`, backticks and `$(( ))`. And
+  `PS1`/`PS2` were set in every shell, an empty one replaced by the default: now, as in bash, they get their defaults
+  only in an interactive shell where they are unset, an empty one shows no prompt, and a non-interactive shell has
+  neither, so `[ -z "$PS1" ] && return` in a start file works.
+- **1059:** `${x@E}` and `${x@P}` returned the value as it was (found 2026-11-29). `@E` now decodes backslash escapes as
+  `$'...'` does, and `@P` expands the value as a prompt string: its escapes, then `$v` and `$( )`. And `$'\cA'` was the
+  two characters `cA`: `\cX` is now control-X (`\c?` is DEL), as in bash.
+- **1058:** the host name was the Windows NetBIOS name (found 2026-11-29): `hostname` and `$HOSTNAME` printed it in lower
+  case, `uname -n` and the prompt's `\h` and `\H` in upper case, so a machine configured as `MYHOST` showed `myhost` and
+  one configured as `myhost` showed `MYHOST`. All of them now print the host name as configured, as Windows'
+  `hostname.exe` does.
+- **1038:** an invalid option that is itself `-` lost its character in the message (found 2026-11-29): `grep -x-` said
+  `grep: invalid option -- ''`. It now says `-- '-'`, as GNU's tools do, in every in-process tool; the status was
+  already right.
+- **1030:** `cal` read only `cal MONTH YEAR` (found 2026-11-24): `cal 2025`, `cal -y 2025` and `cal --bogus` printed this
+  month, status 0. It now works as Ubuntu's `cal` (ncal 12.1.7): `cal YEAR` and `-y` print the whole year, three months
+  across; `-3` the months around one; each month is 22 columns with six week rows; an invalid month or option is
+  refused with status 64; `-j`, `-m`, `-A`, `-B` and `-d` go to the fallback chain.
+- **1026:** `sed`'s `e` command was not built in (asked for 2026-11-27): `sed '/b/e echo X'` was handed on to the next
+  `sed` on PATH, which might lack `-i` or `e` itself. `e COMMAND` (its output before the line), `e` alone (the line run,
+  its output replacing it) and `s///e` now work as GNU sed 4.8's; the command runs in a child shell, so an exported
+  variable reaches it, an unexported one does not, and its assignments and `cd` stay its own.
 
 ## Fixed in build 999 (first released as hg-1001), since hg-905 (build 885)
 
@@ -85,13 +114,13 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   `unix-tools = F:/x;PATH`, `bash -c` ran `F:/x`'s bash). The shell's own folder now comes first, before every step of
   the chain; a name only the folder has still runs from it. **956:** the same held when a script reordered PATH
   (`PATH="/x:$PATH"` with a `bash` in `/x` ran `/x`'s): the shell's own folder now comes first whatever PATH says.
-- **963:** under Claude Code `$TMP` and `$TEMP` read `F:\TEMP`, as Claude Code exports them before every command, and
+- **963:** under Claude Code `$TMP` and `$TEMP` read `C:\Users\me\AppData\Local\Temp`, as Claude Code exports them before every command, and
   a backslash path broke `case`, `[[ == ]]`, `${f#$TMP/}`, `sed` and JSON. A Windows path assigned to `TMP`, `TEMP` or
   `TMPDIR` is now stored with forward slashes.
 - **940:** one temp folder. `/tmp`, `$TMP`, `$TEMP` and `$TMPDIR` now all name the same folder, with forward slashes
   (under Claude Code from 963):
   they arrived in up to
-  three spellings (`F:\TEMP`, `F:/TEMP`, `/f/TEMP`), and a shell started with `TMP=/tmp/x TEMP=/tmp/y`
+  three spellings (`C:\Users\me\AppData\Local\Temp`, `C:/Users/me/AppData/Local/Temp`, `/c/Users/me/AppData/Local/Temp`), and a shell started with `TMP=/tmp/x TEMP=/tmp/y`
   took another folder as its /tmp than the shell that started it (found 2026-11-16). A C#Bash started from C#Bash
   keeps its parent's folder, whatever is given for it; any other program gets what is given. `mktemp` ignored a
   `TMPDIR` set in the shell, per command or exported; it now uses it, as GNU's does.
@@ -105,11 +134,11 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   were not among the ones it recognized. They are now, so such a file is replaced the next time `help` reads it (one
   line on stderr says so). An edited file is still never touched.
 - **932:** a request handed on to WSL said "command not found", 127, when WSL lacked the tool too, though the tool
-  was right here: jq's `def` and `foreach` on another machine said `jq: command not found`,
+  was right here: jq's `def` and `foreach` elsewhere said `jq: command not found`,
   and a refusing `.bash/bin` program's request said the same. Now it gets the answer it
   gets with no WSL step: the tool's refusal and why, status 2 (`jq: def (function definitions): not supported by
   C#Bash's in-process jq`), or `<program> does not serve this request, and unix-tools has no other`, 127. Measured
-  with a refusing program; a WSL without jq was not tried (WSL here has it). `def` and `foreach` themselves are not in
+  with a refusing program; a WSL without jq was not tried (the WSL measured had it). `def` and `foreach` themselves are not in
   the in-process jq (KNOWN_LIMITATIONS "Not available").
 - **914:** a refused program in `%USERPROFILE%/.bash/bin` was sometimes neither marked nor run again
   (the same refused `git` handed on in one Claude Code call, refused loudly with 128 in the next). Claude

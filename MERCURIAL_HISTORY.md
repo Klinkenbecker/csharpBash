@@ -12,11 +12,53 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1021 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1063 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1062 | 2026-11-29 | doc review for the publish (his 'we have to be real' + a Defender footnote): README table and figures from compare3 on 1060 (rerun; the disturbed first run left out), docs/PERFORMANCE.md, perf-history (build 1060), results.md, KNOWN_ISSUES headings for hg-1062 and (29) timeout open; DECISIONS |
+| 1061 | 2026-11-29 | records: DEPLOYED 1060 (bugs 23-28; suite 343/0 AOT; battery 221; checked live; guy-83 told); anchor |
+| 1060 | 2026-11-29 | FIXED (bugs list 27, 28): the interactive prompt expands as bash's (Evaluator.ExpandPrompt, shared by PS1, PS2, PS4, ${x@P}); PS1/PS2 defaults only in an interactive shell where unset, an empty one stays empty; case prompt_expansion (red on 1038, 5 of 6); PromptExpander.Expand/ExpandVars removed; JIT suite 337/0; counts 343; KNOWN_ISSUES; docs; DECISIONS |
+| 1059 | 2026-11-29 | FIXED (bugs list 24, 25, 26): ${x@P} expands as a prompt string (as PS4), ${x@E} decodes as $'...' (Lexer.DecodeAnsiC, the same decoder), $'\cX' is control-X; case param_transform_e_p_gnu (red on 1038, 8 lines); JIT suite 336/0; counts 342; KNOWN_ISSUES (1058, 1059 fixed; (27) the interactive prompt's $( ) open); DECISIONS |
+| 1058 | 2026-11-29 | FIXED (bugs list 23, guy-83): the host name as configured (GetComputerNameExW DNS host name) for hostname, $HOSTNAME, uname -n and the prompt's \h \H, never the NetBIOS name nor case-folded; case hostname_as_configured (red on 1038, mutation fails 6); JIT suite 335/0; counts 341; DECISIONS |
+| 1057 | 2026-11-29 | REQUESTED (wombat-3a): no MSYS conversion of wsl.exe's arguments; measured: MSYS 2.28.0 converts too; KNOWN_ISSUES Requested; queued 1x1 for his word; DECISIONS; anchor |
+| 1056 | 2026-11-29 | anchor: installer-33's answer: INST-Q-068, queued, a later contract version; uninstall parked (INST-Q-020) |
+| 1055 | 2026-11-29 | anchor: the install-if-absent request SENT to installer-33; reply awaited |
+| 1054 | 2026-11-29 | RECORD: Wombat 195 named fit to ship; installer/wombat.build moved to it (standing rule); no publish greenlit; DECISIONS |
+| 1053 | 2026-11-29 | anchor: OWED (his 'yes'): the install-if-absent request to the Installer session when it next runs, its text |
+| 1052 | 2026-11-29 | AGREED (his): build.config comes from the repository; the reader copies the example IFF absent with cp -n (measured, C#Bash and GNU); InstallGen has no install-if-absent (code checked); DECISIONS; anchor |
+| 1051 | 2026-11-29 | anchor: his install-if-absent proposal (both configs user-edited) queued 1x1 with its four issues, his words |
+| 1050 | 2026-11-29 | AGREED (his 'yes'): the build config file's design (three states per key, loud on not set, install IFF absent by the reader); not a go to build; DECISIONS; anchor |
+| 1049 | 2026-11-29 | records: the 1x1 pass over the resume list done; a nightly publish stays his ('still pondering.'); anchor |
+| 1048 | 2026-11-29 | records: guy-windows11 installed hg-1020, every check passed (guy-83, information only) |
+| 1047 | 2026-11-29 | RULED (his 'yes'): README's line on users' own PowerShell stays; item closed; DECISIONS; anchor |
+| 1046 | 2026-11-29 | RULED (his 'yes'): he enables Windows Sandbox; the released installer's clean-machine install first, the toolchain proof second; DECISIONS; anchor |
+| 1045 | 2026-11-29 | RULED (his): the 2026-11-17 jq report is the second request; jq def and foreach join the features list (resume item A3); DECISIONS; anchor |
+| 1044 | 2026-11-29 | RULED (his 'yes'): resume item A2 closed; CLAUDE.md's Wombat hand-on line made exact (~/.claude 1a1d244); DECISIONS; anchor |
+| 1043 | 2026-11-29 | RULED (his 'yes'): resume item (d) folded into the build config file's design; Claude's design positions stay a draft; DECISIONS; anchor |
+| 1042 | 2026-11-29 | RULED (his): tools/ scripts keep this machine's paths for now (resume item (c)); PLANNED: one build config file for every machine detail, design awaiting him (inventory in DECISIONS); anchor |
+| 1041 | 2026-11-29 | RULED (his 'yes'): tests/cases.tsv is the project's record, not a user document (resume item (b)); (a) skipped as Wombat's; DECISIONS; anchor |
+| 1040 | 2026-11-29 | RULED (his): coproc is a feature on the list, not a non-goal; ARCHITECTURE's non-goal line corrected (resume item (e)); DECISIONS; anchor |
+| 1039 | 2026-11-29 | records: DEPLOYED 1038 (the option '-'; suite 340/0; battery 221; checked live); anchor |
+| 1038 | 2026-11-29 | FIXED (bugs list 22): an invalid option that is itself '-' keeps its character in the message (-- '-', as GNU's); case invalid_option_refused_gnu extended (red on 1030, 7 lines); JIT suite 334/0; KNOWN_ISSUES (Open: none); DECISIONS; anchor (owed messages sent) |
+| 1037 | 2026-11-29 | batten down: audit 3's fixes (README hand-on sentence, ASCII; DEVELOPING's list); bugs list (22) logged (an invalid option '-' loses its character); DECISIONS record of the batten-down; anchor |
+| 1036 | 2026-11-29 | batten-down pass 2 fixes: the hand-on wording everywhere (the fallback chain; 996's refusal of an option no version has), IMPLEMENTATION's rows for this week's code and the installer/release checks, README's download line, installer.sh and publish.sh comments, DEVELOPING's two lines, ARCHITECTURE's chain wording |
+| 1035 | 2026-11-29 | anchor: (e) coproc non-goal vs requested, for his word (audit 2) |
+| 1034 | 2026-11-29 | batten down: the resume anchor rewritten as one current block (true state: deployed 1030, released hg-1020 = 999 + Wombat 185; the week's rulings; sessions: guy-7e owner, wombat-3a; owed messages; awaiting his word); the 2026-11-26/27 block stays in hg and DECISIONS |
+| 1033 | 2026-11-29 | batten-down pass 1 fixes: PERFORMANCE (table rev 999, loop_big, pipeline figures, percent), USING (startup, Wombat wording), IMPLEMENTATION (release guard, installer payload, runner options), DEVELOPING (release.sh uses PortableGit; two design documents), KNOWN_ISSUES (Open: None; Requested intro; neutral wording), F:/TEMP examples made generic, installer.sh/release.sh comments, cases.tsv rows; DECISIONS correction (cal's reference was settled by his install) |
+| 1032 | 2026-11-29 | publish.sh: the push comment's 'git 2.28 here' made true (measured on 2.28 in 2026-09, still works on 2.56) (wombat-3a noticed); anchor |
+| 1031 | 2026-11-29 | records: DEPLOYED 1030 (cal; suite 340/0; checked live); no open wrong answers left; anchor |
+| 1030 | 2026-11-29 | FIXED (bugs list 9): cal as Ubuntu 22.04's (whole year, -3, 22-column months with six rows, refusals with status 64; -j -m -A -B -d handed on); case cal_ubuntu registered (red on 1026, a mutation fails it); sysutils' expected cal from Ubuntu; KNOWN_ISSUES; counts 340; DECISIONS; anchor |
+| 1029 | 2026-11-29 | bugs list 9: cal's spec as a case from Ubuntu 22.04's cal (ncal installed in WSL); not registered until cal passes; anchor |
+| 1028 | 2026-11-28 | CORRECTION: 1026's reporter not reachable (session ended), owed; anchor |
+| 1027 | 2026-11-28 | records: DEPLOYED 1026 (sed e; suite 339/0; checked live; reporter told); anchor |
+| 1026 | 2026-11-28 | FIXED (bugs list 21): sed's e, e COMMAND and s///e as GNU sed 4.8, the command in an in-process child shell (RunChildCapturing); case sed_e_gnu (red on 999, a mutation fails it); KNOWN_ISSUES (Requested -> fixed after hg-1020); counts 339; DECISIONS; anchor |
+| 1025 | 2026-11-28 | DESIGN (Claude's, his 'who is implementing this'): sed's e runs its command in a fresh in-process child shell, as GNU's sh -c; building; DECISIONS; anchor |
+| 1024 | 2026-11-28 | RULED (his): the history holding session links stays as it is; DECISIONS; anchor |
+| 1023 | 2026-11-28 | RULED (his): session details never shared anywhere; attribution is README + Co-Authored-By; the history holding links awaits his word; DECISIONS; anchor |
+| 1022 | 2026-11-28 | release.sh: no commit attribution in the release text; the installed items one per line (his request); twelve existing release texts edited to match; DECISIONS |
+| 1021 | 2026-11-28 | records: PUBLISHED hg-1020 (build 999 + Wombat 185; releases/latest checked; install checked; wombat-3a told); anchor |
 | 1020 | 2026-11-28 | RULED (his yes): a changed Wombat build makes a release: release.sh names the Wombat build in the release text and skips only when the newest release names both; DECISIONS; anchor |
 | 1019 | 2026-11-28 | RULED (his yes): feature requests live in KNOWN_ISSUES 'Requested, not built yet' (sed e moved from Open; BASH_EXECUTION_STRING; jq def/foreach; jq todate; coproc), counts and dates, no names; anchor points there; DECISIONS |
 | 1018 | 2026-11-27 | KNOWN_ISSUES + bugs list (21): sed's e command not built in (handed on; the /b/... conversion is PortableGit's bash's too); anchor |
