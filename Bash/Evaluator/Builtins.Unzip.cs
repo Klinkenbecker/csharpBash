@@ -239,10 +239,10 @@ public sealed partial class Builtins
 
 		string? found = null;
 		foreach (var name in (string[])[archive, archive + ".zip", archive + ".ZIP"])
-			if (File.Exists(ShellEnvironment.TranslatePath(name))) { found = name; break; }
+			if (File.Exists(csPath.Of(name).ForFiles)) { found = name; break; }
 		if (found is null) { Console.Error.Write($"unzip:  cannot find or open {archive}, {archive}.zip or {archive}.ZIP.\n"); return 9; }
 
-		using var fs = ShellFile.OpenRead(ShellEnvironment.TranslatePath(found));
+		using var fs = ShellFile.OpenRead(csPath.Of(found).ForFiles);
 		var entries = ZipDirectory(fs);
 		if (entries is null)
 			{
@@ -253,7 +253,7 @@ public sealed partial class Builtins
 				"  latter case the central directory and zipfile comment will be found on\n" +
 				"  the last disk(s) of this archive.\n" +
 				// UnZip's note is for a file with the execute bit: here, what `test -x` calls executable
-				(FileTests.IsExecutable(ShellEnvironment.TranslatePath(found)) ? $"note:  {found} may be a plain executable, not an archive\n" : "") +
+				(FileTests.IsExecutable(csPath.Of(found).ForFiles) ? $"note:  {found} may be a plain executable, not an archive\n" : "") +
 				$"unzip:  cannot find zipfile directory in one of {archive} or\n" +
 				$"        {archive}.zip, and cannot find {archive}.ZIP, period.\n");
 			return 9;
@@ -348,7 +348,7 @@ public sealed partial class Builtins
 		// extract
 		if (quiet == 0) o.Write($"Archive:  {found}\n");
 		string prefix = string.IsNullOrEmpty(exdir) ? "" : (exdir.EndsWith('/') ? exdir[..^1] : exdir) + "/";
-		string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ShellEnvironment.TranslatePath(string.IsNullOrEmpty(exdir) ? "." : exdir)));
+		string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(csPath.Of(string.IsNullOrEmpty(exdir) ? "." : exdir).ForFiles));
 		if (!string.IsNullOrEmpty(exdir)) Directory.CreateDirectory(root);
 		string inside = root.EndsWith('\\') ? root : root + "\\";   // a drive's root keeps its separator
 		var folderTimes = new List<(string Path, DateTime Time)>();
@@ -410,7 +410,7 @@ public sealed partial class Builtins
 							var renamed = ShellEncoding.ReadLine(Console.In);
 							if (string.IsNullOrEmpty(renamed)) { skip = true; break; }
 							shown = renamed;
-							target = Path.GetFullPath(ShellEnvironment.TranslatePath(renamed));
+							target = Path.GetFullPath(csPath.Of(renamed).ForFiles);
 							break;
 							}
 						Console.Error.Write($"error:  invalid response [{answer}]\n");

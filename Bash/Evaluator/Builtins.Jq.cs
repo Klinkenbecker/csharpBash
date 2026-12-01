@@ -61,7 +61,7 @@ public sealed partial class Builtins
 							}
 						var name = args[i + 1]; var file = args[i + 2];
 						i += 2;
-						try { named[name] = ShellEncoding.Utf8.GetString(ShellFile.ReadAllBytes(ShellEnvironment.TranslatePath(file))); }
+						try { named[name] = ShellEncoding.Utf8.GetString(ShellFile.ReadAllBytes(csPath.Of(file).ForFiles)); }
 						catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 							{
 							Console.Error.WriteLine($"jq: Bad JSON in --rawfile {name} {file}: Could not open {file}: {IoError(ex)}");
@@ -210,7 +210,7 @@ public sealed partial class Builtins
 		foreach (var f in files)
 			{
 			if (f == "-") { list.Add(("<stdin>", ReadStdinText())); continue; }
-			try { list.Add((f, ShellEncoding.Utf8.GetString(ShellFile.ReadAllBytes(ShellEnvironment.TranslatePath(f))))); }
+			try { list.Add((f, ShellEncoding.Utf8.GetString(ShellFile.ReadAllBytes(csPath.Of(f).ForFiles)))); }
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 				{
 				Console.Error.WriteLine($"jq: error: Could not open file {f}: {IoError(ex)}");   // jq 1.6's words

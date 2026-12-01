@@ -43,6 +43,10 @@ public sealed class BackgroundJob
 	/// <summary>The starting shell's "a job of mine finished" event, set when this one is (`wait -n`).</summary>
 	public ManualResetEvent? Finished { get; init; }
 
+	/// <summary>Start its external children in their own process group (CREATE_NEW_PROCESS_GROUP), so `timeout` can send
+	/// them Ctrl+Break alone (2026-11-29, bugs list 29).</summary>
+	public bool NewProcessGroup { get; init; }
+
 	/// <summary>Real pid of the external child this job is currently running, if any
 	/// (set by ExecExternal on the job's thread) — the target of `kill $!`.</summary>
 	public int ChildPid { get => _childPid; set { lock (_gate) { _childPid = value; Monitor.PulseAll(_gate); } } }

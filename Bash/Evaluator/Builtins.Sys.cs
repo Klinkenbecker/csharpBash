@@ -23,7 +23,7 @@ public sealed partial class Builtins
 			}
 		if (o.Get('r') is string rf)
 			{
-			try { var p = ShellEnvironment.TranslatePath(rf); when = utc ? File.GetLastWriteTimeUtc(p) : ShellClock.ToShell(File.GetLastWriteTimeUtc(p)); }
+			try { var p = csPath.Of(rf).ForFiles; when = utc ? File.GetLastWriteTimeUtc(p) : ShellClock.ToShell(File.GetLastWriteTimeUtc(p)); }
 			catch (Exception ex) { Console.Error.WriteLine($"date: {rf}: {IoError(ex)}"); return 1; }
 			}
 		var fmtArg = o.Operands.FirstOrDefault(a => a.StartsWith('+'));
@@ -48,7 +48,7 @@ public sealed partial class Builtins
 			{
 			try
 				{
-				foreach (var line in ShellEncoding.ReadAllLines(ShellEnvironment.TranslatePath(ff)))
+				foreach (var line in ShellEncoding.ReadAllLines(csPath.Of(ff).ForFiles))
 					{
 					if (!GnuDate.TryParse(line, utc, out var d)) { Console.Error.WriteLine($"date: invalid date '{line}'"); return 1; }
 					Console.WriteLine(Strftime(fmt, d, utc));
@@ -273,6 +273,9 @@ public sealed partial class Builtins
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
 	private static extern bool GetVolumeInformationW(string root, IntPtr volumeName, int volumeNameSize, IntPtr serial, IntPtr maxComponent, IntPtr flags, [Out] char[] fsName, int fsNameSize);
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern uint GetDriveTypeW(string root);
+	// timeout: Ctrl+Break to a child started in its own process group (bugs list 29)
+	[DllImport("kernel32.dll", SetLastError = true)] private static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint processGroupId);
+	private const uint CTRL_BREAK_EVENT = 1;
 	[DllImport("kernel32.dll")] private static extern uint GetLogicalDrives();
 	[DllImport("kernel32.dll")] private static extern bool SetThreadErrorMode(uint mode, out uint oldMode);
 	[DllImport("mpr.dll", CharSet = CharSet.Unicode)] private static extern int WNetGetConnectionW(string localName, [Out] char[] remoteName, ref int length);
@@ -391,7 +394,7 @@ public sealed partial class Builtins
 				if (v is null)
 					{
 					// as GNU skips a mount it cannot access (ENOENT/EACCES) when listing: no media, access denied
-					if (err is not (21 or 2 or 3 or 5)) { Console.Error.WriteLine($"df: '{ShellEnvironment.ToShellPath(root)}': {Win32Text(err)}"); rc = 1; }
+					if (err is not (21 or 2 or 3 or 5)) { Console.Error.WriteLine($"df: '{csPath.FromNative(root).Shell}': {Win32Text(err)}"); rc = 1; }
 					continue;
 					}
 				if (Wanted(v)) Add(v, null);
@@ -402,7 +405,7 @@ public sealed partial class Builtins
 			foreach (var op in o.Operands)
 				{
 				string full = "";
-				try { full = Path.GetFullPath(ShellEnvironment.TranslatePath(op)); } catch (Exception) { }
+				try { full = Path.GetFullPath(csPath.Of(op).ForFiles); } catch (Exception) { }
 				if (full.Length == 0 || !(File.Exists(full) || Directory.Exists(full)))
 					{ Console.Error.WriteLine($"df: {DfQuoteF(op)}: No such file or directory"); rc = 1; continue; }
 				var buf = new char[1024];
@@ -481,9 +484,9 @@ public sealed partial class Builtins
 			string type = new string(fs, 0, nul < 0 ? fs.Length : nul).ToLowerInvariant();
 			bool remote = GetDriveTypeW(root) == DriveRemote;
 			bool letterRoot = root.Length == 3 && root[1] == ':';
-			string bare = ShellEnvironment.ToShellPath(root.TrimEnd('\\'));
+			string bare = csPath.FromNative(root.TrimEnd('\\')).Shell;
 			string source = letterRoot && remote ? DfRemoteName(root[..2]) ?? root[..2] : letterRoot ? root[..2] : bare;
-			string target = letterRoot ? ShellEnvironment.ToShellPath(root) : bare;
+			string target = letterRoot ? csPath.FromNative(root).Shell : bare;
 			return new DfVolume(source, type, target, total, free, avail, remote);
 			}
 		finally { SetThreadErrorMode(old, out _); }
@@ -496,7 +499,7 @@ public sealed partial class Builtins
 		int len = buf.Length;
 		if (WNetGetConnectionW(drive, buf, ref len) != 0) return null;
 		int nul = Array.IndexOf(buf, '\0');
-		return ShellEnvironment.ToShellPath(new string(buf, 0, nul < 0 ? buf.Length : nul));
+		return csPath.FromNative(new string(buf, 0, nul < 0 ? buf.Length : nul)).Shell;
 		}
 
 	private static string Win32Text(int error) => new System.ComponentModel.Win32Exception(error).Message.TrimEnd('.');
@@ -675,9 +678,28 @@ public sealed partial class Builtins
 			{ Console.Error.WriteLine($"timeout: invalid time interval '{o.Operands[0]}'"); return 125; }
 		var cmd = o.Operands[1]; var rest = o.Operands.Skip(2).ToList();
 		bool preserve = o.Has('p');
+		// the signal: KILL stops the command's tree at once (status 137, as GNU's); any other is Ctrl+Break to the
+		// command's own process group, the one console event Windows delivers to a group alone (a .NET program sees it
+		// in CancelKeyPress and may finish cleanly); then -k's KILL after that long, or a wait for it to end, as GNU's.
+		// It stopped the tree for every signal (nonin-0f, 2026-11-29, bugs list 29).
+		var sig = (o.Get('s') ?? "TERM").ToUpperInvariant();
+		if (sig.StartsWith("SIG")) sig = sig[3..];
+		bool sigKill = sig is "KILL" or "9";
+		double killAfter = -1;
+		if (o.Get('k') is string kSpec)
+			{
+			double km = 1;
+			var k = kSpec;
+			if (k.Length > 0 && char.IsLetter(k[^1])) { km = k[^1] switch { 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, _ => -1 }; k = k[..^1]; }
+			if (km < 0 || !double.TryParse(k, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out killAfter))
+				{ Console.Error.WriteLine($"timeout: invalid time interval '{kSpec}'"); return 125; }
+			killAfter *= km;
+			}
+		bool ownGroup = !o.HasLong("foreground");   // --foreground: the console's own group, so only KILL can stop it
 		int rc = 0; bool done = false;
+		using var finished = new ManualResetEventSlim();
 		var stdio = ConsoleMux.Capture();
-		var job = new BackgroundJob { Id = 0, Command = cmd };
+		var job = new BackgroundJob { Id = 0, Command = cmd, NewProcessGroup = ownGroup };
 		var active = ShellEnvironment.Active;
 		var worker = new Thread(() =>
 			{
@@ -687,16 +709,37 @@ public sealed partial class Builtins
 			catch (ExitException ex) { rc = ex.Code; }
 			catch (InterruptException) { rc = 143; }   // 128+TERM, what --preserve-status reports
 			catch (Exception) { rc = 1; }
-			finally { done = true; }
+			finally { done = true; finished.Set(); }
 			}) { IsBackground = true };
 		worker.Start();
-		int waitMs = secs <= 0 ? int.MaxValue : (int)Math.Min(int.MaxValue, secs * 1000);
-		if (worker.Join(waitMs)) return rc;
-		// expired
+		int waitMs = secs <= 0 ? System.Threading.Timeout.Infinite : (int)Math.Min(int.MaxValue, secs * 1000);
+		WaitHandle[] handles = [finished.WaitHandle, .. _eval.InterruptHandles()];
+		int got = WaitHandle.WaitAny(handles, waitMs);
+		if (got == 0) return rc;
 		int child = job.ChildPid;
-		if (child > 0) { try { KillTree(System.Diagnostics.Process.GetProcessById(child)); } catch { } }   // never a console's host
-		if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal {(o.Get('s') ?? "TERM")} to command '{cmd}'");
-		if (child > 0) worker.Join(5000);
+		void Kill() { if (child > 0) { try { KillTree(System.Diagnostics.Process.GetProcessById(child)); } catch { } } }   // never a console's host
+		bool Break() => child > 0 && ownGroup && GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, (uint)child);
+		if (got != WaitHandle.WaitTimeout)
+			{
+			// this shell interrupted (Ctrl+C) while waiting: passed on, as GNU's timeout passes on the signals it gets; a
+			// child in its own group does not see the console's Ctrl+C itself. An in-process command sees the flag.
+			if (!Break() && child > 0 && ownGroup) Kill();
+			worker.Join();
+			return rc;
+			}
+		// expired
+		bool killed = false;
+		if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal {sig} to command '{cmd}'");
+		if (child > 0)
+			{
+			if (sigKill || !Break()) { Kill(); killed = sigKill; worker.Join(5000); }   // no group to signal: stopped, still a timeout (124)
+			else if (killAfter < 0) worker.Join();   // no -k: wait for it, as GNU's
+			else if (!finished.Wait((int)Math.Min(int.MaxValue, killAfter * 1000)))
+				{
+				if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal KILL to command '{cmd}'");
+				Kill(); killed = true; worker.Join(5000);
+				}
+			}
 		if (!done && child == 0)
 			{
 			// in-process command: cannot be interrupted safely; wait for it but report expiry. The interrupt raised to
@@ -709,6 +752,6 @@ public sealed partial class Builtins
 			worker.Join();
 			if (!pending) _eval.ClearInterrupt();
 			}
-		return preserve ? rc : 124;
+		return preserve ? rc : killed ? 137 : 124;   // 128+KILL when KILL stopped it, as GNU's
 		}
 	}

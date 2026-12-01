@@ -30,7 +30,7 @@ public static class ChildLauncher
 	/// are used) on the given std handles; any may be zero. Windowless when <paramref name="noWindow"/>.
 	/// With <paramref name="breakaway"/> the child leaves the job this shell is in, when that job
 	/// allows it. Throws Win32Exception on failure, as Process.Start does.</summary>
-	public static Process Start(ProcessStartInfo psi, IntPtr hIn, IntPtr hOut, IntPtr hErr, bool noWindow, bool breakaway = false)
+	public static Process Start(ProcessStartInfo psi, IntPtr hIn, IntPtr hOut, IntPtr hErr, bool noWindow, bool breakaway = false, bool newGroup = false)
 		{
 		var cmd = new StringBuilder();
 		var file = psi.FileName.Trim();
@@ -79,7 +79,7 @@ public static class ChildLauncher
 			si.StartupInfo.hStdInput  = cIn;
 			si.StartupInfo.hStdOutput = cOut;
 			si.StartupInfo.hStdError  = cErr;
-			uint flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | (noWindow ? CREATE_NO_WINDOW : 0);
+			uint flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | (noWindow ? CREATE_NO_WINDOW : 0) | (newGroup ? CREATE_NEW_PROCESS_GROUP : 0);   // newGroup: `timeout`'s child (bugs list 29)
 			if (list.Length > 0)
 				{
 				IntPtr size = IntPtr.Zero;
@@ -477,7 +477,7 @@ public static class ChildLauncher
 	private static readonly IntPtr InvalidHandle = new(-1);
 	private static readonly IntPtr PROC_THREAD_ATTRIBUTE_HANDLE_LIST = new(0x20002);
 	private const uint CREATE_SUSPENDED = 0x4, CREATE_UNICODE_ENVIRONMENT = 0x400, CREATE_NO_WINDOW = 0x08000000,
-	                   CREATE_BREAKAWAY_FROM_JOB = 0x01000000, EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
+	                   CREATE_BREAKAWAY_FROM_JOB = 0x01000000, EXTENDED_STARTUPINFO_PRESENT = 0x00080000, CREATE_NEW_PROCESS_GROUP = 0x200;
 	private const int  STARTF_USESTDHANDLES = 0x100, ERROR_ACCESS_DENIED = 5;
 	private const uint DUPLICATE_SAME_ACCESS = 0x2;
 	private const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000, FILE_APPEND_DATA = 0x4,

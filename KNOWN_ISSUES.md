@@ -11,10 +11,7 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-- **`timeout` ends the command at once, whatever signal `-s` names** (found 2026-11-29, 1060). `timeout -s INT 60 prog`
-  stops `prog` and everything under it when time runs out, so a Windows console program's Ctrl+C handler never runs and
-  it cannot finish cleanly; GNU's `timeout` sends the signal named (TERM by default). The status (124) is right. Until
-  fixed: no graceful stop by `timeout`.
+None.
 
 ## Requested, not built yet
 
@@ -27,15 +24,21 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   the fallback chain (WSL's, when the chain has it; KNOWN_LIMITATIONS has the way without one).
 - **jq's `todate` in the in-process jq** (asked for once, 2026-11-26): epoch seconds as an ISO time. Today it goes to
   a full jq through the fallback chain.
-- **`wsl`'s arguments left as typed** (asked for once, 2026-11-29): `wsl -e env -i PATH=/usr/bin:/bin /bin/sh -c 'echo
-  "$PATH"'` prints `/usr/bin;/bin`, because a Windows program's colon lists are converted (as PortableGit's bash also
-  does, measured); but `wsl`'s arguments are Linux arguments. Until then: `MSYS_NO_PATHCONV=1 wsl ...`.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
 
-## Fixed after this release (hg-1062, build 1060), for the next
+## Fixed in build 1083 (first released as hg-1086), since hg-1062 (build 1060)
 
-None.
+- **1083:** `wsl` got the paths in its arguments in Windows form, as any Windows program does (asked for 2026-11-29):
+  `wsl -e env -i PATH=/usr/bin:/bin sh -c 'echo ok'` said "env: 'sh': No such file or directory", the list having
+  arrived as `/usr/bin;/bin`. The command `wsl` runs now gets them in Linux form: `/c/x` and `C:/x` as `/mnt/c/x`,
+  `/tmp` as the temp folder's `/mnt/...` path, a colon list kept as one. `wsl`'s own management options (`--import`,
+  `--export`, ...) keep Windows form, and so does its environment (`WSLENV`'s `/p` converts a name itself). A tool the
+  fallback chain runs in WSL takes the same rule, `/f/x` too (it converted only `F:/x`).
+- **1064:** `timeout` stopped the command and everything under it at once, whatever signal `-s` named (found
+  2026-11-29), so a console program's Ctrl+C handler never ran. It now sends Ctrl+Break for any signal but KILL (to the
+  command's own process group: KNOWN_LIMITATIONS has why), so a program that handles it can finish cleanly; `-k` sends
+  KILL that long after; and KILL, from `-s KILL` or `-k`, gives status 137, as GNU's (it gave 124).
 
 ## Fixed in build 1060 (first released as hg-1062), since hg-1020 (build 999)
 

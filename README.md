@@ -10,27 +10,23 @@ It was built to be the shell Claude Code uses on Windows. Claude Code starts a f
 
 **Money talks, bullshit walks:**
 
-| benchmark (seconds)\* | C#Bash | Git® Bash | WSL bash | vs Git® | vs WSL |
+| benchmark (seconds) | C#Bash | Git® Bash | WSL bash | vs Git® | vs WSL |
 |---|---:|---:|---:|---:|---:|
-| `loop` — 200 k `while` iterations | **0.188** | 1.540 | 0.413 | 8.2× | 2.2× |
-| `arith` — 200 k `$(( ))` evaluations | **0.250** | 2.139 | 0.615 | 8.6× | 2.5× |
-| `func` — 100 k function calls | **0.243** | 2.369 | 0.569 | 9.7× | 2.3× |
-| `loop_big` — 2 M iterations | **1.526** | 19.790 | 3.567 | 13.0× | 2.3× |
-| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.063** | 16.671 | 0.969 | **265×** | 15.4× |
-| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.116** | 0.438 | 0.123 | 3.8× | 1.1× |
-| `find` — walk 400 files | **0.018** | 0.152 | 0.204 | 8.4× | 11.3× |
-| startup — `bash -c 'exit 0'` | **0.0095** | 0.0270 | 0.1013 | 2.8× | 10.7× |
-
-\* The times are higher in all three shells than in the previous release's table: Microsoft Defender's real-time
-scanning was slowing every process start on the test machine. All three ran under the same conditions, so the ratios
-compare like with like.
+| `loop` — 200 k `while` iterations | **0.170** | 1.513 | 0.393 | 8.9× | 2.3× |
+| `arith` — 200 k `$(( ))` evaluations | **0.248** | 2.125 | 0.608 | 8.6× | 2.5× |
+| `func` — 100 k function calls | **0.220** | 2.350 | 0.568 | 10.7× | 2.6× |
+| `loop_big` — 2 M iterations | **1.528** | 14.940 | 3.398 | 9.8× | 2.2× |
+| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.062** | 10.158 | 0.826 | **164×** | 13.3× |
+| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.094** | 0.256 | 0.119 | 2.7× | 1.3× |
+| `find` — walk 400 files | **0.015** | 0.109 | 0.196 | 7.3× | 13.1× |
+| startup — `bash -c 'exit 0'` | **0.0071** | 0.0207 | 0.0858 | 2.9× | 12.1× |
 
 Every row gives the same output in all three shells, so a fast wrong answer can't count as a win. Where the speed
 comes from:
 
 - **No new process per command.** The `coreutils` row runs 900 small commands. Under Git® Bash (PortableGit's bash) that is 900 Windows
   processes; under C#Bash it is none.
-- **It starts fast:** 9.5 ms, against 27.0 ms for PortableGit's bash or WSL's 101.3 ms. Claude Code pays that on every call.
+- **It starts fast:** 7.1 ms, against 20.7 ms for PortableGit's bash or WSL's 85.8 ms. Claude Code pays that on every call.
 - **It remembers where programs are.** On Windows, finding a program on a long PATH is slow, and not finding one is
   slower still. C#Bash remembers both, so a simple Claude Code call takes about 11 ms in all.
 
@@ -61,7 +57,8 @@ tools, both free ([the supported toolchain](docs/DEVELOPING.md#the-supported-too
    it puts [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md), the known issues of the build it installs, and
    [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md), its known limitations, each with the way that works; in `wombat`,
    Wombat's own `README.md`, `KNOWN_ISSUES.md`, `KNOWN_LIMITATIONS.md` and `docs/USING.md`; and in `etc`, git's settings for it: a
-   `gitconfig` with `core.symlinks = false` and an empty `gitattributes`.
+   `gitconfig` with `core.symlinks = false` and an empty `gitattributes`. These are git's system settings, replaced at
+   every install: put your own in `%USERPROFILE%/.gitconfig`.
 3. Start Claude Code with `%USERPROFILE%/.bash/bin/claude.cmd` (your arguments pass through: `--resume` and the rest).
    It gives that session C#Bash as its shell and nothing else on the machine changes. It also chooses the git Claude
    Code itself runs (its own branch and status checks, in the background, not the git your commands get): by default
@@ -131,7 +128,7 @@ Everything, in detail: [Features](docs/FEATURES.md).
 
 ## How it's tested
 
-343 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
+346 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
 bug fails a test instead of becoming its expected answer. A battery of 237 probes runs the same commands through both
 shells and compares them. Building and testing it yourself, and how the source is laid out: [Developing C#Bash](docs/DEVELOPING.md).
 

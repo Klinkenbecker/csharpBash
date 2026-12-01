@@ -440,7 +440,7 @@ public sealed partial class Builtins
 		foreach (var f in o.All('f'))
 			{
 			// a pattern file is lines: a Windows program's CRLF ends one (DECISIONS 2026-11-05 "RULED: … CRLF")
-			try { patterns.AddRange(ShellEncoding.ReadAllLines(ShellEnvironment.TranslatePath(f)).Select(ShellEncoding.CrlfBody)); }
+			try { patterns.AddRange(ShellEncoding.ReadAllLines(csPath.Of(f).ForFiles).Select(ShellEncoding.CrlfBody)); }
 			catch (Exception ex) { Console.Error.WriteLine($"grep: {f}: {IoError(ex)}"); return 2; }
 			}
 		var operands = new List<string>(o.Operands);
@@ -497,7 +497,7 @@ public sealed partial class Builtins
 				if (path is null) reader = Console.In;
 				else
 					{
-					var fs = ShellEnvironment.TranslatePath(path);
+					var fs = csPath.Of(path).ForFiles;
 					if (Directory.Exists(fs)) { if (!noMessages && !recursive) Console.Error.WriteLine($"grep: {name}: Is a directory"); if (!recursive) errored = true; continue; }
 					if (!text && ShellFile.Device(fs) is null)   // a device has no length to probe: read as text
 						{
@@ -622,7 +622,7 @@ public sealed partial class Builtins
 
 	private static void GrepCollect(string path, string display, List<(string, string?)> inputs, List<string> includes, List<string> excludes, List<string> excludeDirs, bool quiet, bool implicitDot)
 		{
-		var fs = ShellEnvironment.TranslatePath(path);
+		var fs = csPath.Of(path).ForFiles;
 		if (File.Exists(fs)) { inputs.Add((display, path)); return; }
 		if (!Directory.Exists(fs)) { if (!quiet) Console.Error.WriteLine($"grep: {display}: No such file or directory"); return; }
 		string[] entries;
@@ -696,7 +696,7 @@ public sealed partial class Builtins
 		foreach (var e in o.All('e')) scripts.Add(e);
 		foreach (var f in o.All('f'))
 			{
-			try { scripts.Add(ShellEncoding.ReadAllText(ShellEnvironment.TranslatePath(f))); }
+			try { scripts.Add(ShellEncoding.ReadAllText(csPath.Of(f).ForFiles)); }
 			catch (Exception ex) { Console.Error.WriteLine($"sed: couldn't open file {f}: {IoError(ex)}"); return 1; }
 			}
 		var files = new List<string>(o.Operands);
@@ -747,7 +747,7 @@ public sealed partial class Builtins
 			int rc = 0;
 			foreach (var f in files)
 				{
-				var p = ShellEnvironment.TranslatePath(f);
+				var p = csPath.Of(f).ForFiles;
 				Stream src;
 				try { src = ShellFile.OpenInput(p); }
 				catch (Exception ex) { Console.Error.WriteLine($"sed: can't read {f}: {IoError(ex)}"); rc = 2; continue; }
@@ -867,7 +867,7 @@ public sealed partial class Builtins
 						_r = stdin is LfReader or StringReader or HereDocReader ? stdin : new LfReader(stdin);
 						_rIsStdin = true;
 						}
-					else { _r = new LfReader(ShellFile.OpenInput(ShellEnvironment.TranslatePath(f))); _rIsStdin = false; }
+					else { _r = new LfReader(ShellFile.OpenInput(csPath.Of(f).ForFiles)); _rIsStdin = false; }
 					_opened = f;
 					return true;
 					}
@@ -946,7 +946,7 @@ public sealed partial class Builtins
 			if (file == "/dev/stdout") return Stdout;
 			if (file == "/dev/stderr") return _stderr ??= new SedOut(Console.Error, sep);
 			if (!_files.TryGetValue(file, out var o))
-				_files[file] = o = new SedOut(new StreamWriter(ShellEnvironment.TranslatePath(file), false, ShellEncoding.Utf8) { NewLine = "\n", AutoFlush = true }, sep);
+				_files[file] = o = new SedOut(new StreamWriter(csPath.Of(file).ForFiles, false, ShellEncoding.Utf8) { NewLine = "\n", AutoFlush = true }, sep);
 			return o;
 			}
 
@@ -1361,7 +1361,7 @@ public sealed partial class Builtins
 					case 'e': if (cmd.Text.Length > 0) output.Text(_eval.RunChildCapturing(cmd.Text)); else ps = SedExec(ps); pc++; continue;
 					case 'r':
 						{
-						try { appendQueue.Add(ShellEncoding.ReadAllText(ShellEnvironment.TranslatePath(cmd.Text))); } catch { }
+						try { appendQueue.Add(ShellEncoding.ReadAllText(csPath.Of(cmd.Text).ForFiles)); } catch { }
 						pc++; continue;
 						}
 					case 'w': shared.For(cmd.Text).Line(ps, psEnded); pc++; continue;

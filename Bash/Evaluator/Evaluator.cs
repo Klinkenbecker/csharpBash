@@ -726,7 +726,7 @@ public sealed class Evaluator
 	/// is contained: it fails the `source` command (status 2) and the caller continues.</summary>
 	public int SourceFile(string path, bool silentIfMissing = false, IEnumerable<string>? positionals = null)
 		{
-		var translated = ShellEnvironment.TranslatePath(path);
+		var translated = csPath.Of(path).ForFiles;
 		// a device, read as bash reads a file: /dev/null is empty, /dev/stdin this command's stdin (`source /dev/stdin
 		// <<< 'x=1'`, `... | source /dev/stdin`), /dev/fd/N a descriptor, left open. They were "No such file or
 		// directory", 1 (red team, 2026-10-19). /dev/zero and /dev/random would never end: still refused.
@@ -1653,7 +1653,7 @@ public sealed class Evaluator
 				string word;
 				try { word = ExpandRedirectWord(only.Target); }
 				catch (RedirectException ex) { Console.Error.WriteLine($"{ErrorPrefix}{ex.Message}"); return 1; }
-				var path = ShellEnvironment.TranslatePath(word);
+				var path = csPath.Of(word).ForFiles;
 				try { Console.Out.Write(ShellEncoding.ReadAllText(path)); return 0; }
 				catch (Exception ex) { Console.Error.WriteLine($"{ErrorPrefix}{word}: {RedirectMessage(path, ex)}"); return 1; }   // was .NET's text
 				}
@@ -1948,8 +1948,9 @@ public sealed class Evaluator
 	/// <summary>The WSL step (Fallbacks, 2026-11-11): <paramref name="name"/> run in WSL, through its sh, which runs the
 	/// program only when it is a FILE there (`command -v` gives a path), else prints this shell's own "command not
 	/// found" and exits 127: WSL's own miss is exit 1, like any failure (measured). wsl.exe gets PATH cut to System32 (a
-	/// start was 579 ms with this machine's PATH, 149 ms without, and quiet) and arguments as given but Windows-rooted
-	/// paths as /mnt/x/... (no MSYS conversion). WSL reads stdin even for a tool that does not (measured): documented.
+	/// start was 579 ms with this machine's PATH, 149 ms without, and quiet) and its arguments' paths in Linux form
+	/// (csPath, PathTarget.Linux: `/c/x` and `F:/x` as `/mnt/.../x`), converted here, so MSYS_NO_PATHCONV keeps the launch
+	/// from converting them again. WSL reads stdin even for a tool that does not (measured): documented.
 	/// A caller handing on a request (a builtin's, a refusing program's) gives its own answer for a miss in
 	/// <paramref name="miss"/> and <paramref name="missStatus"/>: "command not found" for a tool that is right here was
 	/// the wrong answer (KNOWN_ISSUES, jq's `def` on guy-windows11, 2026-11-17). The script prints it, so a miss costs no
@@ -1962,8 +1963,8 @@ public sealed class Evaluator
 		// for a moment after a miss, so the script's next `rm -rf` of it failed ("being used by another process")
 		const string Script = "p=$(command -v \"$1\" 2>/dev/null); case $p in /*) cd \"$2\" || exit 126; shift 3; exec \"$p\" \"$@\";; esac; printf '%s\\n' \"$0\" >&2; exit \"$3\"";
 		var spawn = new List<string> { "--cd", "/", "-e", "sh", "-c", Script, miss ?? $"{ErrorPrefix}{name}: command not found", name,
-			Fallbacks.ToWslArgument(_env.Cwd), missStatus.ToString(System.Globalization.CultureInfo.InvariantCulture) };
-		spawn.AddRange(args.Select(Fallbacks.ToWslArgument));
+			csPath.InArgument(_env.Cwd, PathTarget.Linux), missStatus.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+		spawn.AddRange(args.Select(a => csPath.InArgument(a, PathTarget.Linux)));
 		// WSLENV cleared (the architect, 2026-11-12, "yes; go"): a fallback tool is a generic Linux tool, and a WSLENV naming a
 		// path WSL cannot translate (this machine's ESDK variables on X:) printed "wsl: Failed to translate ..." first on
 		// every start, so every name found nowhere did; the user's own wsl calls keep it
@@ -2012,7 +2013,7 @@ public sealed class Evaluator
 		}
 
 	/// <summary>A path made full against this shell's own cwd (`\x` and `C:x` too: they took the process cwd's drive).</summary>
-	private string FromShellCwd(string p) => ShellEnvironment.FullAgainst(p, _env.Cwd);
+	private string FromShellCwd(string p) => csPath.FullAgainst(p, _env.Cwd);
 
 	/// <summary>A PATH entry as searched: where to look, and whether it moves with the cwd (relative, `\x`, `C:x`), in
 	/// which case it is answered as written and never remembered. The form is translated first: `~/x` was looked up in
@@ -2022,10 +2023,10 @@ public sealed class Evaluator
 		{
 		// `~` in a PATH entry is $HOME (the profile when HOME is unset or empty), as bash expands it at search time
 		if (d == "~" || d.StartsWith("~/", StringComparison.Ordinal) || d.StartsWith("~\\", StringComparison.Ordinal))
-			d = ShellEnvironment.TranslateForm(ShellEnvironment.TildeHome(ShellEnvironment.Active?.Get("HOME") ?? "")) + d[1..];
-		var form = d.Length > 0 && d[0] == '/' ? ShellEnvironment.TranslateForm(d) : d;
+			d = csPath.Of(ShellEnvironment.TildeHome(ShellEnvironment.Active?.Get("HOME") ?? "")).Form + d[1..];
+		var form = d.Length > 0 && d[0] == '/' ? csPath.Of(d).Form : d;
 		bool rel = !Path.IsPathFullyQualified(form);
-		return (rel ? ShellEnvironment.TranslatePath(d) : form, rel);
+		return (rel ? csPath.Of(d).ForFiles : form, rel);
 		}
 
 	/// <summary>A program extension (.com .exe .bat .cmd): CreateProcess runs it, so it is never read as a script. A
@@ -2076,7 +2077,7 @@ public sealed class Evaluator
 			}
 		// PATHEXT says which extensions a bare name is tried with; only a program extension can be a match (2026-10-18)
 		var pathExt = pathExtValue.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(FileTests.IsProgramExtension).ToArray();
-		var dirs = ShellEnvironment.PathDirs(pathValue);   // either form (2026-10-31: $PATH is `/c/x:/f/y`)
+		var dirs = csPath.ListEntries(pathValue);   // either form (2026-10-31: $PATH is `/c/x:/f/y`)
 		bool hasExt = Path.HasExtension(name);
 		string? cannotRun = null;   // bash: the first match it cannot run is the answer when no later one can
 		bool cannotRunRelative = false;
@@ -2130,7 +2131,7 @@ public sealed class Evaluator
 		if (name.Length == 0 || IsPathName(name) || name.Contains(':')) return found;
 		var pathExt = PathExt.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(FileTests.IsProgramExtension).ToArray();
 		bool hasExt = Path.HasExtension(name);
-		foreach (var d in ShellEnvironment.PathDirs(Fallbacks.SearchPath(_env.Get("PATH"))))   // the configured folders too (Fallbacks)
+		foreach (var d in csPath.ListEntries(Fallbacks.SearchPath(_env.Get("PATH"))))   // the configured folders too (Fallbacks)
 			{
 			try
 				{
@@ -2211,7 +2212,7 @@ public sealed class Evaluator
 		if (Builtins.Has(name)) return ("builtin", null);
 		if (IsPathName(name))
 			{
-			var p = ShellEnvironment.TranslatePath(name);
+			var p = csPath.Of(name).ForFiles;
 			return File.Exists(p) ? ("file", name) : null;
 			}
 		var found = ResolveOnPath(name);
@@ -2230,7 +2231,7 @@ public sealed class Evaluator
 	private static bool TryResolveScriptFile(string name, bool byPath, out string path, out string shebang, out bool binary)
 		{
 		path = ""; shebang = ""; binary = false;
-		var p = ShellEnvironment.TranslatePath(name);
+		var p = csPath.Of(name).ForFiles;
 		if (!File.Exists(p)) return false;
 
 		string first;
@@ -2257,7 +2258,7 @@ public sealed class Evaluator
 		{
 		int at = name.StartsWith("/bin/", StringComparison.Ordinal) ? 5 : name.StartsWith("/usr/bin/", StringComparison.Ordinal) ? 9 : 0;
 		if (at == 0 || at == name.Length || name.IndexOf('/', at) >= 0) return name;
-		try { if (Directory.Exists(ShellEnvironment.TranslatePath(name[..(at - 1)]))) return name; } catch { return name; }
+		try { if (Directory.Exists(csPath.Of(name[..(at - 1)]).ForFiles)) return name; } catch { return name; }
 		return name[at..];
 		}
 
@@ -2425,8 +2426,8 @@ public sealed class Evaluator
 	private string? NextProgram(string name, string refused)
 		{
 		var skip = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(Path.GetFullPath(refused)) ?? "");
-		var dirs = ShellEnvironment.PathDirs(Fallbacks.SearchPath(_env.Get("PATH")))
-			.Where(d => !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(ShellEnvironment.TranslatePath(d))), skip, StringComparison.OrdinalIgnoreCase));
+		var dirs = csPath.ListEntries(Fallbacks.SearchPath(_env.Get("PATH")))
+			.Where(d => !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(csPath.Of(d).ForFiles)), skip, StringComparison.OrdinalIgnoreCase));
 		var path = string.Join(";", dirs);
 		return path.Length == 0 ? null : ResolveOnPath(name, path, searchList: true);
 		}
@@ -2439,8 +2440,8 @@ public sealed class Evaluator
 		}
 
 	private string RefusedText(string name, string program, string? why) => why is null
-		? $"{ErrorPrefix}{name}: {ShellEnvironment.ToShellPath(program)} does not serve this request, and unix-tools has no other"
-		: $"{ErrorPrefix}{name}: {ShellEnvironment.ToShellPath(program)} does not serve this request; not run again: {why}";
+		? $"{ErrorPrefix}{name}: {csPath.FromNative(program).Shell} does not serve this request, and unix-tools has no other"
+		: $"{ErrorPrefix}{name}: {csPath.FromNative(program).Shell} does not serve this request; not run again: {why}";
 
 	private int ExecExternalOnce(string name, List<string> args,
 		List<(string, string)> tempAssign, List<Redirect> redirects, bool clearEnv = false,
@@ -2448,7 +2449,7 @@ public sealed class Evaluator
 		{
 		// `PATH=… cmd`: bash finds cmd on that PATH (it was looked up on the shell's own until 2026-10-11)
 		string? tempPath = null;
-		foreach (var (n, v) in tempAssign) if (n == "PATH") tempPath = ShellEnvironment.NormalizePath(v);
+		foreach (var (n, v) in tempAssign) if (n == "PATH") tempPath = csPath.ShellList(v);
 		bool bare  = !IsPathName(name);
 		t_ranProgram = null;
 		var  found = program ?? (bare ? ResolveOnPath(name, tempPath) : null);   // cached full path, else OS resolves; a refusal's rerun names its program
@@ -2460,7 +2461,7 @@ public sealed class Evaluator
 		if (!bare && DotOrSpaceEnding(Path.GetFileName(name.TrimEnd('/', '\\')))) return NotFound(name, redirects, "No such file or directory");
 		// a path through a file is bash's ENOTDIR, asked before anything runs: Windows drops a trailing `/.`, so
 		// `hostname.exe/.` ran, and `./s.sh/.` read s.sh (red team F13, 2026-10-19)
-		if (!bare && ShellEnvironment.TranslatePath(name) is var given && RunsThroughAFile(Path.IsPathRooted(given) ? given : Path.Join(_env.Cwd, given)))
+		if (!bare && csPath.Of(name).ForFiles is var given && RunsThroughAFile(Path.IsPathRooted(given) ? given : Path.Join(_env.Cwd, given)))
 			return NotFound(name, redirects, "Not a directory", 126);   // joined, not normalized: normalizing drops the `/.`
 		// a bare name not on PATH: C#Bash's own folder, System32 and the Windows folder only (so `cmd` runs on an
 		// empty PATH), else not found. Windows' launcher searched for it, the current directory included in an
@@ -2504,7 +2505,7 @@ public sealed class Evaluator
 				// dropped: `./s.sh > out` printed to the terminal, `FOO=1 ./s.sh` saw no FOO (2026-10-04)
 				using var scope = redirects.Count > 0 ? ApplyRedirects(redirects) : null;
 				using var temp  = ApplyTempAssignments(tempAssign);
-				return RunScriptInProcess(bare ? ShellEnvironment.ToShellPath(found!) : name, scriptPath, args, interpArgs);   // bash's $0: the path it found
+				return RunScriptInProcess(bare ? csPath.FromNative(found!).Shell : name, scriptPath, args, interpArgs);   // bash's $0: the path it found
 				}
 			// External interpreter: <interp> [shebang args] <script> <args...>,
 			// using the basename so PATH resolves it (Unix interpreter paths won't exist).
@@ -2539,7 +2540,7 @@ public sealed class Evaluator
 		// a name with a slash is a path from this shell's directory, as bash. Handed over relative, Windows SEARCHED
 		// for it (C#Bash's folder, the cwd unless NoDefaultCurrentDirectoryInExePath, PATH): under Claude Code
 		// `sub/w.exe` was "command not found", and a `sub/v.exe` under a PATH directory ran from there (2026-10-17)
-		var fileName = bare ? (found is null ? name : FromShellCwd(found)) : FromShellCwd(ShellEnvironment.TranslatePath(name));   // a relative PATH entry's match too
+		var fileName = bare ? (found is null ? name : FromShellCwd(found)) : FromShellCwd(csPath.Of(name).ForFiles);   // a relative PATH entry's match too
 		// `>>` and the shell's own redirects hand a child an append-only handle, so concurrent appenders
 		// interleave (DECISIONS 2026-10-04). An MSYS program (Git's usr/bin tools) takes that handle as
 		// read-only and every write failed (Bad file descriptor): it gets a write handle at the end.
@@ -2570,12 +2571,13 @@ public sealed class Evaluator
 			WorkingDirectory = _launchDir ?? _env.Cwd,   // this shell's own cwd (a pipeline stage's may differ from the process's); RunInWsl's System32
 			};
 
-		// a Windows program gets MSYS-form paths at the start of an argument in Windows form, as under
-		// Git Bash (ShellEnvironment.NativeArgument); an MSYS program reads them itself. Off with
-		// MSYS_NO_PATHCONV, or MSYS2_ARG_CONV_EXCL (`*`, or `;`-separated prefixes), as in Git Bash.
+		// the child's own path shape, picked once (csPath.TargetOf): a Windows program gets the MSYS-form paths in an
+		// argument in Windows form, as under Git Bash; wsl.exe's command gets them in Linux form; an MSYS program reads them
+		// itself. Off with MSYS_NO_PATHCONV, or MSYS2_ARG_CONV_EXCL (`*`, or `;`-separated prefixes), as in Git Bash.
+		var pathTarget = csPath.TargetOf(fileName, msysChild, args);
 		string Setting(string n) => tempAssign.FindLast(t => t.Item1 == n) is { Item1: not null } a ? a.Item2 : _env.Get(n);
 		var excl = Setting("MSYS2_ARG_CONV_EXCL");
-		bool convert = !ChildLauncher.IsMsysProgram(fileName) && Setting("MSYS_NO_PATHCONV").Length == 0 && excl != "*";
+		bool convert = pathTarget != PathTarget.Msys && Setting("MSYS_NO_PATHCONV").Length == 0 && excl != "*";
 		var excluded = excl.Length > 0 ? excl.Split(';') : null;
 		// this shell run again reads /c/x itself, as an MSYS program does, so it gets its arguments as typed: Git Bash's
 		// nested bash gets `/c/x` (`bash -c 'echo $1' _ /c/x` printed C:/x here until 2026-11-07). Looked up only when an
@@ -2583,7 +2585,7 @@ public sealed class Evaluator
 		bool? self = null;
 		foreach (var arg in args)
 			{
-			var a = convert ? ShellEnvironment.NativeArgument(arg, excluded) : arg;
+			var a = convert ? csPath.InArgument(arg, pathTarget, excluded) : arg;
 			if (a != arg && (self ??= ChildLauncher.IsThisShell(fileName))) a = arg;
 			psi.ArgumentList.Add(a);
 			}
@@ -2601,7 +2603,7 @@ public sealed class Evaluator
 				{
 				foreach (var k in psi.Environment.Keys.Where(k => k != "PATH" && k.Equals("PATH", StringComparison.OrdinalIgnoreCase)).ToList())
 					psi.Environment.Remove(k);
-				psi.Environment["PATH"] = ShellEnvironment.ToWindowsPathList(_env.Get("PATH"));   // the exit form, `C:/x;F:/y`
+				psi.Environment["PATH"] = csPath.WindowsList(_env.Get("PATH"));   // the exit form, `C:/x;F:/y`
 				}
 			}
 		if (!clearEnv)
@@ -2612,25 +2614,25 @@ public sealed class Evaluator
 			foreach (var u in unsetEnv) psi.Environment.Remove(u);
 		// `PATH=... cmd` too: a Windows-form PATH given for a child reaches it entry for entry, slashes forward
 		foreach (var (k, v) in tempAssign)
-			psi.Environment[k] = k == "PATH" ? ShellEnvironment.ToWindowsPathList(v) : v;
+			psi.Environment[k] = k == "PATH" ? csPath.WindowsList(v) : v;
 		// nor in a child's: a program C#Bash starts would take an empty PATH entry as its cwd too (2026-10-17)
 		if (psi.Environment.TryGetValue("PATH", out var childPath) && childPath is not null)
-			psi.Environment["PATH"] = ShellEnvironment.WithoutEmptyPathEntries(childPath);
+			psi.Environment["PATH"] = csPath.WithoutEmptyEntries(childPath);
 		// a Windows program's environment as Git Bash hands it over: each value converted as an argument would be
-		// (ShellEnvironment.NativeValue). `P=/e/x prog` gave a .NET program `/e/x`, which it read as C:/e/x (guy-e3,
+		// (csPath.InValue). `P=/e/x prog` gave a .NET program `/e/x`, which it read as C:/e/x (guy-e3,
 		// 2026-11-07; the architect's "yes"). Not PATH (its exit form, above), not an exported function; not for an MSYS
 		// program or this shell itself, which read /c/x themselves (Git Bash's nested bash sees /c/x). Off with
 		// MSYS_NO_PATHCONV; MSYS2_ARG_CONV_EXCL does not touch it (Git Bash converts under `*`, measured); MSYS2_ENV_CONV_EXCL
 		// is `*` or `;`-separated prefixes of NAME=value, case-sensitive, as Git Bash.
 		var envExcl = Setting("MSYS2_ENV_CONV_EXCL");
-		if (!msysChild && Setting("MSYS_NO_PATHCONV").Length == 0 && envExcl != "*")
+		if (pathTarget != PathTarget.Msys && Setting("MSYS_NO_PATHCONV").Length == 0 && envExcl != "*")
 			{
 			var envExcluded = envExcl.Length > 0 ? envExcl.Split(';', StringSplitOptions.RemoveEmptyEntries) : null;
 			foreach (var k in psi.Environment.Keys.ToList())
 				{
 				if (k.Equals("PATH", StringComparison.OrdinalIgnoreCase) || k.StartsWith("BASH_FUNC_", StringComparison.Ordinal)
 				    || psi.Environment[k] is not { Length: >= 2 } v) continue;
-				var nv = ShellEnvironment.NativeValue(v);
+				var nv = csPath.InValue(v, pathTarget);
 				if (nv == v) continue;
 				if (envExcluded is not null && Array.Exists(envExcluded, p => (k + "=" + v).StartsWith(p, StringComparison.Ordinal))) continue;
 				self ??= ChildLauncher.IsThisShell(fileName);   // looked up only when a value would change
@@ -2642,7 +2644,7 @@ public sealed class Evaluator
 		// TMPDIR, whatever was typed for it (`env -i`, `env -u` too): `TMP=/tmp/x TEMP=/tmp/y bash` gave the child the
 		// user's temp folder as /tmp, not its parent's (bugs list 6). Any other program gets what was typed for it.
 		// (looked up only when a value differs: nothing typed, and the three are already the place)
-		var tempPlace = ShellEnvironment.ToShellPath(ShellEnvironment.TempFolder);
+		var tempPlace = csPath.FromNative(ShellEnvironment.TempFolder).Shell;
 		bool tempDiffers = false;
 		foreach (var tempVar in (ReadOnlySpan<string>)["TMP", "TEMP", "TMPDIR"])
 			tempDiffers |= !psi.Environment.TryGetValue(tempVar, out var tv) || tv != tempPlace;
@@ -2771,7 +2773,7 @@ public sealed class Evaluator
 					{ fds[0] = HereFd(HereBody(r) + "\n"); stdinSet = true; stdinWrite = FileTests.StdinIsPipe; continue; }
 
 				var raw    = ExpandRedirectWord(r.Target);
-				var target = ShellEnvironment.TranslatePath(raw);
+				var target = csPath.Of(raw).ForFiles;
 				int fd     = r.Fd ?? (r.Kind is RedirectKind.Input or RedirectKind.InputDup or RedirectKind.ReadWrite ? 0 : 1);
 				var kind   = DeviceRedirect(r.Kind, ref raw, ref target, stdinSet, stdinWrite);   // /dev/zero, /dev/fd/N, ... as what they amount to
 				if (kind is null) continue;                      // `< /dev/stdin`
@@ -2866,7 +2868,7 @@ public sealed class Evaluator
 			if (Timing.On) Timing.Mark("ext+ " + name);   // the performance review's timing switch
 			Builtins.FlushBuffered();   // nothing the shell buffered may come after the child's output (2026-10-28)
 			proc = ChildLauncher.Start(psi, HandleFor(fds[0]), HandleFor(fds[1]), HandleFor(fds[2]),
-			                           noWindow: hideConsole || ownConsole, breakaway: detached);
+			                           noWindow: hideConsole || ownConsole, breakaway: detached, newGroup: _currentJob?.NewProcessGroup == true);
 			// the refusal protocol: which program ran, and whether its stdin could be given to another (ExecExternal)
 			t_ranProgram = bare ? fileName : null;
 			t_ranUnreplayable = fds[0] is InPumpFd { GiveBack: null, Literal: null };
@@ -2895,7 +2897,7 @@ public sealed class Evaluator
 			bool denied = notRunnable is not null || ex.NativeErrorCode is 5 or 193;
 			ReportTo(fds[2], notRunnable is not null ? $"{ErrorPrefix}{name}: {notRunnable}"
 			                 : ex.NativeErrorCode is 2 or 3 ? $"{ErrorPrefix}{name}: {(bare ? "command not found" : "No such file or directory")}"
-			                 : denied ? $"{ErrorPrefix}{(found is not null ? ShellEnvironment.ToShellPath(found) : name)}: Permission denied"
+			                 : denied ? $"{ErrorPrefix}{(found is not null ? csPath.FromNative(found).Shell : name)}: Permission denied"
 			                 : $"{ErrorPrefix}{name}: {ex.Message}");
 			foreach (var p in pipes.Values) { p.Shell.Dispose(); p.Child.Dispose(); }
 			foreach (var h in opened) h.Dispose();
@@ -3255,7 +3257,7 @@ public sealed class Evaluator
 			string rawTarget;
 			try { rawTarget = ExpandRedirectWord(r.Target); }
 			catch (RedirectException ex) { throw RedirectFailed(scope, ex.Message); }
-			var target    = ShellEnvironment.TranslatePath(rawTarget);
+			var target    = csPath.Of(rawTarget).ForFiles;
 			int fd        = r.Fd ?? 1;
 			RedirectKind? kind;
 			try { kind = DeviceRedirect(r.Kind, ref rawTarget, ref target); }

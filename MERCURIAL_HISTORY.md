@@ -12,11 +12,35 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1063 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1087 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1086 | 2026-11-30 | doc review for the publish of build 1083 (his go): README table and startup line from compare3 on 1083 (Defender off: his word, footnote removed), counts 346, docs/PERFORMANCE, perf-history (1083), KNOWN_ISSUES heading for hg-1086; installer-24's answer; Wombat 216's docs checked |
+| 1085 | 2026-11-30 | records: the publish's two questions settled from the records (phase 5 not done: version-2 installer; release.sh reads a redirected report); one question to installer-24; anchor |
+| 1084 | 2026-11-30 | records: DEPLOYED 1083 (csPath step 2; suite 346/0 AOT; battery 221; checked live); Wombat owed a message (not live); InstallGen 0.4.0 noted; his publish go held on one question (phase-5 runs); anchor |
+| 1083 | 2026-11-30 | BUILT (csPath step 2, his go): wsl.exe's command and the WSL step get Linux form (/c/x, C:/x as /mnt/c/x; /tmp the temp folder's; colon lists kept); management options and environment keep Windows form; cases wsl_arguments, wsl_arguments_live; docs |
+| 1082 | 2026-11-30 | BUILT (csPath step 1, his go): every path rule in one type, csPath (readonly struct) + PathTarget; behavior unchanged (suite 338/0, mutations caught, no measurable cost); docs; the rules' differences listed for him |
+| 1081 | 2026-11-30 | GO (his): build csPath (pure refactor, deployed alone), then the Linux target; DECISIONS; anchor GREENLIT |
+| 1080 | 2026-11-30 | RULED (his): (3b) wsl.exe's environment keeps Windows form (WSL's /p renders it), only arguments get Linux form; item 3 settled; anchor |
+| 1079 | 2026-11-30 | RECORD: InstallGen 0.3.0 has "when": "absent" (INST-Q-068 built, installer-24); C#Bash's publish gate is now his phase-5 runs (Installer DEC-087); schema-3 manifest queued, local only; anchor |
+| 1078 | 2026-11-30 | RULED (his): (3a) /tmp is C#Bash's one temp folder for every target; OPEN (3b) wsl.exe's environment, measured (WSLENV names only; /p translated by WSL from Windows form), Claude's position put; anchor |
+| 1077 | 2026-11-30 | RULED (his): the path type agreed, named csPath (CS8981 measured: only all-lowercase type names warn; no conflict in the code); not a go; anchor |
+| 1076 | 2026-11-30 | OPEN (his question): a CSPath type for every path; Claude agrees (readonly struct, render per target, FIND its static method, pure refactor first); anchor |
+| 1075 | 2026-11-30 | OPEN (his question): one mapping from C#Bash's path shape to each target's shape; found three recognizers with three rules; Claude's position RENDER + FIND; anchor (3c) first |
+| 1074 | 2026-11-30 | RULED (his): every path in the target's form, wsl.exe and the WSL fallback Linux form (/c/x and C:/x as /mnt/c/x, colon lists kept); supersedes the open item; sub-points (3a) /tmp, (3b) environment queued 1x1; KNOWN_ISSUES Requested; anchor |
+| 1073 | 2026-11-30 | RECORD: the installer is building INST-Q-068 (his word, 2026-11-30); manifest schema 2, InstallGen 0.2.1 implements version 3; anchor |
+| 1072 | 2026-11-29 | RECORD: Wombat 216 named fit to ship; installer/wombat.build moved to it (standing rule); no publish (his ban until conditional file placement); DECISIONS; anchor |
+| 1071 | 2026-11-29 | batten down: audit 4's fixes and the resume note refreshed last (BATTENED DOWN, four passes); DECISIONS record of the batten-down |
+| 1070 | 2026-11-29 | batten down: audit pass 3 fixes in the resume note: coreutils before 9.6 (WSL's and PortableGit's 8.32) refuse timeout -p, not only WSL's; item (6)'s alternative named so; -f vs --foreground made plain; the CORRECTION cited by its heading |
+| 1069 | 2026-11-29 | batten down: audit pass 2 fixes: (30) timeout -p withdrawn (POSIX.1-2024 and coreutils 9.6 have -p; only WSL's 8.32 refuses it), KNOWN_ISSUES Open none, DECISIONS CORRECTION; open item (6) timeout's reference for his word; resume note leftovers |
+| 1068 | 2026-11-29 | batten down: audit pass 1 fixes (resume note one current block; PERFORMANCE pipeline figures, loop_big history, wording; Out of Scope without coproc); (30) timeout -p logged in KNOWN_ISSUES; DECISIONS |
+| 1067 | 2026-11-29 | OPEN (recorded): item 3, wsl.exe's arguments, put to him and unanswered; his 'then batten down' read as the batten-down |
+| 1066 | 2026-11-29 | RULED (his): no further publish until InstallGen has conditional file placement; README: etc/gitconfig + gitattributes are git's system settings, replaced at every install (own settings in ~/.gitconfig); the default csharpBash.config RULED every key commented out; DECISIONS; anchor |
+| 1065 | 2026-11-29 | records: DEPLOYED 1064 (bug 29; suite 344/0 AOT; battery 221; checked live; nonin-0f told); anchor (bugs list empty; next: issue 3 of 4) |
+| 1064 | 2026-11-29 | FIXED (bugs list 29, nonin-0f): timeout sends Ctrl+Break to its command's own process group for every signal but KILL (a handler can finish cleanly), -k's KILL after that long, KILL gives 137; Ctrl+C while waiting passed on; case timeout_signal_break (red on 1060, 9 lines); console_survives_kill uses -s KILL (137); KNOWN_LIMITATIONS (Ctrl+Break is the one signal); KNOWN_ISSUES; JIT suite 338/0; counts 344; DECISIONS |
+| 1063 | 2026-11-29 | PUBLISHED hg-1062 (C#Bash 1060 + Wombat 195): GitHub main = git d1dc97b, release checked, this machine upgraded; records; anchor (NEXT: bug 29, then issue 3) |
 | 1062 | 2026-11-29 | doc review for the publish (his 'we have to be real' + a Defender footnote): README table and figures from compare3 on 1060 (rerun; the disturbed first run left out), docs/PERFORMANCE.md, perf-history (build 1060), results.md, KNOWN_ISSUES headings for hg-1062 and (29) timeout open; DECISIONS |
 | 1061 | 2026-11-29 | records: DEPLOYED 1060 (bugs 23-28; suite 343/0 AOT; battery 221; checked live; guy-83 told); anchor |
 | 1060 | 2026-11-29 | FIXED (bugs list 27, 28): the interactive prompt expands as bash's (Evaluator.ExpandPrompt, shared by PS1, PS2, PS4, ${x@P}); PS1/PS2 defaults only in an interactive shell where unset, an empty one stays empty; case prompt_expansion (red on 1038, 5 of 6); PromptExpander.Expand/ExpandVars removed; JIT suite 337/0; counts 343; KNOWN_ISSUES; docs; DECISIONS |

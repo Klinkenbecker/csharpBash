@@ -34,7 +34,7 @@ public sealed partial class Builtins
 			var sb = new StringBuilder();
 			foreach (var pf in progFiles)
 				{
-				try { sb.Append(pf is "-" or "/dev/stdin" ? Console.In.ReadToEnd() : ShellEncoding.ReadAllText(ShellEnvironment.TranslatePath(pf))).Append('\n'); }
+				try { sb.Append(pf is "-" or "/dev/stdin" ? Console.In.ReadToEnd() : ShellEncoding.ReadAllText(csPath.Of(pf).ForFiles)).Append('\n'); }
 				catch (Exception ex) { Console.Error.WriteLine($"awk: {pf}: {IoError(ex)}"); return 2; }
 				}
 			foreach (var pt in progTexts) sb.Append(pt).Append('\n');
@@ -1673,7 +1673,7 @@ public sealed partial class Builtins
 						else if (dev == 0) throw new IOException("Bad file descriptor");
 						else
 							{
-							var path = ShellEnvironment.TranslatePath(name);
+							var path = csPath.Of(name).ForFiles;
 							s = p.Append ? ShellFile.Append(path) : ShellFile.Create(path);
 							}
 						w = new StreamWriter(s, ShellEncoding.Utf8, 65536, leaveOpen: dev >= 3);

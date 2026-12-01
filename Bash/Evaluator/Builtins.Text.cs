@@ -15,7 +15,7 @@ public sealed partial class Builtins
 
 	/// <summary>A reader over a file operand or stdin ("-"). Callers dispose file readers.</summary>
 	private static TextReader OpenText(string src) =>
-		src is "-" or "/dev/stdin" ? Console.In : new LfReader(ShellFile.OpenInput(ShellEnvironment.TranslatePath(src)));   // files and devices  // LF-only lines, no BOM sniffing: bytes are data
+		src is "-" or "/dev/stdin" ? Console.In : new LfReader(ShellFile.OpenInput(csPath.Of(src).ForFiles));   // files and devices  // LF-only lines, no BOM sniffing: bytes are data
 
 	private static IEnumerable<string> ReadLines(TextReader r) => ShellEncoding.Lines(r);   // LF only: a CR is data
 
@@ -106,7 +106,7 @@ public sealed partial class Builtins
 						else Console.Out.Write(s);
 						continue;
 						}
-					var p = ShellEnvironment.TranslatePath(f);
+					var p = csPath.Of(f).ForFiles;
 					if (Directory.Exists(p)) { Console.Error.WriteLine($"cat: {f}: Is a directory"); rc = 1; continue; }
 					using var fs = ShellFile.OpenInput(p);   // a file or a device
 					// into a capture: decoded a block at a time (it read the whole file into one string, 2026-10-27)
@@ -182,7 +182,7 @@ public sealed partial class Builtins
 				// on a shared stdin, consumed what the next command should read (2026-10-03). Taken
 				// ONCE: CurrentRawStdin hands over a text reader's read-ahead.
 				var src = bytes && !fromEnd
-					? (f == "-" ? Evaluator.CurrentRawStdin() : ShellFile.OpenInput(ShellEnvironment.TranslatePath(f)))
+					? (f == "-" ? Evaluator.CurrentRawStdin() : ShellFile.OpenInput(csPath.Of(f).ForFiles))
 					: null;
 				if (src is not null)
 					{
@@ -280,7 +280,7 @@ public sealed partial class Builtins
 					// us as soon as Windows reports one; the interval (GNU's -s poll period) is the backstop,
 					// since NTFS reports a growing file's size lazily. An interrupt ends the wait at once.
 					// It was Thread.Sleep(interval) (the architect: never sleep-poll for synchronization).
-					var p = ShellEnvironment.TranslatePath(f);
+					var p = csPath.Of(f).ForFiles;
 					using var changed = new AutoResetEvent(false);
 					using var watcher = WatchFile(p, changed);
 					var wakers = new List<WaitHandle>(_eval.InterruptHandles()) { changed }.ToArray();
@@ -337,7 +337,7 @@ public sealed partial class Builtins
 					if (Evaluator.CurrentRawStdin() is FileStream { CanSeek: true } fs) sizeSum += fs.Length; else least = 7;
 					continue;
 					}
-				var p = ShellEnvironment.TranslatePath(f);
+				var p = csPath.Of(f).ForFiles;
 				if (File.Exists(p)) { try { sizeSum += new FileInfo(p).Length; } catch (IOException) { } }
 				else if (Directory.Exists(p) || f.StartsWith("/dev/", StringComparison.Ordinal)
 				         || Path.GetFileName(p).Equals("NUL", StringComparison.OrdinalIgnoreCase)) least = 7;   // there, not a regular file
@@ -900,7 +900,7 @@ public sealed partial class Builtins
 		try
 			{
 			r = OpenText(input);
-			if (output is not null) { fw = new StreamWriter(ShellEnvironment.TranslatePath(output), false, ShellEncoding.Utf8) { NewLine = "\n" }; w = fw; }
+			if (output is not null) { fw = new StreamWriter(csPath.Of(output).ForFiles, false, ShellEncoding.Utf8) { NewLine = "\n" }; w = fw; }
 			// A group at a time: its first line, key and size (every line was read into a list first, which failed over
 			// 2 GiB and held a pipe's whole input). -z: NUL-ended records (it was accepted and ignored).
 			string? first = null, firstKey = null;
@@ -1003,7 +1003,7 @@ public sealed partial class Builtins
 			bool own = f != "-";
 			try
 				{
-				input = own ? ShellFile.OpenInput(ShellEnvironment.TranslatePath(f))
+				input = own ? ShellFile.OpenInput(csPath.Of(f).ForFiles)
 				      : Evaluator.CurrentRawStdin() ?? new MemoryStream(ShellEncoding.Utf8.GetBytes(Console.In.ReadToEnd()));
 				var line = new List<byte>();
 				int column = 0;
@@ -1228,7 +1228,7 @@ public sealed partial class Builtins
 			if (f == "/dev/stderr") { copies.Add(Console.Error); continue; }
 			try
 				{
-				var p = ShellEnvironment.TranslatePath(f);
+				var p = csPath.Of(f).ForFiles;
 				files.Add(append ? ShellFile.Append(p) : ShellFile.Create(p));
 				}
 			catch (Exception ex) { Console.Error.WriteLine($"tee: {f}: {IoError(ex)}"); rc = 1; }
@@ -1426,7 +1426,7 @@ public sealed partial class Builtins
 			}
 
 		TextWriter w = Console.Out; StreamWriter? fw = null;
-		if (o.Get('o') is string outFile) { fw = new StreamWriter(ShellEnvironment.TranslatePath(outFile), false, ShellEncoding.Utf8) { NewLine = "\n" }; w = fw; }
+		if (o.Get('o') is string outFile) { fw = new StreamWriter(csPath.Of(outFile).ForFiles, false, ShellEncoding.Utf8) { NewLine = "\n" }; w = fw; }
 		try
 			{
 			string? prev = null;
@@ -1563,7 +1563,7 @@ public sealed partial class Builtins
 		FileStream? NewPiece()
 			{
 			if (NextName() is not string name) { Console.Error.WriteLine("split: output file suffixes exhausted"); return null; }
-			try { return ShellFile.Create(ShellEnvironment.TranslatePath(name)); }
+			try { return ShellFile.Create(csPath.Of(name).ForFiles); }
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 				{ Console.Error.WriteLine($"split: {name}: {IoError(ex)}"); return null; }
 			}
@@ -1938,7 +1938,7 @@ public sealed partial class Builtins
 						if (!m.Success) continue;
 						var target = m.Groups[2].Value;
 						string actual;
-						try { using var t = ShellFile.OpenInput(ShellEnvironment.TranslatePath(target)); actual = HexOf(t); }
+						try { using var t = ShellFile.OpenInput(csPath.Of(target).ForFiles); actual = HexOf(t); }
 						catch { Console.WriteLine($"{target}: FAILED open or read"); failed++; continue; }
 						bool ok = string.Equals(actual, m.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
 						if (!ok) failed++;
@@ -2060,7 +2060,7 @@ public sealed partial class Builtins
 			Scan(Evaluator.CurrentRawStdin() ?? new MemoryStream(ShellEncoding.Utf8.GetBytes(Console.In.ReadToEnd())), "{standard input}");
 		foreach (var f in files)
 			{
-			var p = ShellEnvironment.TranslatePath(f);
+			var p = csPath.Of(f).ForFiles;
 			if (Directory.Exists(p)) { Fail($"strings: Warning: '{f}' is a directory"); continue; }
 			if (!ShellFile.Exists(p)) { Fail($"strings: '{f}': No such file"); continue; }
 			try { using var fs = ShellFile.OpenInput(p); Scan(fs, f); }

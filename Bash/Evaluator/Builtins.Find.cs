@@ -80,7 +80,7 @@ public sealed partial class Builtins
 			{
 			foreach (var p in paths)
 				{
-				var fs = ShellEnvironment.TranslatePath(p);
+				var fs = csPath.Of(p).ForFiles;
 				FileSystemInfo? info = Directory.Exists(fs) ? new DirectoryInfo(fs) : File.Exists(fs) ? new FileInfo(fs) : null;
 				if (info is null) { Console.Error.WriteLine($"find: '{p}': No such file or directory"); st.Rc = 1; continue; }
 				var display = p.Length > 1 ? p.TrimEnd('/', '\\') : p;
@@ -204,7 +204,7 @@ public sealed partial class Builtins
 				// a missing reference is GNU's error before any walk, exit 1, as -samefile: File.GetLastWriteTimeUtc
 				// answers 1601-01-01 for one, so every file was "newer" and listed, exit 0 (c-parser-ac, 2026-11-05)
 				var name = FindArg(a, ref i, t);
-				var refPath = ShellEnvironment.TranslatePath(name);
+				var refPath = csPath.Of(name).ForFiles;
 				if (!File.Exists(refPath) && !Directory.Exists(refPath)) throw new Exception($"'{name}': No such file or directory");
 				var refTime = File.GetLastWriteTimeUtc(refPath);
 				return new FindPred((e, s, b) => e.Info.LastWriteTimeUtc > refTime);
@@ -214,7 +214,7 @@ public sealed partial class Builtins
 				// the entry's access (-anewer) or change (-cnewer) time later than the reference's MODIFICATION time (GNU
 				// find's documented reading); a missing reference is -newer's error (features list 1, 2026-11-11)
 				var name = FindArg(a, ref i, t);
-				var refPath = ShellEnvironment.TranslatePath(name);
+				var refPath = csPath.Of(name).ForFiles;
 				if (!File.Exists(refPath) && !Directory.Exists(refPath)) throw new Exception($"'{name}': No such file or directory");
 				var refTime = File.GetLastWriteTimeUtc(refPath);
 				char kind = t[1];
@@ -260,7 +260,7 @@ public sealed partial class Builtins
 			case "-samefile":
 				{
 				var name = FindArg(a, ref i, t);
-				if (ShellFile.Identity(ShellEnvironment.TranslatePath(name), st.FollowLinks) is not { } want)
+				if (ShellFile.Identity(csPath.Of(name).ForFiles, st.FollowLinks) is not { } want)
 					throw new Exception($"'{name}': No such file or directory");
 				return new FindPred((e, s, b) => ShellFile.Identity(e.Fs, s.FollowLinks) is { } id && id.Volume == want.Volume && id.Index == want.Index);
 				}
@@ -374,7 +374,7 @@ public sealed partial class Builtins
 	/// Absolute here: a `/` or `\` start (`/c/x` is a drive), or a drive with its slash (`C:/x`).</summary>
 	private static string? UnsafePathForExecDir(string path)
 		{
-		foreach (var d in ShellEnvironment.PathDirs(path, keepEmpty: true))
+		foreach (var d in csPath.ListEntries(path, keepEmpty: true))
 			{
 			if (d is "" or ".")
 				return "find: The current directory is included in the PATH environment variable, which is insecure in combination with the -execdir action of find.  "
@@ -393,7 +393,7 @@ public sealed partial class Builtins
 		var env = _eval.Env;
 		var old = env.Cwd;
 		try   { env.ChangeCwd(dir); return _eval.RunCommand(line[0], line.GetRange(1, line.Count - 1)); }
-		finally { try { env.ChangeCwd(ShellEnvironment.TranslatePath(old)); } catch { } }
+		finally { try { env.ChangeCwd(csPath.Of(old).ForFiles); } catch { } }
 		}
 
 	private static string FindArg(List<string> a, ref int i, string opt)
@@ -557,8 +557,8 @@ public sealed partial class Builtins
 
 	private static int DiffPaths(string a, string b, DiffOptions opt, string labelA, string labelB, string? stdinCopy = null)
 		{
-		var pa = a == "-" && stdinCopy is not null ? stdinCopy : ShellEnvironment.TranslatePath(a);
-		var pb = b == "-" && stdinCopy is not null ? stdinCopy : ShellEnvironment.TranslatePath(b);
+		var pa = a == "-" && stdinCopy is not null ? stdinCopy : csPath.Of(a).ForFiles;
+		var pb = b == "-" && stdinCopy is not null ? stdinCopy : csPath.Of(b).ForFiles;
 		bool da = Directory.Exists(pa), db = Directory.Exists(pb);
 		bool fa = ShellFile.Exists(pa), fb = ShellFile.Exists(pb);   // a device is a file here (`diff -u /dev/null new`)
 		if (!da && !fa && !(opt.NewFile && (fb || db))) { Console.Error.WriteLine($"diff: {a}: No such file or directory"); return 2; }
@@ -998,7 +998,7 @@ public sealed partial class Builtins
 		LfReader? file = null;
 		if (o.Get('a') is string af)
 			{
-			try { src = file = new LfReader(ShellFile.OpenInput(ShellEnvironment.TranslatePath(af))); }
+			try { src = file = new LfReader(ShellFile.OpenInput(csPath.Of(af).ForFiles)); }
 			catch (Exception ex) { Console.Error.WriteLine($"xargs: {af}: {IoError(ex)}"); return 1; }
 			}
 		else

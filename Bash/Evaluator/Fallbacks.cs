@@ -63,7 +63,7 @@ internal static class Fallbacks
 					if (step.Length == 0) continue;
 					if (step.Equals(PathStep, StringComparison.OrdinalIgnoreCase)) { steps.Add(PathStep); continue; }
 					if (step.Equals(WslStep, StringComparison.OrdinalIgnoreCase)) { steps.Add(WslStep); continue; }
-					var dir = ShellEnvironment.TranslateForm(ShellEnvironment.TranslatePath(step));
+					var dir = csPath.Of(csPath.Of(step).ForFiles).Form;
 					if (!Path.IsPathFullyQualified(dir) || !Directory.Exists(dir)) { Warn($"unix-tools: no folder '{step}' (skipped)"); continue; }
 					steps.Add(dir);
 					}
@@ -75,7 +75,7 @@ internal static class Fallbacks
 
 	private static void Warn(string what)
 		{
-		try { Console.Error.WriteLine($"C#Bash: {ShellEnvironment.ToShellPath(ConfigFile ?? FileName)}: {what}"); } catch { }
+		try { Console.Error.WriteLine($"C#Bash: {csPath.FromNative(ConfigFile ?? FileName).Shell}: {what}"); } catch { }
 		}
 
 	/// <summary>The search list for a command not provided in-process: this shell's own folder FIRST, always, then the
@@ -94,7 +94,7 @@ internal static class Fallbacks
 		lock (_lock)
 			{
 			if (ReferenceEquals(path, _composedFor) || path == _composedFor) return _composed!;
-			var entries = ShellEnvironment.PathDirs(path);
+			var entries = csPath.ListEntries(path);
 			string composed;
 			if (!_hasFolder && hasPath && entries.Count > 0 && IsOwnDir(entries[0])) composed = path;
 			else
@@ -109,7 +109,7 @@ internal static class Fallbacks
 		}
 
 	/// <summary>This shell's own folder, the running program's, in the shell's form.</summary>
-	private static string OwnDir => s_ownDir ??= ShellEnvironment.ToShellPath(AppContext.BaseDirectory.TrimEnd('\\', '/'));
+	private static string OwnDir => s_ownDir ??= csPath.FromNative(AppContext.BaseDirectory.TrimEnd('\\', '/')).Shell;
 	private static string? s_ownDir;
 
 	/// <summary>Whether a PATH entry (either form) is this shell's own folder, the running program's.</summary>
@@ -117,7 +117,7 @@ internal static class Fallbacks
 		{
 		static string Key(string p) => p.Replace('/', '\\').TrimEnd('\\');
 		s_ownKey ??= Key(AppContext.BaseDirectory);
-		return s_ownKey.Length > 0 && string.Equals(Key(ShellEnvironment.TranslateForm(entry)), s_ownKey, StringComparison.OrdinalIgnoreCase);
+		return s_ownKey.Length > 0 && string.Equals(Key(csPath.Of(entry).Form), s_ownKey, StringComparison.OrdinalIgnoreCase);
 		}
 	private static string? s_ownKey;
 
@@ -137,17 +137,5 @@ internal static class Fallbacks
 			var exe = Path.Combine(Environment.SystemDirectory, "wsl.exe");
 			return File.Exists(exe) ? exe.Replace('\\', '/') : null;
 			}
-		}
-
-	/// <summary>An argument as WSL sees it: a Windows-rooted path (`F:/x`, `F:\x`, C#Bash's own form) as `/mnt/f/x`,
-	/// also after a leading `--name=`; anything else as written. Not `/f/x`: that is also a sed address (`/a/d`).</summary>
-	public static string ToWslArgument(string arg)
-		{
-		int eq = arg.StartsWith('-') ? arg.IndexOf('=') : -1;
-		var head = eq < 0 ? "" : arg[..(eq + 1)];
-		var value = eq < 0 ? arg : arg[(eq + 1)..];
-		if (value.Length >= 3 && char.IsAsciiLetter(value[0]) && value[1] == ':' && value[2] is '/' or '\\')
-			return head + "/mnt/" + char.ToLowerInvariant(value[0]) + "/" + value[3..].Replace('\\', '/');
-		return arg;
 		}
 	}

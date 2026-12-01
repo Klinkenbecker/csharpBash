@@ -128,7 +128,7 @@ public static class CommandMap
 	private static bool Kept(string path, string pathExt)
 		{
 		if (path.Contains('\n') || pathExt.Contains('\n')) return false;
-		var dirs = ShellEnvironment.PathDirs(path).Select(ShellEnvironment.TranslateForm).ToArray();   // `/c/x` is `C:/x`
+		var dirs = csPath.ListEntries(path).Select(p => csPath.Of(p).Form).ToArray();   // `/c/x` is `C:/x`
 		return dirs.Length > 0 && dirs.All(Path.IsPathFullyQualified);
 		}
 
@@ -137,7 +137,7 @@ public static class CommandMap
 	private static string? Folder()
 		{
 		var home = Environment.GetEnvironmentVariable("HOME");
-		home = string.IsNullOrEmpty(home) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : ShellEnvironment.TranslatePath(home);
+		home = string.IsNullOrEmpty(home) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : csPath.Of(home).ForFiles;
 		return string.IsNullOrEmpty(home) ? null : Path.Combine(home, ".bash", "commands");
 		}
 

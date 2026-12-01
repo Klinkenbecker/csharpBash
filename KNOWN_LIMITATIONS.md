@@ -30,6 +30,11 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   which a program reading its own arguments decodes, as PortableGit's bash does (the same output, 4.4 and 5.3); cmd reads its
   command line as written. Put the cmd commands in a `.cmd` file and run that, or leave the quotes out where the path
   has no space (`cmd //c 'type C:\x\y.json'`).
+- **`timeout` sends Ctrl+Break for every signal but KILL**: it is the one signal Windows delivers to a program alone,
+  and only to one started in its own process group, as `timeout` starts its command. A .NET program sees it in
+  `Console.CancelKeyPress`; a C program sees it as `SIGBREAK`, not `SIGINT`. Some programs treat it as their own
+  (`ping` shows its statistics and carries on): add `-k` to stop them. `timeout --foreground` keeps the command in the
+  console's group, so it is stopped at once. Handle Ctrl+Break to finish cleanly.
 
 ## By design
 
@@ -73,7 +78,9 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   drive path is converted too (`xcopy a b /e/i/h` gets `E:/i/h`). Turn it off with `MSYS_NO_PATHCONV=1` (all of it),
   `MSYS2_ARG_CONV_EXCL` (`*`, or `;`-separated prefixes: the arguments) or `MSYS2_ENV_CONV_EXCL` (prefixes of
   `NAME=value`: the environment); pass a switch to `cmd` as `cmd //c …`, or `cmd /c` when conversion is off. A nested
-  `bash` (this shell) and an MSYS program get the environment as typed. (USING.md, "Write paths with forward slashes".)
+  `bash` (this shell) and an MSYS program get the environment as typed. `wsl` is the one Windows program whose command
+  gets Linux form instead (`/c/x` and `C:/x` as `/mnt/c/x`): the same trap applies there (`/e/i/h` gets `/mnt/e/i/h`),
+  and the same switches turn it off. (USING.md, "Write paths with forward slashes".)
 - **A bare Windows device name is the device**: `> nul`, `2>nul` and `cat nul` reach NUL, not a file named nul. Write
   `./nul` for that file. (PortableGit's bash makes a file named nul there, one Windows' own tools cannot delete.)
 - **There is no terminal**: `/dev/tty` reports "No such device or address", so a program that would prompt there fails

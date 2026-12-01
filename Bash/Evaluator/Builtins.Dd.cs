@@ -103,7 +103,7 @@ public sealed partial class Builtins
 		if (inName is null) input = OpenBytes("-");
 		else
 			{
-			var p = ShellEnvironment.TranslatePath(inName);
+			var p = csPath.Of(inName).ForFiles;
 			// GNU opens a directory and fails its first read, so its report follows; Windows refuses the open
 			if (ShellFile.Device(inName) is null && Directory.Exists(p)) { Console.Error.WriteLine($"dd: error reading '{inName}': Is a directory"); Report(); return 1; }
 			try { input = ShellFile.OpenInput(p); closeInput = true; }
@@ -134,7 +134,7 @@ public sealed partial class Builtins
 			else if (device is not null) throw new UnsupportedOptionException("dd", $"of={outName}", $"dd: of={outName} is not available in-process");
 			else
 				{
-				var p = ShellEnvironment.TranslatePath(outName!);
+				var p = csPath.Of(outName!).ForFiles;
 				string? fail = Directory.Exists(p) ? "Is a directory"
 				             : conv.Contains("excl") && File.Exists(p) ? "File exists"
 				             : conv.Contains("nocreat") && !File.Exists(p) ? "No such file or directory" : null;
@@ -360,7 +360,7 @@ public sealed partial class Builtins
 			var shown = f ?? "-";
 			try
 				{
-				if (f is not null && f != "-" && ShellFile.Device(f) is null && Directory.Exists(ShellEnvironment.TranslatePath(f)))
+				if (f is not null && f != "-" && ShellFile.Device(f) is null && Directory.Exists(csPath.Of(f).ForFiles))
 					{ Console.Error.WriteLine($"cksum: {f}: Is a directory"); rc = 1; continue; }
 				var input = OpenBytes(shown);
 				uint crc = 0;

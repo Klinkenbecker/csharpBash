@@ -133,7 +133,7 @@ public sealed partial class Builtins
 			if (EarlierHelpTables.Contains(sum))
 				{
 				File.WriteAllText(file, builtIn);
-				Console.Error.WriteLine($"help: {ShellEnvironment.ToShellPath(file)}: an earlier build's table, unedited: replaced by this build's");
+				Console.Error.WriteLine($"help: {csPath.FromNative(file).Shell}: an earlier build's table, unedited: replaced by this build's");
 				return table;
 				}
 			var mine = Pages(Json.ParseOne(ShellEncoding.ReadAllText(file)) as JObj
@@ -144,7 +144,7 @@ public sealed partial class Builtins
 			}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Json.ParseException)
 			{
-			Console.Error.WriteLine($"help: {ShellEnvironment.ToShellPath(file)}: {ex.Message}; the built-in table answers");
+			Console.Error.WriteLine($"help: {csPath.FromNative(file).Shell}: {ex.Message}; the built-in table answers");
 			}
 		return table;
 		}

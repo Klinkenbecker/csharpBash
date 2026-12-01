@@ -382,19 +382,21 @@ Two model points:
   chunk (`CarryEncoder`, 2026-10-27: an emoji past 8192 characters of one write became two U+FFFD).
 - **Paths are forward-slash in both directions.** Backslash is the shell's escape character, so a
   path containing one is a value the shell's own `${p#…}`, globs, `case` and `[[ … ]]` misread.
-  `TranslatePath` (inbound) and `ToShellPath` (outbound) both produce `E:/dir/file`, which every
+  `csPath.ForFiles` (inbound) and `csPath.FromNative` (outbound) both produce `E:/dir/file`, which every
   Windows API accepts — so a path that leaves through `pwd` and returns as an argument is the same
   string. Within the shell the conversion is a path boundary only, so `grep '\.txt'` and
   `printf 'a\tb'` keep their escapes. Arguments AND environment values are rewritten only for a WINDOWS
   program, where Git® Bash (PortableGit's bash) rewrites them: at the start, after the first `=` and after `-X` (`--file=/c/x`,
   `-I/c/x`), `/c/…` becomes `C:/…` and `/tmp` the temp directory; never a bare `/c` or `/`, never a
-  word holding `;` (`ShellEnvironment.NativeArgument`/`NativeValue`). `MSYS_NO_PATHCONV` switches both
+  word holding `;` (`csPath.InArgument`/`InValue`). `MSYS_NO_PATHCONV` switches both
   off; `MSYS2_ARG_CONV_EXCL` the arguments, `MSYS2_ENV_CONV_EXCL` the environment (prefixes of
   `NAME=value`); PATH keeps its own exit form; an MSYS program and the shell itself get the environment
-  as typed (2026-11-07).
+  as typed (2026-11-07). `wsl.exe` hands its command to Linux, so those paths, and C#Bash's own `C:/x`, reach it in
+  Linux form (`/mnt/c/x`, a colon list kept as one); its management options (`--import`, ...) and its environment
+  keep Windows form (`csPath.TargetOf` picks a child's target once; 2026-11-30).
   An argument starting `//` is the escape PortableGit's bash uses for a Windows switch: one leading `/` goes and `\`
   becomes `/` (`cmd //c` runs `cmd /c`), except a UNC path (exactly two slashes and a later `/`) or a
-  word holding a glob or quote character (`ShellEnvironment.DoubleSlash`).
+  word holding a glob or quote character (`csPath.DoubleSlash`).
   An MSYS program (PortableGit's `usr/bin`) reads `/c/…` itself but re-parses an unquoted word of its command
   line like a shell, so for it `ChildLauncher` double-quotes any argument beyond letters, digits and
   `-_./:=@%+,`, doubling backslashes.
@@ -404,9 +406,9 @@ Two model points:
   searched for that command only, a subshell's stays in it), and assignments are mirrored into the
   process environment so child programs see them.
 - **`$PATH` has two forms.** Inside the shell it is GNU/MSYS form, `/c/x:/f/y`, whatever form it
-  arrives in (`NormalizePath`; the colon forces the MSYS root, since `C:/x` holds one); at every exit,
+  arrives in (`csPath.ShellList`; the colon forces the MSYS root, since `C:/x` holds one); at every exit,
   this process's environment and each child's, it is Windows form with forward slashes, `C:/x;F:/y`
-  (`ToWindowsPathList`), never a backslash. Every reader splits it with `PathDirs`, which takes either
+  (`csPath.WindowsList`), never a backslash. Every reader splits it with `csPath.ListEntries`, which takes either
   form. A Windows program's argument that is a colon list of `/`-rooted paths is converted whole, as
   PortableGit's bash does.
 
@@ -470,10 +472,12 @@ Two pieces of machinery sit in front of `Process.Start`:
 because its parent's `cd` moves the process cwd under it. A pipeline stage keeps paths relative until it
 moves (its parent waits for it).
 
-**`TranslatePath`** maps forward-slash and MSYS-form paths to Windows paths. A `~` in a path is a name, as in
+**`csPath`** holds every path rule in one type: a path in C#Bash's own shape (forward slashes; `/c/x` a drive's folder;
+`/tmp` the one temp folder) and its form for each target: C#Bash's own file access (`ForFiles`, forward-slash Windows
+paths), a Windows program, an MSYS program, a Linux program. A `~` in a path is a name, as in
 bash: the shell expands an unquoted one (`TildeHome`: $HOME, else the profile) before a command sees it (until
 2026-10-19 a quoted `~` was the profile, whatever $HOME said). A general Unix
-root mapping (`/tmp`, `/usr`, `/etc`, configurable `BASH_ROOT`) is not provided.
+root mapping (`/usr`, `/etc`, configurable `BASH_ROOT`) is not provided.
 
 ---
 

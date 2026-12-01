@@ -331,7 +331,7 @@ public static class Glob
 			// MSYS drive form /c/... → C:\ root; otherwise the current drive's root
 			if (pattern.Length >= 2 && char.IsAsciiLetter(pattern[1]) && (pattern.Length == 2 || pattern[2] is '/' or '\\'))
 				{ root = pattern[..(pattern.Length >= 3 ? 3 : 2)]; rest = pattern.Length >= 3 ? pattern[3..] : ""; }
-			// /tmp/... is the temporary folder, as TranslatePath has it for a plain path: the walk started at the drive's
+			// /tmp/... is the temporary folder, as csPath.ForFiles has it for a plain path: the walk started at the drive's
 			// root and looked for a folder named tmp, so `/tmp/x*` never matched (facts-8a, 2026-11-15)
 			else if (pattern.StartsWith("/tmp/", StringComparison.Ordinal) || pattern.StartsWith("/tmp\\", StringComparison.Ordinal))
 				{ root = pattern[..5]; rest = pattern[5..]; }
@@ -348,10 +348,10 @@ public static class Glob
 		if (segs.Length == 0) return [];
 
 		var results = new List<string>();
-		string startDir = ShellEnvironment.TranslatePath(root.Length == 0 ? "." : Unmark(root));   // "." is the running shell's cwd; a quoted character is itself
+		string startDir = csPath.Of(root.Length == 0 ? "." : Unmark(root)).ForFiles;   // "." is the running shell's cwd; a quoted character is itself
 		Walk(startDir, root, segs, 0, results, sep, dotglob, nocase, globstar);
 		if (dirsOnly)
-			results = results.Where(r => Directory.Exists(ShellEnvironment.TranslatePath(r))).Select(r => r + sep).ToList();
+			results = results.Where(r => Directory.Exists(csPath.Of(r).ForFiles)).Select(r => r + sep).ToList();
 		results.Sort(StringComparer.Ordinal);
 		return results;
 		}

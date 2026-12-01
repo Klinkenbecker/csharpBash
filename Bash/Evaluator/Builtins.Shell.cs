@@ -125,17 +125,17 @@ public sealed partial class Builtins
 		if (target is null)   // a quoted `~` is a directory named ~, as in bash (red team F5, 2026-10-19)
 			{
 			var home = _env.Get("HOME");
-			dest = home.Length > 0 ? ShellEnvironment.TranslatePath(home) : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+			dest = home.Length > 0 ? csPath.Of(home).ForFiles : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 			}
 		else if (target == "-")
 			{
 			dest = _env.Get("OLDPWD");
 			if (dest.Length == 0) { Console.Error.WriteLine($"{Err}{_called}: OLDPWD not set"); return 1; }
-			dest = ShellEnvironment.TranslatePath(dest);   // a relative OLDPWD is this shell's (a job's), not the process cwd's
+			dest = csPath.Of(dest).ForFiles;   // a relative OLDPWD is this shell's (a job's), not the process cwd's
 			printDir = true;
 			}
 		else if (target.Length == 0) return 0;
-		else dest = ShellEnvironment.TranslatePath(target);
+		else dest = csPath.Of(target).ForFiles;
 
 		if (!Directory.Exists(dest))
 			{
@@ -790,14 +790,14 @@ public sealed partial class Builtins
 		if (first >= args.Count) { Console.Error.WriteLine($"{Err}{_called}: filename argument required"); PrintUsage(_called); return 2; }
 		args = args.Skip(first).ToList();
 		var file = args[0];
-		var path = ShellEnvironment.TranslatePath(file);
+		var path = csPath.Of(file).ForFiles;
 		if (!file.Contains('/') && !file.Contains('\\') && _eval.Options.Shopt("sourcepath"))
 			{
 			// bash searches PATH for a bare filename FIRST, and the current directory only when PATH has none (not
 			// in POSIX mode); the cwd's came first until 2026-10-17, so a planted file there was sourced instead
-			foreach (var d in ShellEnvironment.PathDirs(ShellEnvironment.CurrentPath))
+			foreach (var d in csPath.ListEntries(ShellEnvironment.CurrentPath))
 				{
-				var cand = Path.Combine(ShellEnvironment.TranslatePath(d), file);
+				var cand = Path.Combine(csPath.Of(d).ForFiles, file);
 				if (File.Exists(cand)) { path = cand; file = cand; break; }
 				}
 			}
@@ -1091,7 +1091,7 @@ public sealed partial class Builtins
 			if (pathOnly)
 				{
 				// a path found on PATH prints in the shell's forward-slash form; a path given prints as given
-				var p = n.Contains('/') || n.Contains('\\') ? (File.Exists(ShellEnvironment.TranslatePath(n)) ? n : null) : Shown(_eval.ResolveOnPath(n));
+				var p = n.Contains('/') || n.Contains('\\') ? (File.Exists(csPath.Of(n).ForFiles) ? n : null) : Shown(_eval.ResolveOnPath(n));
 				if (p is null) rc = 1; else Console.WriteLine(p);
 				continue;
 				}
@@ -1757,7 +1757,7 @@ public sealed partial class Builtins
 		{
 		if (path is null) return null;
 		// the file's name as it is on disk: a PATHEXT match spells it git.EXE, the file is git.exe
-		return ShellEnvironment.ToShellPath(ShellFile.OnDiskName(path));
+		return csPath.FromNative(ShellFile.OnDiskName(path)).Shell;
 		}
 
 	// ── PATH lookup (used by which-style helpers elsewhere in this class) ──────
@@ -1766,10 +1766,10 @@ public sealed partial class Builtins
 		{
 		var path = ShellEnvironment.CurrentPath;   // the shell's own PATH (2026-10-11)
 		var exts = System.Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD";
-		foreach (var dir in ShellEnvironment.PathDirs(path))   // either form; no empty entries (2026-10-31)
+		foreach (var dir in csPath.ListEntries(path))   // either form; no empty entries (2026-10-31)
 			{
 			string full;
-			try { full = Path.Combine(ShellEnvironment.TranslatePath(dir), name); } catch { continue; }
+			try { full = Path.Combine(csPath.Of(dir).ForFiles, name); } catch { continue; }
 			if (File.Exists(full)) return full;
 			foreach (var ext in exts.Split(';'))
 				{
@@ -1943,7 +1943,7 @@ public sealed partial class Builtins
 		{
 		int slash = word.LastIndexOf('/');
 		string dirPart = slash >= 0 ? word[..(slash + 1)] : "", leaf = slash >= 0 ? word[(slash + 1)..] : word;
-		var dir = ShellEnvironment.TranslatePath(dirPart.Length == 0 ? "." : dirPart);
+		var dir = csPath.Of(dirPart.Length == 0 ? "." : dirPart).ForFiles;
 		if (!Directory.Exists(dir)) yield break;
 		IEnumerable<string> entries;
 		try { entries = [.. Directory.EnumerateFileSystemEntries(dir)]; }
@@ -1960,7 +1960,7 @@ public sealed partial class Builtins
 	private IEnumerable<string> CompgenGlob(string pattern)
 		{
 		if (pattern.IndexOfAny(['*', '?', '[']) < 0)
-			return ShellFile.Exists(ShellEnvironment.TranslatePath(pattern)) || Directory.Exists(ShellEnvironment.TranslatePath(pattern)) ? [pattern] : [];
+			return ShellFile.Exists(csPath.Of(pattern).ForFiles) || Directory.Exists(csPath.Of(pattern).ForFiles) ? [pattern] : [];
 		var o = _eval.Options;
 		try { return Glob.Expand(pattern, o.DotGlob, o.NoCaseGlob, o.GlobStar); }
 		catch { return []; }

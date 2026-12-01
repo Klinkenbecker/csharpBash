@@ -1,0 +1,9 @@
+TERM statistics=2
+rc=124
+INT statistics=2
+rc=124
+KILL statistics=0
+rc=137
+-k 1 statistics=1
+rc=137
+-v: timeout: sending signal INT to command 'ping'|timeout: sending signal KILL to command 'ping'|

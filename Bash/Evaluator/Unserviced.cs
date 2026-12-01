@@ -22,7 +22,7 @@ public static class Unserviced
 		{
 		get
 			{
-			var profile = Variable("USERPROFILE") is { Length: > 0 } v ? ShellEnvironment.TranslatePath(v)
+			var profile = Variable("USERPROFILE") is { Length: > 0 } v ? csPath.Of(v).ForFiles
 			            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 			return string.IsNullOrEmpty(profile) ? null : Path.Combine(profile, ".bash");
 			}
@@ -31,7 +31,7 @@ public static class Unserviced
 	/// <summary>$BASH_UNSERVICED_LOG when set, `/dev/null` meaning no log (the test runners set that: a test run's
 	/// deliberate unsupported options are not requests); else unserviced.jsonl in <see cref="Folder"/>.</summary>
 	public static string? LogFile =>
-		Variable("BASH_UNSERVICED_LOG") is { Length: > 0 } set ? (set == "/dev/null" ? null : ShellEnvironment.TranslatePath(set))
+		Variable("BASH_UNSERVICED_LOG") is { Length: > 0 } set ? (set == "/dev/null" ? null : csPath.Of(set).ForFiles)
 		: Folder is { } dir ? Path.Combine(dir, "unserviced.jsonl") : null;
 
 	/// <summary>A variable as the shell has it, else as the process has it (no shell yet).</summary>

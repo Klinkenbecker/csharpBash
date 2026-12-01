@@ -2,7 +2,7 @@ namespace Bash.Evaluator;
 
 /// <summary>
 /// The file/string primaries shared by `test`/`[` and `[[ ]]`. Paths go through
-/// <see cref="ShellEnvironment.TranslatePath"/> so `/c/x`, `/tmp/x` and `~/x` work.
+/// <see cref="csPath.ForFiles"/> so `/c/x`, `/tmp/x` and `~/x` work.
 /// Returns null for an operator it doesn't know so the caller can handle it.
 /// </summary>
 public static class FileTests
@@ -14,7 +14,7 @@ public static class FileTests
 			case "-z": return val.Length == 0;
 			case "-n": return val.Length > 0;
 			}
-		var p = ShellEnvironment.TranslatePath(val);
+		var p = csPath.Of(val).ForFiles;
 		// Linux's device files exist, are character devices and are readable and writable (they used
 		// to test as missing: `[ -e /dev/null ]` was false until 2026-10-10). A /dev/fd/N and
 		// /dev/std* is a character device when its descriptor is one: the console, or /dev/null.
@@ -164,7 +164,7 @@ public static class FileTests
 			{
 			case "-nt":
 				{
-				var pa = ShellEnvironment.TranslatePath(a); var pb = ShellEnvironment.TranslatePath(b);
+				var pa = csPath.Of(a).ForFiles; var pb = csPath.Of(b).ForFiles;
 				bool ea = File.Exists(pa) || Directory.Exists(pa), eb = File.Exists(pb) || Directory.Exists(pb);
 				if (!ea) return false;
 				if (!eb) return true;
@@ -172,7 +172,7 @@ public static class FileTests
 				}
 			case "-ot":
 				{
-				var pa = ShellEnvironment.TranslatePath(a); var pb = ShellEnvironment.TranslatePath(b);
+				var pa = csPath.Of(a).ForFiles; var pb = csPath.Of(b).ForFiles;
 				bool ea = File.Exists(pa) || Directory.Exists(pa), eb = File.Exists(pb) || Directory.Exists(pb);
 				if (!eb) return false;
 				if (!ea) return true;
@@ -180,7 +180,7 @@ public static class FileTests
 				}
 			case "-ef":
 				{
-				var pa = ShellEnvironment.TranslatePath(a); var pb = ShellEnvironment.TranslatePath(b);
+				var pa = csPath.Of(a).ForFiles; var pb = csPath.Of(b).ForFiles;
 				// one file: the same volume and file index, as bash compares device and inode, so two names of one hard
 				// link are one file (it compared full paths: false for those, 2026-11-01); the paths when one cannot be opened
 				try

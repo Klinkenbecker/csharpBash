@@ -28,7 +28,7 @@ public sealed partial class Builtins
 	/// <summary>An input as bytes: the file or device, the bytes behind stdin, or a here-document's text encoded back.
 	/// The caller disposes it unless it is stdin.</summary>
 	private static Stream OpenBytes(string f) =>
-		f != "-" ? ShellFile.OpenInput(ShellEnvironment.TranslatePath(f))
+		f != "-" ? ShellFile.OpenInput(csPath.Of(f).ForFiles)
 		: Evaluator.CurrentRawStdin() ?? new MemoryStream(ShellEncoding.Utf8.GetBytes(Console.In.ReadToEnd()));
 
 	/// <summary>Several inputs read as one, each to its end in turn (od's "combined input"). Disposes none of them.</summary>

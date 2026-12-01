@@ -53,7 +53,7 @@ it declines what it does not support, before any output (a case shows the next p
 
 ### Phase 4: the MSYS bridge
 
-A Zig bridge module; the core's MSYS code removed (`IsMsysProgram` and its callers, MSYS quoting, the `NativeArgument`
+A Zig bridge module; the core's MSYS code removed (`IsMsysProgram` and its callers, MSYS quoting, the `PathTarget.Msys`
 exclusion, `AppendAtEnd` / `OneMsysAppend` / `WritableForMsys`, awk's `BINMODE=3`); the MSYS cases moved to the bridge's
 own suite (SKIP where no MSYS installation is present).
 **Done when:** (a) the core suite passes with that code gone; (b) every MSYS case that passes on 1.x passes through the

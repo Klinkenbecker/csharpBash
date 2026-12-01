@@ -58,7 +58,7 @@ public sealed partial class Builtins
 		void Emit(byte[] b, int n) { if (n == 0) return; if (outFile is not null) outFile.Write(b, 0, n); else sink!.Write(b, 0, n); }
 		try
 			{
-			if (o.Get('o') is string op) outFile = ShellFile.Create(ShellEnvironment.TranslatePath(op));
+			if (o.Get('o') is string op) outFile = ShellFile.Create(csPath.Of(op).ForFiles);
 			else sink = new ByteSink();
 			foreach (var f in files)
 				{

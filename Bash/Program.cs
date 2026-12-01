@@ -219,7 +219,7 @@ if (cFlagCmd is not null)
 // ── script file mode: bash script.sh ─────────────────────────────────────────────
 if (scriptPath is not null)
 	{
-	var resolved = ShellEnvironment.TranslatePath(scriptPath);
+	var resolved = csPath.Of(scriptPath).ForFiles;
 	if (!File.Exists(resolved)) { Console.Error.WriteLine($"bash: {scriptPath}: No such file or directory"); return 127; }
 	// $0 = script path, $1.. = the args following it.
 	evaluator.Env.SetArg0(scriptPath);
@@ -357,7 +357,7 @@ static void SourceLogin(Evaluator eval, bool noprofile)
 	foreach (var f in new[] { ".bash_profile", ".bash_login", ".profile" })
 		{
 		var path = HomeFile(eval, f);
-		if (File.Exists(ShellEnvironment.TranslatePath(path))) { eval.SourceFile(path, silentIfMissing: true); break; }
+		if (File.Exists(csPath.Of(path).ForFiles)) { eval.SourceFile(path, silentIfMissing: true); break; }
 		}
 	}
 

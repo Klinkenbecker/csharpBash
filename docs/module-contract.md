@@ -144,7 +144,7 @@ process). **Position:** one utility per module by default, several where they sh
 An MSYS program is recognized when it is about to run, and only then: `ChildLauncher.IsMsysProgram` (its
 `csb_provides(path)`) looks for `msys-2.0.dll` or `cygwin1.dll` in the program's own folder, once per folder. An MSYS
 program runs when its folder is on PATH, as any program does, and the ordinary PATH lookup finds it. For such a program: `AppendArgument`'s MSYS quoting (it re-parses an
-unquoted word like a shell); no path conversion (`NativeArgument` is skipped for it); its file handles
+unquoted word like a shell); no path conversion (`csPath.InArgument` is skipped for it); its file handles
 (`Access.AppendAtEnd`, `OneMsysAppend`, `WritableForMsys`); awk's `-v BINMODE=3`. That is what leaves the core. Its tests
 (`msys_*`, `native_args_msys`, `coreutils_external`, `awk_fallthrough`) become the bridge's own suite; they need an MSYS
 program on PATH. The core's needs no MSYS.

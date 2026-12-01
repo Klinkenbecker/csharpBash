@@ -77,7 +77,7 @@ public sealed class ShellEnvironment
 	/// <summary>Set by the evaluator: its current error prefix (`script: line N: `).</summary>
 	public Func<string>? ErrorPrefixProvider { get; set; }
 	private readonly Stack<string[]> _positionals = new();
-	private string _arg0 = ToShellPath(LaunchedAs());
+	private string _arg0 = csPath.FromNative(LaunchedAs()).Shell;
 
 	/// <summary>argv[0] as the launcher passed it: the command line's first token (Windows' rules), in
 	/// the shell's forward-slash form above. A launcher passes the resolved native path, so `$0` (and so
@@ -150,7 +150,7 @@ public sealed class ShellEnvironment
 	public ShellEnvironment()
 		{
 		OwnsProcessCwd = true;
-		Cwd = ToShellPath(Directory.GetCurrentDirectory());
+		Cwd = csPath.FromNative(Directory.GetCurrentDirectory()).Shell;
 		_positionals.Push([]);
 		foreach (System.Collections.DictionaryEntry e in System.Environment.GetEnvironmentVariables())
 			{
@@ -165,8 +165,8 @@ public sealed class ShellEnvironment
 			else if (UpperOnImportName(key) is { } upper) key = upper;
 			if (key.Length > 0)
 				{
-				// PATH in the shell's own form, `/c/x:/f/y` (NormalizePath; 2026-10-31)
-				_frames[0][key] = new Var { Value = key == "PATH" ? NormalizePath(val) : val, Exported = true };
+				// PATH in the shell's own form, `/c/x:/f/y` (csPath.ShellList; 2026-10-31)
+				_frames[0][key] = new Var { Value = key == "PATH" ? csPath.ShellList(val) : val, Exported = true };
 				}
 			}
 		Timing.Mark("env.import");   // the timing switch splits the "evaluator" segment (review R4, 2026-10-18)
@@ -192,7 +192,7 @@ public sealed class ShellEnvironment
 		// it on every assignment; here for the PATH as inherited. The shell's $PATH keeps what it was given.
 		try
 			{
-			var exitForm = ToWindowsPathList(Get("PATH"));
+			var exitForm = csPath.WindowsList(Get("PATH"));
 			if (Environment.GetEnvironmentVariable("PATH") is { } processPath && processPath != exitForm)
 				Environment.SetEnvironmentVariable("PATH", exitForm.Length > 0 ? exitForm : null);
 			}
@@ -205,13 +205,13 @@ public sealed class ShellEnvironment
 			}
 		// the shell's paths are forward slash (DECISIONS 2026-09-11/12): HOME arrived as C:\Users\x,
 		// so $HOME, ~ and cd's default were backslash paths until 2026-10-08
-		if (Get("HOME").Contains('\\')) Target("HOME").Value = ToShellPath(Get("HOME"));
+		if (Get("HOME").Contains('\\')) Target("HOME").Value = csPath.FromNative(Get("HOME")).Shell;
 		Timing.Mark("env.home");
 
 		// ONE temp folder (the architect, 2026-11-24: "c#Bash should have one and only one view of where TEMP and TMP are.
 		// Within c#bash they should both point to _THE SAME PLACE_"): /tmp's folder, found once (TempFolder), and TMP, TEMP
 		// and TMPDIR all set to it, exported, in the shell's form. A C#Bash this one starts gets the same (Evaluator).
-		var temp = ToShellPath(TempFolder);
+		var temp = csPath.FromNative(TempFolder).Shell;
 		foreach (var name in (ReadOnlySpan<string>)["TMP", "TEMP", "TMPDIR"])
 			{
 			Set(name, temp); Export(name);
@@ -219,7 +219,7 @@ public sealed class ShellEnvironment
 		Timing.Mark("env.temp");
 
 		// bash-standard shell variables (not exported unless inherited)
-		var exe = ToShellPath(Environment.ProcessPath ?? "bash");
+		var exe = csPath.FromNative(Environment.ProcessPath ?? "bash").Shell;
 		SetIfUnset("OSTYPE",   "msys");                 // DECISIONS 2026-09-04 (1)
 		SetIfUnset("MACHTYPE", "x86_64-pc-msys");
 		SetIfUnset("HOSTTYPE", "x86_64");
@@ -269,222 +269,27 @@ public sealed class ShellEnvironment
 		Detached = src.Detached;    // a job's stages, subshells and $( ) are detached with it
 		}
 
-	/// <summary>A `;` PATH list without its empty entries (`;;`, a leading or trailing `;`), order kept; the same
-	/// string when it has none. Windows takes an empty entry as the current directory (2026-10-17).</summary>
-	public static string WithoutEmptyPathEntries(string path)
-		{
-		if (!path.Contains(";;") && !path.StartsWith(';') && !path.EndsWith(';')) return path;
-		return string.Join(';', path.Split(';', StringSplitOptions.RemoveEmptyEntries));
-		}
-
 	/// <summary>An independent copy of all variable state, for a pipeline stage: bash runs every
 	/// stage in a subshell, so what a stage sets never reaches the parent or a sibling stage.
 	/// ~2 µs for Claude Code's full snapshot (measured 2026-10-03). The hooks (`$-`, arithmetic)
 	/// are the new owner's to set.</summary>
 	public ShellEnvironment CloneForSubshell() => new(this);
 
-	// ── path translation ──────────────────────────────────────────────────────
-
-	/// <summary>
-	/// Translate a shell-side path to the form the filesystem APIs get. SYMMETRIC with
-	/// <see cref="ToShellPath"/> (ratified 2026-09-12): the shell's path form is FORWARD SLASH
-	/// in both directions, so a path that goes out through `pwd` and comes back in as an
-	/// argument is the same string. A `~` is a name (the shell expands an unquoted one); `/c/x` (MSYS drive form) →
-	/// `C:/x`; `/tmp[/x]` → the temp dir; and any backslashes in the input are normalized to
-	/// forward slashes. .NET's file APIs accept forward slashes everywhere, so nothing needs the
-	/// backslash form. `/dev/...` is left alone (the redirect layer interprets it). The general
-	/// Unix root mapping (`/usr`, `/etc`) is deferred — see DECISIONS.md.
-	/// </summary>
-	public static string TranslatePath(string path) => FileByDeviceName(AgainstActiveCwd(TranslateForm(path)));
-
-	/// <summary>A path whose final name is a Windows device name (nul, con, aux.txt, com1) and which has a folder part
-	/// (`d/nul`, `./nul`, `C:/x/aux.txt`) is that FILE, by its extended path, as under Git Bash: MSYS trees hold such files
-	/// (Git for Windows' dev/nul). A bare name (`nul`, `> nul`, `2>nul`) stays the device, as Windows means it, so it never
-	/// leaves a file Windows' own tools cannot delete (the architect's ruling, 2026-11-07, on Claude's recommendation).
-	/// Until then every such path was the device: `cat d/nul` printed nothing, `cp x d/nul` wrote nowhere.</summary>
-	private static string FileByDeviceName(string p)
-		{
-		int cut = Math.Max(p.LastIndexOf('/'), p.LastIndexOf('\\'));
-		if (cut < 0 && !(p.Length > 2 && p[1] == ':')) return p;   // no folder part: the device
-		var name = cut >= 0 ? p[(cut + 1)..] : p[2..];
-		return name.Length > 0 && ShellFile.IsDeviceName(name) && !p.StartsWith("/dev/", StringComparison.Ordinal)
-			? ShellFile.Extended(p) : p;
-		}
+	// ── the state paths rest on (the rules are csPath's) ─────────────────────────
 
 	/// <summary>A relative path, resolved against the running shell's OWN cwd when that is not the
 	/// process cwd -- i.e. in a pipeline stage that has changed directory (DECISIONS 2026-10-03).
 	/// Everywhere else it stays relative, so the process cwd resolves it exactly as before and no
 	/// output that echoes a translated path changes.</summary>
-	private static string AgainstActiveCwd(string p)
+	internal static string AgainstActiveCwd(string p)
 		{
 		if (p.Length == 0 || t_active is not { OwnsProcessCwd: false } a || (!a.Detached && a.Cwd == a._baseCwd) || Path.IsPathFullyQualified(p)) return p;
-		return ToShellPath(FullAgainst(p, a.Cwd));
-		}
-
-	/// <summary><paramref name="p"/> made full against the directory <paramref name="cwd"/> (fully qualified, shell form):
-	/// relative as joined; `\x` on cwd's drive; `C:x` in cwd when cwd is on C:, else in C:'s own current directory. A
-	/// pipeline stage or job resolved `\x` and `C:x` against the PROCESS cwd's drive (2026-10-17).</summary>
-	internal static string FullAgainst(string p, string cwd)
-		{
-		if (Path.IsPathFullyQualified(p)) return p;
-		if (p.Length >= 2 && p[1] == ':')
-			return cwd.Length >= 2 && cwd[1] == ':' && char.ToUpperInvariant(cwd[0]) == char.ToUpperInvariant(p[0])
-				? Path.GetFullPath(Path.Join(cwd, p[2..])) : Path.GetFullPath(p);
-		if (p.Length > 0 && p[0] is '\\' or '/')
-			return Path.GetFullPath(Path.Join(Path.GetPathRoot(cwd) ?? "", p.TrimStart('\\', '/')));
-		return Path.GetFullPath(Path.Join(cwd, p));
+		return csPath.FromNative(csPath.FullAgainst(p, a.Cwd)).Shell;
 		}
 
 	/// <summary>For a shell that does not own the process cwd: the process cwd it started from.
 	/// Until it moves away from it, the process cwd resolves its relative paths exactly as before.</summary>
 	private string _baseCwd = "";
-
-	/// <summary>
-	/// A Windows program's argument, with MSYS-form paths converted to Windows form where Git Bash converts them:
-	/// <see cref="NativeValue"/>, unless the argument starts with one of <paramref name="excluded"/> (Git Bash's
-	/// MSYS2_ARG_CONV_EXCL prefixes). Until 2026-10-10 every argument reached the program verbatim, so
-	/// `git -C /f/repo` failed while the shell's own `cd /f/repo` worked (the architect: "your recommendation is good").
-	/// </summary>
-	public static string NativeArgument(string arg, string[]? excluded = null)
-		{
-		if (excluded is not null && Array.Exists(excluded, p => p.Length > 0 && arg.StartsWith(p, StringComparison.Ordinal))) return arg;
-		return NativeValue(arg);
-		}
-
-	/// <summary>
-	/// An argument or an environment value as Git Bash hands it to a Windows program (measured against Git Bash 4.4.23):
-	/// an MSYS-form path at the START becomes Windows form, `/c/x` → `C:/x` (a drive that exists, so `/a/b` with no A:
-	/// stays), `/tmp/x` → the temp directory, a list of such paths `/c/x:/f/y` → `C:/x;F:/y`; and the same INSIDE it, after
-	/// the first `=` (`--file=/c/x`, `a=b=/c/x`, recursively) and after `-` and one letter (`-I/c/x`), each part as a whole
-	/// argument would be. Left as typed: anything holding `;` (a Windows list already: Git Bash converts none of it), an
-	/// `=` in one holding `://` or starting with a drive (`http://h/a=/c/x`, `C:/a=/c/x`), a bare `/c` (`cmd /c`) or `/`
-	/// anywhere. Slashes stay forward (Git Bash writes a list with `\`). `//x` is Git Bash's escape for a Windows switch
-	/// (<see cref="DoubleSlash"/>): `cmd //c` runs `cmd /c`. `~` the shell expands before. Until 2026-11-07 only the start
-	/// was converted (`--file=/c/x` reached the program as typed) and `/c/x;/f/y` had its first item converted alone.
-	/// </summary>
-	internal static string NativeValue(string arg)
-		{
-		// /dev/null for a Windows program is `nul`: the whole argument, after `=`, or after a one-letter option, as Git Bash
-		// (measured 2026-11-05: `nul`, `--out=nul`, `-onul`; `x/dev/null` stays). It was passed as typed, a path that does
-		// not exist: `curl -o /dev/null` exited 23, a write error.
-		if (arg.EndsWith("/dev/null", StringComparison.Ordinal))
-			{
-			var head = arg[..^9];
-			if (head.Length == 0 || head[^1] == '=' || (head.Length == 2 && head[0] == '-' && char.IsAsciiLetter(head[1]))) return head + "nul";
-			}
-		if (arg.Contains(';')) return arg;
-		if (arg.Length >= 2 && arg[0] == '/') return StartConverted(arg);
-		int eq = arg.IndexOf('=');
-		if (eq >= 0)
-			{
-			if (arg.Contains("://", StringComparison.Ordinal) || (arg.Length >= 3 && char.IsAsciiLetter(arg[0]) && arg[1] == ':' && arg[2] is '/' or '\\'))
-				return arg;
-			var value = arg[(eq + 1)..];
-			var converted = NativeValue(value);
-			return ReferenceEquals(converted, value) ? arg : arg[..(eq + 1)] + converted;
-			}
-		if (arg.Length >= 4 && arg[0] == '-' && char.IsAsciiLetter(arg[1]) && arg[2] == '/')
-			{
-			var value = arg[2..];
-			var converted = StartConverted(value);
-			return ReferenceEquals(converted, value) ? arg : arg[..2] + converted;
-			}
-		return arg;
-		}
-
-	/// <summary>An argument starting with `/`, its MSYS-form path converted (see <see cref="NativeValue"/>).</summary>
-	private static string StartConverted(string arg)
-		{
-		if (arg.Length < 2) return arg;
-		if (arg[1] == '/') return DoubleSlash(arg);
-		// a colon: a PATH-style list when every piece is a /-rooted path, converted whole, `/c/x:/f/y` -> `C:/x;F:/y`
-		// (each piece as a lone argument would be); with any other piece the argument is left as typed (`/c/x:rel`,
-		// `/c/x:`, `/c/x::/f/y`, `/c/x/a:b`). Both as Git Bash, measured 2026-10-31, slashes forward. Until then only the
-		// start was converted: `C:/Windows:/f/Tools`.
-		if (arg.Contains(':'))
-			{
-			var pieces = arg.Split(':');
-			return Array.TrueForAll(pieces, p => p.Length > 0 && p[0] == '/')
-				? string.Join(";", pieces.Select(p => NativeArgument(p)))
-				: arg;
-			}
-		if (arg.Length < 3) return arg;
-		if (char.IsAsciiLetter(arg[1]) && arg[2] == '/')
-			{
-			char d = char.ToUpperInvariant(arg[1]);
-			if (!Array.Exists(Environment.GetLogicalDrives(), r => r.Length > 0 && char.ToUpperInvariant(r[0]) == d)) return arg;
-			return d + ":/" + arg[3..];
-			}
-		if (arg == "/tmp" || arg.StartsWith("/tmp/", StringComparison.Ordinal))
-			{
-			var temp = ToShellPath(TempFolder);
-			return arg.Length == 4 ? temp : temp + arg[4..];
-			}
-		return arg;
-		}
-
-	/// <summary>
-	/// An argument starting `//`, as Git Bash hands it to a Windows program: one leading `/` goes and every
-	/// `\` becomes `/` (`//c` → `/c`, `//a\b` → `/a/b`, `///x` → `//x`, `//` → `/`); exactly two slashes with
-	/// another `/` later is a UNC path and keeps both (`//host/share/x`; a `\` still becomes `/`); an argument
-	/// holding a glob or quote character (<c>* ? [ ] " '</c> or a backquote) is left alone. Measured against Git
-	/// Bash 2026-10-13. Until then `//c` reached the program as typed, so `cmd //c …` started an interactive
-	/// cmd that waited on standard input.
-	/// </summary>
-	private static string DoubleSlash(string arg)
-		{
-		if (arg.IndexOfAny(['*', '?', '[', ']', '"', '\'', '`']) >= 0) return arg;
-		bool unc = arg.Length > 2 && arg[2] != '/' && arg.IndexOf('/', 2) > 0;
-		return (unc ? arg : arg[1..]).Replace('\\', '/');
-		}
-
-	/// <summary>The path's form only (`~`, `/c/x`, `/tmp`, slashes), never resolved against a cwd: for a path that
-	/// is relative to something else, such as a symlink's target (relative to the link's folder).</summary>
-	internal static string TranslateForm(string path)
-		{
-		if (path.Length == 0) return path;
-
-		// A `~` here is a name, as in bash: the shell expands an unquoted one before (TildeHome). Until 2026-10-19 it was
-		// the profile, whatever $HOME said: `d='~'; mkdir "$d"` said "File exists", `echo x > "$d/f"` wrote into the
-		// profile, and `rm -rf "$d"` would have aimed at it (red team F5).
-
-		if (Path.DirectorySeparatorChar != '\\') return path;
-
-		if (path.StartsWith("/dev/", StringComparison.Ordinal)) return path;
-
-		// /c, /c/, /c/Users/...  (drive letter, any case) → C:/Users/...
-		if (path.Length >= 2 && path[0] == '/' && char.IsAsciiLetter(path[1])
-		    && (path.Length == 2 || path[2] is '/' or '\\'))
-			{
-			var drive = char.ToUpperInvariant(path[1]) + ":/";
-			return path.Length <= 3 ? drive : drive + ToShellPath(path[3..]);
-			}
-
-		// /tmp, /tmp/...
-		if (path == "/tmp" || path.StartsWith("/tmp/", StringComparison.Ordinal) || path.StartsWith("/tmp\\", StringComparison.Ordinal))
-			{
-			var temp = ToShellPath(TempFolder);
-			return path.Length == 4 ? temp : temp + "/" + ToShellPath(path[5..]);
-			}
-
-		return ToShellPath(path);
-		}
-
-	/// <summary>
-	/// Convert a native Windows path into the forward-slash form the SHELL LANGUAGE is safe with,
-	/// for any path the shell hands back to a script (`pwd`, `$PWD`, `dirs`, `mktemp -d`,
-	/// `realpath`, `readlink`). Ratified 2026-09-11 by the architect, refining decision 3 of
-	/// 2026-09-04 (which said "native Windows form" on the strength of Claude Code's cwd
-	/// read-back alone):
-	///
-	/// backslash is an ESCAPE CHARACTER in bash, so `PWD=E:\Claude\Installer` is a value the
-	/// shell's own operations misread — `${p#pat}`, globs, `[[ ]]`, `case` and every later
-	/// expansion treat those backslashes as escapes. `E:/Claude/Installer` is equally valid to
-	/// every Windows API and native tool, and contains no escape characters, so it satisfies both
-	/// sides. `\\host\share\x` becomes `//host/share/x` (the leading pair is preserved by the
-	/// straight character swap), and a bare root `E:\` becomes `E:/`.
-	/// </summary>
-	public static string ToShellPath(string path) => path.Replace('\\', '/');
 
 	/// <summary>The folder /tmp names (and mktemp's, a process substitution's and diff's temporary files go in), found
 	/// once: TMP, then TEMP, as Windows' GetTempPath reads them, but only a full Windows path; with neither, the user's
@@ -509,15 +314,15 @@ public sealed class ShellEnvironment
 	/// <summary>`~` as bash expands it: the value of HOME (<paramref name="home"/>), or the profile when it is unset or
 	/// empty (bash takes the account's home directory then), in shell form.</summary>
 	public static string TildeHome(string home) =>
-		ToShellPath(home.Length > 0 ? home : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		csPath.FromNative(home.Length > 0 ? home : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).Shell;
 
 	/// <summary>`Path.GetFullPath` in shell form — .NET hands back backslashes whatever it was
 	/// given, so every absolute path the shell computes is normalized here (2026-09-12).</summary>
-	public static string FullPath(string path) => ToShellPath(Path.GetFullPath(path));
+	public static string FullPath(string path) => csPath.FromNative(Path.GetFullPath(path)).Shell;
 
 	/// <summary>The working directory in shell form — what `pwd` prints and `$PWD` holds: the
 	/// running shell's own cwd.</summary>
-	public static string ShellCwd() => t_active?.Cwd ?? ToShellPath(Directory.GetCurrentDirectory());
+	public static string ShellCwd() => t_active?.Cwd ?? csPath.FromNative(Directory.GetCurrentDirectory()).Shell;
 
 	// ── working directory ─────────────────────────────────────────────────────
 
@@ -566,7 +371,7 @@ public sealed class ShellEnvironment
 		{
 		var full = Path.GetFullPath(dest);
 		if (OwnsProcessCwd) Directory.SetCurrentDirectory(full);
-		Cwd = ToShellPath(full);
+		Cwd = csPath.FromNative(full).Shell;
 		}
 
 	/// <summary>An in-process script's child shell starts where its caller is, owning the process
@@ -584,7 +389,7 @@ public sealed class ShellEnvironment
 	public void ReassertProcessCwd()
 		{
 		if (!OwnsProcessCwd) return;
-		try { if (ToShellPath(Directory.GetCurrentDirectory()) != Cwd && Directory.Exists(Cwd)) Directory.SetCurrentDirectory(Cwd); }
+		try { if (csPath.FromNative(Directory.GetCurrentDirectory()).Shell != Cwd && Directory.Exists(Cwd)) Directory.SetCurrentDirectory(Cwd); }
 		catch { }
 		}
 
@@ -714,79 +519,6 @@ public sealed class ShellEnvironment
 		if (Find(name) is { } v) { v.Value = null; v.Indexed = null; v.Assoc = null; }
 		}
 
-	// PATH has two forms (the architect, 2026-10-31: "two paths is the right thing"; DECISIONS "GO: $PATH has two
-	// forms"). INSIDE the shell, $PATH is GNU/MSYS form, `/c/x:/f/y`, so `IFS=:` and the other POSIX idioms work; the
-	// colon forces the MSYS root, since `C:/x` holds one. At every EXIT (this process's environment, a child's) it is
-	// Windows form with forward slashes, `C:/x;F:/y`: never a backslash (eliminating it is why C#Bash exists), never an
-	// empty entry (Windows takes one as the current directory). Until then $PATH read in Windows form, `;`-separated.
-
-	/// <summary>Any PATH value in the shell's form, `/c/x:/f/y`: Windows (`C:\x;F:\y`, either slash), MSYS, or both
-	/// mixed (the POSIX idioms PATH="$PATH:DIR" and PATH="DIR:$PATH" with a Windows DIR or list). Empty entries are
-	/// kept, as given (RULED 2026-10-17); an entry holding a newline (a profile's echo leaking into a captured PATH)
-	/// is dropped.</summary>
-	internal static string NormalizePath(string value)
-		{
-		var entries = PathDirs(value, keepEmpty: true);
-		var sb = new System.Text.StringBuilder(value.Length);
-		bool first = true;
-		foreach (var e in entries)
-			{
-			if (e.Contains('\n')) continue;
-			if (!first) sb.Append(':');
-			sb.Append(ToMsysEntry(e));
-			first = false;
-			}
-		return sb.ToString();
-		}
-
-	/// <summary>The entries of a PATH in either form, or both mixed, each as written: split at every `;` and at every
-	/// colon that is not a drive's (a letter starting the piece, then `/`, `\` or the end). Empty entries only on
-	/// request: no lookup searches one (Windows would take it as the current directory).</summary>
-	internal static List<string> PathDirs(string value, bool keepEmpty = false)
-		{
-		var dirs = new List<string>();
-		foreach (var entry in value.Split(';'))
-			foreach (var p in SplitPathColons(entry))
-				if (keepEmpty || p.Length > 0) dirs.Add(p);
-		return dirs;
-		}
-
-	/// <summary>One PATH entry in the shell's form: `C:\x\` or `C:/x` as `/c/x`, `C:` as `/c`; `\\host\share` as
-	/// `//host/share`; MSYS and relative entries as written, slashes forward; a trailing slash dropped. A one-letter
-	/// relative entry is written `./A`: `A:/c/x` reads as drive A's `/c/x` (a drive must win there: the shell's own
-	/// paths are `C:/x`, as in PATH="$HOME/bin:$PATH"), so `A;C:/x` would have come back as one entry.</summary>
-	internal static string ToMsysEntry(string e)
-		{
-		if (e.Length >= 2 && char.IsAsciiLetter(e[0]) && e[1] == ':' && (e.Length == 2 || e[2] is '/' or '\\'))
-			{
-			var rest = e[2..].Replace('\\', '/').TrimEnd('/');
-			return "/" + char.ToLowerInvariant(e[0]) + rest;
-			}
-		var fwd = e.Replace('\\', '/');
-		fwd = fwd.Length > 1 ? fwd.TrimEnd('/') : fwd;
-		return fwd.Length == 1 && char.IsAsciiLetter(fwd[0]) ? "./" + fwd : fwd;
-		}
-
-	/// <summary>The PATH a Windows program is given, from a PATH in either form: `C:/x;F:/y`, each entry's form
-	/// translated (<see cref="TranslateForm"/>: forward slashes, `/c/x` as `C:/x`), empty entries left out.</summary>
-	internal static string ToWindowsPathList(string value) =>
-		string.Join(";", PathDirs(value).Select(TranslateForm));
-
-	private static List<string> SplitPathColons(string entry)
-		{
-		var pieces = new List<string>();
-		int start = 0;
-		for (int i = 0; i < entry.Length; i++)
-			{
-			if (entry[i] != ':') continue;
-			if (i - start == 1 && char.IsAsciiLetter(entry[start]) && (i + 1 == entry.Length || entry[i + 1] is '/' or '\\')) continue;   // a drive's
-			pieces.Add(entry[start..i]);
-			start = i + 1;
-			}
-		pieces.Add(entry[start..]);
-		return pieces;
-		}
-
 	/// <summary>An assignment: to the innermost variable of that name, or to a new GLOBAL one (bash: a
 	/// function's `x=1` outlives the call).</summary>
 	public void Set(string name, string value) => Assign(Target(name), name, value);
@@ -809,7 +541,7 @@ public sealed class ShellEnvironment
 			{
 			try { value = ArithEval(value).ToString(); } catch (EvalException) { value = "0"; }
 			}
-		if (name == "PATH") value = NormalizePath(value);
+		if (name == "PATH") value = csPath.ShellList(value);
 		else if (name is "TMP" or "TEMP" or "TMPDIR") value = TempForm(value);
 		if (name == "RANDOM")
 			{
@@ -824,7 +556,7 @@ public sealed class ShellEnvironment
 			{
 			// the process environment carries PATH too (CurrentPath reads it where no shell is active), in the exit
 			// form: forward-slash Windows, without empty entries (Windows' launcher takes one as the cwd, 2026-10-17)
-			try { Environment.SetEnvironmentVariable("PATH", ToWindowsPathList(value) is { Length: > 0 } w ? w : null); } catch { }
+			try { Environment.SetEnvironmentVariable("PATH", csPath.WindowsList(value) is { Length: > 0 } w ? w : null); } catch { }
 			PathChanged?.Invoke();   // the hash table is reset, as bash's
 			}
 		}
@@ -1213,10 +945,10 @@ public sealed class ShellEnvironment
 		if (dir.Length == 0) return;
 		static string Key(string p) => p.Replace('/', '\\').TrimEnd('\\');
 		var path = Get("PATH");
-		var raw = PathDirs(path, keepEmpty: true);
-		bool Mine(string e) => string.Equals(Key(TranslateForm(e)), Key(dir), StringComparison.OrdinalIgnoreCase);   // `/c/x` as `C:/x`
+		var raw = csPath.ListEntries(path, keepEmpty: true);
+		bool Mine(string e) => string.Equals(Key(csPath.Of(e).Form), Key(dir), StringComparison.OrdinalIgnoreCase);   // `/c/x` as `C:/x`
 		if (raw.Count > 0 && Mine(raw[0])) return;
-		// the rest keeps its own form and its empty entries; NormalizePath reads the `;` mix
+		// the rest keeps its own form and its empty entries; csPath.ShellList reads the `;` mix
 		var rest = string.Join(":", raw.Where(e => !Mine(e))).TrimEnd(':');   // a trailing empty entry dropped, as before
 		Set("PATH", rest.Length == 0 ? dir : dir + ";" + rest);
 		}

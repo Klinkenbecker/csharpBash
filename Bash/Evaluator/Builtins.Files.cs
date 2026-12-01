@@ -10,7 +10,7 @@ namespace Bash.Evaluator;
 /// </summary>
 public sealed partial class Builtins
 	{
-	private static string P(string userPath) => ShellEnvironment.TranslatePath(userPath);
+	private static string P(string userPath) => csPath.Of(userPath).ForFiles;
 
 	private static bool IsRoot(string full) =>
 		string.Equals(Path.GetFullPath(full).TrimEnd('\\', '/'), Path.GetPathRoot(Path.GetFullPath(full))?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
@@ -1037,7 +1037,7 @@ public sealed partial class Builtins
 				try { if (dir) Directory.CreateDirectory(full); else File.Create(full).Dispose(); }
 				catch (Exception ex) { if (!o.Has('q')) Console.Error.WriteLine($"mktemp: failed to create {(dir ? "directory" : "file")} via template '{template}': {IoError(ex)}"); return 1; }
 				}
-			Console.WriteLine(useTmp ? ShellEnvironment.ToShellPath(full) : candidate);   // forward-slash form: no shell escapes (2026-09-11)
+			Console.WriteLine(useTmp ? csPath.FromNative(full).Shell : candidate);   // forward-slash form: no shell escapes (2026-09-11)
 			return 0;
 			}
 		Console.Error.WriteLine("mktemp: too many attempts");
@@ -1068,7 +1068,7 @@ public sealed partial class Builtins
 				if (relTo is not null) full = Path.GetRelativePath(Path.GetFullPath(P(relTo)), full);
 				}
 			catch (Exception ex) { Console.Error.WriteLine($"realpath: {f}: {IoError(ex)}"); rc = 1; continue; }
-			Console.Out.Write(ShellEnvironment.ToShellPath(full) + (o.Has('z') ? "\0" : "\n"));
+			Console.Out.Write(csPath.FromNative(full).Shell + (o.Has('z') ? "\0" : "\n"));
 			}
 		return rc;
 		}
@@ -1136,7 +1136,7 @@ public sealed partial class Builtins
 					{
 					if (Canonicalize(f, o.Has('e') ? 'e' : o.Has('m') ? 'm' : 'f', noLinks: false, out var why) is not { } full)
 						{ if (o.Has('v')) Console.Error.WriteLine($"readlink: {f}: {why}"); rc = 1; continue; }
-					Console.Out.Write(ShellEnvironment.ToShellPath(full) + term);   // as realpath: it printed backslashes (2026-10-17)
+					Console.Out.Write(csPath.FromNative(full).Shell + term);   // as realpath: it printed backslashes (2026-10-17)
 					continue;
 					}
 				FileSystemInfo info = Directory.Exists(p) ? new DirectoryInfo(p) : new FileInfo(p);
@@ -1252,7 +1252,7 @@ public sealed partial class Builtins
 					var linkTarget = o.Has('r') ? Path.GetRelativePath(Path.GetDirectoryName(Path.GetFullPath(target))!, Path.GetFullPath(P(s))) : s.Replace('/', '\\');
 					// a relative link target is relative to the LINK's folder: its form only, never this shell's cwd
 					// (P(s) is absolute in a background job, so a directory link was made as a file link, 2026-10-17)
-					var sf = ShellEnvironment.TranslateForm(s);
+					var sf = csPath.Of(s).Form;
 					var sp = Path.IsPathRooted(sf) ? sf : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(target))!, sf);
 					if (Directory.Exists(sp)) Directory.CreateSymbolicLink(target, linkTarget);
 					else File.CreateSymbolicLink(target, linkTarget);

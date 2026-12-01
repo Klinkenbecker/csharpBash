@@ -95,7 +95,7 @@ public sealed class CompletionEngine(ShellEnvironment env, Bash.Evaluator.Evalua
 			if (Prefix(n, token)) set.Add(n);
 
 		var path = _env.Get("PATH");
-		foreach (var dir in ShellEnvironment.PathDirs(path).Select(ShellEnvironment.TranslatePath))   // `/c/x` is `C:/x`
+		foreach (var dir in csPath.ListEntries(path).Select(p => csPath.Of(p).ForFiles))   // `/c/x` is `C:/x`
 			{
 			if (!Directory.Exists(dir)) continue;
 			try
@@ -125,7 +125,7 @@ public sealed class CompletionEngine(ShellEnvironment env, Bash.Evaluator.Evalua
 		string partial  = slash >= 0 ? token[(slash + 1)..] : token;
 
 		string searchDir = dirPart.Length > 0
-			? ShellEnvironment.TranslatePath(dirPart)
+			? csPath.Of(dirPart).ForFiles
 			: ".";
 
 		List<string> result = [];

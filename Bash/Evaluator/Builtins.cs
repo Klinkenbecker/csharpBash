@@ -175,7 +175,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 			if (policy != "builtin" && FallbackProgram(name) is { } fallback)
 				{
 				exitCode = _eval.RunExternal(fallback, ExternalArgs(name, args));
-				Unserviced.Log(ex.Tool, ex.Option, ex.Message, args, $"fell through to {ShellEnvironment.ToShellPath(fallback)}, exit {exitCode}");
+				Unserviced.Log(ex.Tool, ex.Option, ex.Message, args, $"fell through to {csPath.FromNative(fallback).Shell}, exit {exitCode}");
 				return true;
 				}
 			// the last step: the tool in WSL (Fallbacks, 2026-11-11), when no configured folder or PATH has one
@@ -514,7 +514,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		foreach (var a in args) { if (a == "-a") all = true; else if (!a.StartsWith('-') || a == "-") names.Add(a); }
 		var pathExt = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries)
 			.Where(FileTests.IsProgramExtension).ToArray();   // a `.js` is no program (2026-10-18)
-		var dirs = ShellEnvironment.PathDirs(ShellEnvironment.CurrentPath);   // either form (2026-10-31)
+		var dirs = csPath.ListEntries(ShellEnvironment.CurrentPath);   // either form (2026-10-31)
 		int rc = 0;
 		foreach (var name in names)
 			{
@@ -606,7 +606,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 			var hit = _eval.ResolveOnPath(name, probe: true);
 			// a match that cannot run is no answer for `hash` (bash: "not found", and it is not kept), though running
 			// it hashes it (2026-10-17)
-			if (hit is not null && !FileTests.IsExecutable(ShellEnvironment.TranslatePath(hit))) { _eval.HashDelete(name); hit = null; }
+			if (hit is not null && !FileTests.IsExecutable(csPath.Of(hit).ForFiles)) { _eval.HashDelete(name); hit = null; }
 			if (hit is null) { Console.Error.WriteLine($"{Err}hash: {name}: not found{_eval.MissNote(name)}"); rc = 1; }
 			// a match in a relative PATH entry is not remembered (its answer moves with the cwd): nothing to reset
 			else if (!known && hashTable.TryGetValue(name, out var hashed)) _eval.HashSetPath(name, hashed);

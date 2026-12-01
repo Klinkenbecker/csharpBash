@@ -15638,3 +15638,334 @@ startup line from the rerun; docs/PERFORMANCE.md's run paragraph (date, build 10
 shells, Defender, the left-out first run, the 1060/1038 diagnostic) and its ranges (8.2-13.0x, 2.2-2.5x, 9.5 against
 27.0 ms, ten to sixteen times WSL), its caveat's run; tools/perf-history.sh --add (build 1060); KNOWN_ISSUES' headings
 for hg-1062. The publish follows: tools/publish.sh.
+
+## 2026-11-29 -- PUBLISHED: hg-1062 (C#Bash build 1060 with Wombat 195 in the installer)
+**Status:** Record. publish.sh: the benchmark of 1060 found; the advantage graph carries 1060; console suite on
+dist/Bash.exe 343/0; MERCURIAL_HISTORY.md (1063 changesets) and mercurial-history.hg verified; GitHub main = git
+d1dc97b = hg 1062 (094b259..d1dc97b); release hg-1062 created, its installer (C#Bash 1060 inside) downloaded back,
+SHA-256 d6a3f5fb...0840e matched; releases/latest resolves to hg-1062 (checked). This machine's install upgraded by it,
+checked: ~/.bash/bin/wombat.exe build 195, git.exe -ef it (a bare `git` 195); ~/.bash/wombat/ build 195. The commit
+message carries Co-Authored-By only (the 2026-11-28 ruling). Quiet held by wombat-3a, nonin-02, nonin-0f: the Nonin
+two released after the benchmark, wombat-3a told publish-done.
+
+## 2026-11-29 -- FIXED (bugs list 29, nonin-0f): timeout sends Ctrl+Break for every signal but KILL; -k; status 137 (1064)
+**Status:** Done; deploy follows. Report (nonin-0f, C#Bash 1060): `timeout -s INT -k 10 60 Nonin.exe` ended a .NET console
+program with no CancelKeyPress (exit 124, no closing block); its handler runs on a console Ctrl+C. **Cause:** Timeout's
+expiry ran KillTree for every `-s` (and printed -v after it); -k was parsed, never used. **Measured first (a throwaway
+probe, F:/TEMP, run from a Claude Code Bash call and from `tools/launch --detached`):** a C#Bash process there has a
+hidden console (the adopted one); CTRL_BREAK_EVENT to a child created with CREATE_NEW_PROCESS_GROUP reaches a .NET
+child's CancelKeyPress (SpecialKey ControlBreak), and with Cancel = true it finishes cleanly, also when it is the
+console-less shell's FIRST child. CTRL_C_EVENT cannot target a group (only group 0, every process on the console). GNU
+(via WSL): `timeout 1 sleep 5` 124, `-s KILL` 137, `-k 1` past a TERM-ignoring child 137, `-s INT` reaches the child's
+trap and timeout gives 124; GNU has no `-p` (C#Bash accepts it: left, not this bug). **Fix (Claude):** BackgroundJob
+.NewProcessGroup -> Evaluator -> ChildLauncher.Start(newGroup) -> CREATE_NEW_PROCESS_GROUP, set by timeout unless
+--foreground (GNU's timeout also gives its command its own group). On expiry: -v first; KILL (or 9) -> KillTree, 137;
+otherwise GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, child), then -k's KILL after that long (137) or, with no -k, a
+wait for it (GNU's); no group or a failed send -> KillTree, still 124. The wait is WaitAny(done, the shell's interrupt
+handles), no polling; a Ctrl+C of the interactive shell while it waits is passed on as Ctrl+Break (a child in its own
+group no longer sees the console's Ctrl+C; GNU's timeout passes on the signals it gets). Children stay in C#Bash's
+kill-on-close job, so a stopped shell leaves none running. KNOWN_LIMITATIONS: Ctrl+Break is the one signal (SIGBREAK
+for a C program; ping shows statistics and carries on: add -k; --foreground stopped at once). **Tested:** case
+timeout_signal_break (Windows' ping prints its statistics on Ctrl+Break and carries on: 2 / 0 / 1 blocks for TERM or
+INT / KILL / -k; statuses 124/137; -v's two lines): red on 1060 (9 lines), green. console_survives_kill's timeout line
+now `-s KILL` (its point is a killed child; ping no longer dies of Ctrl+Break), expected 137. Not tested: the Ctrl+C
+forwarding (needs a real console keypress).
+
+JIT suite 338/0 (6 AOT-only skipped); count 344.
+
+## 2026-11-29 -- RECORD: DEPLOYED 1064 (bugs list 29, timeout)
+**Status:** Record. Rev 1064 over 1060 in dist and ~/.bash/bin; suite (--detached, AOT) 344/0; battery 221 of 237,
+baseline 216; rollback *.rev1060. Checked live (a Claude Code Bash call): `timeout -s INT 1` on the probe's .NET child:
+CancelKeyPress ControlBreak, its closing step done, 124. Reporter told (nonin-0f). Deployed beyond the release hg-1062:
+1064.
+
+## 2026-11-29 -- RULED (the architect): the default csharpBash.config ships with every key commented out
+**Status:** Active; ships when InstallGen can install a file only when absent (INST-Q-068, a later contract version).
+Open item 1 (of the queue taken 1x1). Claude put: a file installed only when absent is never replaced, so real settings
+in it freeze the defaults at the first install (the chain changed four times in November on this machine); [CLAUDE]
+position: every key commented out with its built-in value and a one-line note (`# unix-tools = PATH;WSL`); falsifier: he
+wants users to start other than the built-in behavior (then that becomes the built-in default). His answer: *"yes"*.
+
+## 2026-11-29 -- RULED (the architect): no further publish until the installer has conditional file placement
+**Status:** Active. His words: *"no firther publish intill the installer has conditional file placement ready"*; then,
+on Claude's reading question, *"two separate things, a) publish, b) u had a question about the readme, that is the
+answer, nothing else."* So the next publish waits for InstallGen's "install only when absent" (INST-Q-068, a later
+contract version; installer-33 replies naming the version). Deployed builds keep going to ~/.bash/bin as before.
+
+## 2026-11-29 -- RULED (the architect): README says etc/gitconfig and gitattributes are replaced at every install
+**Status:** Done (README, published with the next release). Open item 2: the two files are git's system scope for the
+bundled Wombat, product files by his 2026-11-11 decision ("Wombat's system files go with its git.exe"), so replacing
+them at each install stays; [CLAUDE] the gap was README not saying so (the empty gitattributes invites edits). Claude
+asked "Shall I add that clause to README?"; his answer: *"the README should be updated"* (and "that is the answer,
+nothing else"). README now: "These are git's system settings, replaced at every install: put your own in
+`%USERPROFILE%/.gitconfig`." Their placement is unchanged.
+
+## 2026-11-29 -- OPEN: wsl.exe's arguments (wombat-3a's request) put to him, unanswered
+**Status:** AWAITING HIM, do NOT decide. Open item 3 of the 1x1 queue, put with Claude's position: give wsl.exe no
+conversion of its arguments or environment (its arguments are Linux's; C#Bash's own WSL fallback already starts
+wsl.exe with conversion off; "Git Bash is a reference, not a target"; one name check per start); falsifier: he wants
+C#Bash to match PortableGit's bash even where it is wrong (then KNOWN_LIMITATIONS documents it); the case to weigh:
+`wsl --cd /c/x` works today only converted. His next words: *"then batten down"*: [CLAUDE] read as the batten-down, not a
+yes to item 3 (a missed ask is not a go), stated back to him. Still queued after it: (4) a go for the build config file,
+(5) his Windows Sandbox enable.
+
+## 2026-11-29 -- RECORD: batten-down (his "then batten down"), audit pass 1 and its fixes
+**Status:** Record. (1) Saved: hg clean at 1067 (his two untracked files apart); ~/.claude clean and level with its hub.
+(2) Deliberations: each ruling of the day entered with his words and Claude's conclusions as made; item 3 (wsl.exe's
+arguments) recorded OPEN. (3) No record-check script in this project; audit pass 1 by a fresh agent over hg 1038-1067:
+5 MAJOR, 4 MINOR, none his. Fixed: the resume note rewritten as one current block (items ruled today shown ruled, the
+publish ban, the 1x1 queue numbered (3)-(5) plus (a) and the nightly publish, INST-Q-068's scope csharpBash.config only,
+Wombat's item (a) updated to hg-1062 with its false USING.md line: wombat-3a and installer-33 told); docs/PERFORMANCE.md's
+pipeline paragraph (build 1060's 0.116 / 0.123 / 0.438 s, 3.8x, 1.1x), its loop_big history (19.8 s on 2026-11-29) and
+"no other builds or tests running" (was internal process); PROJECT_CONTEXT's Out of Scope no longer lists coproc. Also
+logged, found in the timeout work and not yet entered: bugs list (30), `timeout -p` accepted (GNU refuses it, 125),
+KNOWN_ISSUES Open. Left (MINOR, older): ARCHITECTURE (user-facing) points readers to PROJECT_CONTEXT's Out of Scope.
+
+## 2026-11-29 -- CORRECTION (batten-down audit pass 2): (30) `timeout -p` was not a bug; withdrawn
+**Status:** Correction of the RECORD "batten-down ... audit pass 1" (above), which logged (30) as "GNU refuses it, 125",
+and of the FIXED entry for (29), which called C#Bash's `-p` "left, not this bug". Both measured only WSL's coreutils 8.32
+(Ubuntu 22.04). Audit pass 2 (a fresh agent) reports coreutils 9.6's NEWS (2025-01-17): "timeout now supports the
+POSIX:2024 specified -f, and -p short options, corresponding to --foreground, and --preserve-status respectively", and
+POSIX.1-2024's synopsis `timeout [-fp] [-k time] [-s signal_name] duration ...` [Claude: taken from the agent's report,
+not fetched by Claude]. So C#Bash's `-p` is right by the standard; the KNOWN_ISSUES Open entry is removed. Found with it:
+C#Bash lacks POSIX's `-f` (`timeout -f 1 true` goes to WSL's 8.32 through the fallback chain, which refuses it, 125).
+[CLAUDE] which reference `timeout` follows (POSIX.1-2024 / coreutils 9.6+, or Ubuntu's 8.32) is put to him as open item
+(6); Claude's position: POSIX.1-2024 (keep -p, add -f = --foreground). Not decided here.
+
+## 2026-11-29 -- RECORD: BATTENED DOWN (his "then batten down"): four audit passes
+**Status:** Record. (1) Saved: hg clean at each step (his two untracked files apart); ~/.claude clean and level with its
+hub (nothing of this session's uncommitted; project memory is outside its git by design). (2) Deliberations: each ruling
+of the day entered with his words and Claude's conclusions; open items recorded with Claude's positions. (3) Audit 1 (a
+fresh agent, hg 1038-1067): 5 MAJOR, 4 MINOR, fixed in hg 1068 (the entry above). (4) Audit 2 (a new agent, 1068's
+fixes): 1 MAJOR + HIS, 3 MINOR: (30) `timeout -p` was not a bug (POSIX.1-2024 and coreutils 9.6+ have -p), withdrawn in
+hg 1069 with the CORRECTION above; which `timeout` C#Bash follows became open item (6) for him. Audit 3 (1069's fixes):
+1 MAJOR, 3 MINOR: "only WSL's 8.32 refuses it" was false, PortableGit's coreutils 8.32 also refuses -p (`timeout: unknown
+option -- p`, 125, measured by the agent and again by audit 4), as does every coreutils before 9.6; fixed in hg 1070.
+Audit 4 (1070's fixes): its only MAJOR was the resume note's status line ("pass 3 pending"), which this final refresh
+(step 5) replaces; minors fixed with it ("9.6+", the nightly publish labeled (7)). Stopped there: no MAJOR left beyond
+the refreshed status line, nothing new of his. (5) Resume note refreshed last. Left (MINOR): ARCHITECTURE (user-facing)
+points readers to PROJECT_CONTEXT's Out of Scope; DECISIONS' "put to him as open item (6)" means queued (the resume note
+is right). Not checked: the code beyond what the audits read; PROJECT_CONTEXT below the resume note; the coreutils 9.6
+NEWS and POSIX texts (an agent's report); GitHub beyond the publish's own checks.
+
+## 2026-11-29 -- RECORD: Wombat 216 named fit to ship; installer/wombat.build moved to it (the standing rule)
+**Status:** Record. wombat-3a: "Wombat build 216 is deployed and fit to ship", third `--version` line "Wombat build
+1.0.0+hg.3b407fa7f1b1 216" (checked: deploy/wombat.exe says so, deploy/git.exe -ef it). New since 195 (its words,
+summarized): writes that make no commit (pull's fast-forward, push, fetch, clone, reset, update-ref) write git's guessed
+identity when none is configured (guy-windows11's need); `-c user.name`, `-c user.email`, `-c user.useConfigOnly`
+honored; `commit -a`/`--all` served; `-c http.<url>.extraHeader` and `credential.helper` honored, http.* keys
+classified, https still refused; two request-log redaction leaks of 195 fixed (none occurred in this machine's log, it
+checked). Its suite 2,281/2,281, contracts 1,492/1,492 both modes, a joint try under dist 1064 passed; its user docs at
+tip name 216. Done under the 2026-11-27 rule: the pin is the 216 line. Not done: no publish (none until InstallGen's
+conditional file placement, his ruling 2026-11-29); ~/.bash/bin keeps 195 until the release installs 216 here.
+
+## 2026-11-30 -- RECORD: the installer is building INST-Q-068 (conditional file placement)
+**Status:** Record. His words: *"installer is building it now"*, after Claude answered "which version of the installer
+contract are you using?": C#Bash's manifest declares `"schema": 2` (installer/csharpBash.json); the InstallGen it runs is
+0.2.1, which implements version 3 (both checked 2026-11-30). From an installer-record excerpt he pasted as an example of
+something else (not read by C#Bash in the installer's files): the key `"when": "absent"` with a single-file `from`, and
+his phase-5 acceptance before C#Bash ships on version 3 (installer DEC-080..087). [CLAUDE] Nothing to build on C#Bash's
+side yet: the manifest moves to the version that has `when`, with csharpBash.config (every key commented out, ruled
+2026-11-29) installed only when absent, once installer-33's reply names that version. The publish ban stands until then.
+
+## 2026-11-30 -- RULED (the architect): every path in the target's form; wsl.exe gets Linux form
+**Status:** Active; supersedes the 2026-11-29 entry "OPEN: wsl.exe's arguments" and Claude's position there (no
+conversion). Not a go to build (his go comes when the sub-points below are settled). His words: *"c#bash must map all
+paths to be 'target appropriate'."* Claude's reading, put back to him: C#Bash hands every program its paths in the form
+that program understands; wsl.exe's target is Linux, so `/c/x` and `C:/x` reach it as `/mnt/c/x`, and colon lists like
+`PATH=/usr/bin:/bin` stay colon lists; not "pass them unchanged", not today's Windows form. His answer: *"yes"*.
+[CLAUDE] conclusions: (1) one recognition rule (ShellEnvironment.NativeValue: an existing drive's `/c/x`, `/tmp`,
+`/dev/null`, colon lists of `/`-rooted paths, after `=` and after `-X`), its output per target: a Windows program
+Windows form (as today), an MSYS program and this shell as typed (as today), a Linux program Linux form. Linux programs:
+wsl.exe and the fallback chain's WSL step. (2) The WSL step (Fallbacks.ToWslArgument) maps only a Windows-rooted `C:/x`
+and leaves `/f/x` as typed ("a sed address", Claude's choice when it was built, 2026-11-11); his ruling covers it, so it
+takes the same rule. (3) Wombat's case works: `/usr` and `/bin` are not mapped roots, so the list stays
+`/usr/bin:/bin`. (4) `/dev/null` reaches Linux as `/dev/null`. Open, taken 1x1: (3a) `/tmp`: C#Bash's `/tmp` is the
+Windows temp folder, Linux has its own; (3b) the environment: wsl.exe hands a Linux program only the names in WSLENV and
+translates `/p` ones itself [recalled from WSL's documentation, not measured]. KNOWN_ISSUES "Requested" says so.
+wombat-3a: told when built.
+
+## 2026-11-30 -- OPEN: one mapping from C#Bash's path shape to each target's shape
+**Status:** AWAITING HIM (his question, Claude's answer and position below). His words, after Claude put (3a) `/tmp`:
+*"c#bash has it's own notion of path shape, mapping that shape to a 'target' shape should be one function/method
+somewhere - not scattered piecemeal through the code?"* **Found (read 2026-11-30):** not one function. The recognition
+of C#Bash's shape is written three times with three rules: ShellEnvironment.TranslateForm (C#Bash's own file access and
+the PATH children get: `/c/x` as `C:/x` for any letter, `/tmp` the temp folder), ShellEnvironment.NativeValue (Windows
+programs' arguments and environment: `/c/x` only for a drive that exists, `/tmp`, `/dev/null` as `nul`, colon lists,
+after `=` and `-X`, `//x`), Fallbacks.ToWslArgument (the WSL step: `C:/x` as `/mnt/c/x` only); the reverse in
+ToMsysEntry and ToShellPath; the target chosen inline in Evaluator (RunInWsl's MSYS_NO_PATHCONV; the launch's
+IsMsysProgram, IsThisShell, the environment pass). [CLAUDE] one difference is a real invariant, not drift: an argument
+is a string that may or may not hold a path (`/a/d` a sed address, `cmd /c` a switch), so finding the path in it is a
+guess (Git Bash's rules); an operand of a builtin is known to be a path. Position: two pieces, each written once:
+RENDER (a path in C#Bash's shape to a target's shape: Windows, MSYS program or this shell as typed, Linux `/mnt/c/x`;
+its inverse beside it) and FIND (where paths sit in an argument or environment value, calling RENDER for each); the
+launcher picks the target once per child. In Claude's reading this dissolves (3a): `/tmp` is C#Bash's shape, so Linux
+gets `/mnt/f/TEMP/...` as Windows gets `F:/TEMP/...`; not taken as his answer. Falsifier: he means one function with
+the guess included, so known paths follow the argument rules too (a builtin's `/q/x` with no Q: drive would stop
+mapping).
+
+## 2026-11-30 -- OPEN: a CSPath type for every path (his question; Claude agrees)
+**Status:** AWAITING HIM (is this the CSPath he means). Continues "OPEN: one mapping from C#Bash's path shape". His
+words: *"this is c# shouldn't it be a 'CSPath' class that handles paths everywhere?"* No path type exists today (grep and
+the Grep tool, 2026-11-30: no class, struct or record named *Path*). [CLAUDE] yes, better than the two functions: the
+compiler then refuses a path not rendered for its target. Shape: `CSPath` holds a path in C#Bash's shape; made from a
+shell word (once code knows the word is a path: a builtin's operand, a piece FIND picked out) or from a Windows path
+(the inverse); renders for each target (C#Bash's own file access, a Windows program, an MSYS program or this shell, a
+Linux program). FIND stays string to strings (an argument is not a path; it holds some) as CSPath's static method. A
+readonly struct around the string, not a class: no allocation per path, the benchmark being the product's claim
+(Claude's implementation call). Order: first a pure refactor (every behavior kept, the suite and the GNU cases prove it;
+the three rules' differences listed for him, none unified silently), then the Linux target on it. Size: ~150 lines that
+call today's functions, in 25 files (grep count, 2026-11-30).
+
+## 2026-11-30 -- RULED (the architect): the path type is agreed, named `csPath`
+**Status:** Active (design agreed; not a go to build: (3a) and (3b) still open). Answers "OPEN: a CSPath type". His
+words: *"yes, but call it 'csPath' - I know it breaks the nameing rules, but if it doesn't conflict the code police can
+'suck it up', any future keywords are reserver as lowercase (last time I checked)?"* Checked 2026-11-30: no identifier
+`cspath` in any case in Bash/ or tests/; no .editorconfig or Directory.Build file; Bash.csproj sets no warnings-as-errors.
+Measured with the project's SDK (10.0.404, net10.0, a scratch project): `readonly struct cspath {}` gives warning CS8981
+("only contains lower-cased ascii characters. Such names may become reserved for the language"), `readonly struct csPath
+{}` gives none. [CLAUDE] so his reading holds: the compiler reserves only all-lowercase names, and `csPath`'s capital P
+keeps it out of that set. A deliberate exception to the PascalCase rule for this one type, his.
+
+## 2026-11-30 -- RULED (the architect): (3a) `/tmp` is C#Bash's one temp folder, for every target
+**Status:** Active (part of `csPath`; built with it). His words: *"3a/ uses c#bash temp folder - one temp folder for all
+c#bash uses."* So `/tmp/y` reaches a Linux program as the temp folder's `/mnt/...` form (here `/mnt/f/TEMP/y`), as a
+Windows program gets `F:/TEMP/y`; Linux's own `/tmp` is reached by a path inside the Linux command (`sh -c 'ls /tmp'`).
+
+## 2026-11-30 -- OPEN: (3b) the environment wsl.exe is given
+**Status:** AWAITING HIM (put with Claude's position). MEASURED 2026-11-30 (C#Bash 1064, WSL Ubuntu): wsl.exe hands a
+Linux program only the variables WSLENV names: `FOO=/c/x wsl.exe -e sh -c 'echo "[$FOO]"'` gives `[]`; with
+`WSLENV=FOO` it gives `[C:/x]` (C#Bash's Windows form, passed on as is); with `WSLENV=FOO/p` it gives `[/mnt/c/x]` (WSL
+translates it itself); with `/p` and the value as typed (`MSYS_NO_PATHCONV=1`, `/c/x`) or already Linux (`/mnt/c/x`) it
+gives `[]`: the variable is lost. PATH: WSL turns the Windows PATH C#Bash gives (`C:/x;F:/y`) into `/mnt/...` entries
+itself. This machine's WSLENV names three `/p` variables (CC8051_SDK, KoliadaES, KoliadaESDK). [CLAUDE] position: an
+environment value's target is wsl.exe itself, whose WSLENV renders it for Linux, so it keeps today's Windows form; only
+arguments get Linux form. Rendering values in Linux form would lose every `/p` variable (measured). Falsifier: he wants
+a variable listed without `/p` to arrive in Linux form; then C#Bash reads WSLENV's flags and does WSL's job.
+
+## 2026-11-30 -- RECORD: InstallGen 0.3.0 has `"when": "absent"` (INST-Q-068 built); the publish gate is his phase-5 runs
+**Status:** Record; C#Bash's side queued (behind (3b) and the `csPath` go). installer-24 (was installer-33): InstallGen
+0.3.0, built and committed (Installer rev 114) at E:/Claude/Installer/release/, not published (INST-Q-039). C#Bash's
+entry: `{ "from": "csharpBash.config", "to": "etc:", "when": "absent" }` with `"schema": 3`; written only when nothing is
+at %USERPROFILE%/.bash/etc/csharpBash.config, never compared or repaired; a user's delete means the next install writes
+it again; report line "csharpBash.config: left alone (already there; installed only when absent)"; contract text
+CONTRACT.md "artifacts -> when"; `when` under schema 2 is ignored with a warning and refused by --release (exit 12).
+His ruling there (Installer DEC-087, 2026-11-30, his "yes"): a version-3 installer ships only after his phase-5
+acceptance runs (the KES installer's No and Yes); building and testing locally is not shipping. Checked here:
+tools/installer.sh runs the InstallGen.exe named in the untracked tools/installgen.path (INSTALLGEN overrides), i.e.
+E:/Claude/Installer/release/InstallGen.exe, which now says 0.3.0, version 3. installer-24 asked what "exists" means in
+C#Bash's relay ("publishes nothing more until that InstallGen version exists"); his words were *"no firther publish
+intill the installer has conditional file placement ready"*. [CLAUDE] answered: "exists" was C#Bash's paraphrase; either
+reading of "ready" gives the same gate, DEC-087, since C#Bash's next installer is the version-3 one carrying
+csharpBash.config. Queued: schema 3, the csharpBash.config artifact (every key commented out, ruled 2026-11-29),
+tools/installer.sh's "specification 2" comment; built and tested locally only.
+
+## 2026-11-30 -- RULED (the architect): (3b) wsl.exe's environment keeps Windows form; only its arguments get Linux form
+**Status:** Active (part of `csPath`). Claude put: "Should environment values stay in Windows form for wsl.exe, so WSL's
+own `/p` conversion keeps working?" (facts and position in "OPEN: (3b) the environment wsl.exe is given"). His answer:
+*"yes"*. So an environment value's target is wsl.exe itself, whose WSLENV renders it for Linux; C#Bash does not read
+WSLENV's flags. Item 3's sub-points are all settled: next is his go to build `csPath`.
+
+## 2026-11-30 -- GO (the architect): build `csPath`, then the Linux target
+**Status:** GREENLIT, in progress. Claude put the plan ("Go?"); his answer: *"yes"*. (1) A pure refactor: `csPath`, a
+readonly struct holding a path in C#Bash's shape, one method rendering it per target, FIND (the paths in an argument or
+value) its static method; today's TranslateForm/TranslatePath, NativeArgument/NativeValue, ToWslArgument, ToMsysEntry,
+ToShellPath and the PATH-list helpers folded in; the launcher picks a child's target once; proof: the suite (344, both
+modes) and the battery unchanged; the rules' differences listed for him, none merged; deployed alone. (2) The Linux
+target: wsl.exe's arguments and the WSL step in Linux form (`/c/x`, `C:/x` as `/mnt/c/x`; `/tmp` as the temp folder's
+`/mnt/...`; colon lists kept), the environment unchanged; cases red on 1064 first; KNOWN_ISSUES/KNOWN_LIMITATIONS;
+deploy; one message to wombat-3a. Stop rule: a measurable in-process cost on the path hot path goes to him with numbers.
+
+## 2026-11-30 -- BUILT (csPath step 1): every path rule in one type, behavior unchanged
+**Status:** Built; deploy follows (alone, a rollback point). New Bash/Evaluator/csPath.cs: `csPath`, a readonly struct
+holding a path in C#Bash's shape (`Of`, `FromNative`; `Shell`, `Form`, `ForFiles`), and `PathTarget` (Windows, Msys,
+Linux); FIND as `csPath.InArgument(arg, target, excluded)` and `csPath.InValue(value, target)`; PATH lists `ShellList`,
+`WindowsList`, `ListEntries`, `WithoutEmptyEntries`; `FullAgainst`. Moved verbatim (copied by line range, removed by exact
+text with a scratch tool; 268 lines from ShellEnvironment.cs, 12 from Fallbacks.cs): TranslatePath (now `ForFiles`),
+TranslateForm (`Form`), ToShellPath (`FromNative(...).Shell`), NativeArgument/NativeValue (the Windows rule),
+ToWslArgument (the Linux rule), NormalizePath, PathDirs, ToMsysEntry, ToWindowsPathList, WithoutEmptyPathEntries,
+FullAgainst, FileByDeviceName, StartConverted, DoubleSlash. 121 calls rewritten by a paren-matching scratch tool, 6 by
+hand; no old name left in code or docs (history apart). The launcher picks `PathTarget` once per child from msysChild
+(the second IsMsysProgram call went); this shell's own lazy look-up stays (it keeps the arguments as typed). Stays in
+ShellEnvironment: TempFolder (the one temp folder), AgainstActiveCwd (now internal), ShellCwd, FullPath, TildeHome,
+TempForm. Docs: ARCHITECTURE (also corrected: it listed `/tmp` among roots "not provided"), IMPLEMENTATION (a csPath row),
+module-contract, v2-plan. **Proof:** suite 338 passed, 0 failed (6 AOT-only skipped; the AOT run is the deploy's);
+mutations: the Windows rule's `/tmp` off failed native_args, native_args_within, native_env, temp_one_place; the Linux
+rule's `/mnt/` changed failed fallback_chain; restored byte-identical. **Cost:** none measurable: a loop of 240,000 path
+operations timed in-process ($EPOCHREALTIME), JIT builds of hg 1081 and this tree alternated six times: medians 3.599 s
+and 3.602 s, spread 170 ms. **The rules' differences, kept, for him (none merged):** a known path (`Form`, `ForFiles`)
+vs a path guessed in an argument (the Windows rule): (1) `/q/x` with no Q: drive: `Q:/x` vs left; (2) a bare `/c`:
+`C:/` vs left (cmd's switch); (3) backslashes after the root: `/c/x\y` gives `C:/x/y` vs `C:/x\y`; (4) `/dev/null`: left
+for the redirect layer vs `nul`; (5) `/tmp\x`: mapped vs left; (6) a colon list `/c/x:/f/y`: one path vs `C:/x;F:/y`.
+The Linux rule today: only `C:/x` as `/mnt/c/x` (step 2 gives it the Windows rule's guess). [CLAUDE] (1), (2), (5), (6)
+follow from known-vs-guessed; (4) from the target; (3) has no reason found (Git Bash measured for arguments).
+
+## 2026-11-30 -- BUILT (csPath step 2): wsl.exe's command and the WSL step get Linux form
+**Status:** Built; deploy follows; then one message to wombat-3a (its request). Step 1 DEPLOYED first as 1082 (suite
+--detached AOT 344/0; battery 221 of 237, baseline 216; rollback *.rev1064; live: `"$BASH" --version` 1082; PE debug
+directory types 13 and 20 only, as 1064's: no CodeView, no embedded PDB). **Built:** `csPath.TargetOf(program, msys,
+args)` picks a child's target once: Msys; wsl.exe (by file name) Linux, unless its first argument is an option other
+than its launch options (`--`, `-e`, `--exec`, `--shell-type`, `--cd`, `-d`, `--distribution`, `--distribution-id`, `-u`,
+`--user`, `--system`): a management command (`--import`, `--export`, `-l`...), whose paths are wsl.exe's own, Windows;
+else Windows. One FIND, `Found(arg, target)` (was the Windows rule): for Linux the same paths in Linux form (`/c/x` as
+`/mnt/c/x` for a drive that exists; `/tmp` as the temp folder's `/mnt` form; a colon list joined with `:`), plus
+C#Bash's own `C:/x`/`C:\x` (at the start and after `=`), with `/dev/null` and `//x` as typed; Windows unchanged.
+`InValue` gives Linux the Windows form ((3b)). The old Linux rule (only `C:/x`, after a leading `--name=`) is gone; the
+WSL step (RunInWsl) uses the new one, its MSYS_NO_PATHCONV still keeping the launch from converting twice. [CLAUDE] the
+management exception follows from "target appropriate" (those paths' target is wsl.exe, a Windows program), so it is no
+new design: without it `wsl --import X C:/d /c/x.tar` would break where it works today; reported to him with the
+build. **Proof:** cases wsl_arguments (a cmd.exe copy named wsl.exe shows what it is handed, no WSL needed) and
+wsl_arguments_live (the real WSL: Linux form, `--cd /c/Windows`, wombat-3a's `env -i PATH=/usr/bin:/bin sh` finding sh,
+a /tmp file C#Bash wrote read by WSL, WSLENV `/p` and plain names; SKIP without WSL): red on the deployed 1082 (drive,
+own, tmp, list, within, stay; echo, path, tmp), green here; the checks keeping today's behavior (manage, off, cd, env-p,
+env) green on both. Mutations: no management check failed `manage`; Linux `/tmp` off failed both `tmp`s; a Linux
+program's environment as typed failed `env-p` and `env`; restored byte-identical. Suite 340 passed, 0 failed (JIT; 6
+AOT-only skipped). Cost: none added to a builtin's path (ForFiles untouched); per external launch one file-name
+compare [not measured: process creation is milliseconds]. Docs: USING (forward-slash paths; the fallback chain),
+KNOWN_ISSUES (Requested entry out; Fixed after this release, 1083), KNOWN_LIMITATIONS (wsl the exception, same trap,
+same switches), ARCHITECTURE, IMPLEMENTATION. Counts in README/DEVELOPING (344 -> 346) wait for the publish's doc review.
+
+## 2026-11-30 -- RECORD: DEPLOYED 1083 (csPath step 2); InstallGen 0.4.0; his publish go held on one question
+**Status:** Record. Rev 1083 over 1082 in dist and ~/.bash/bin; suite (--detached, AOT) 346/0; battery 221 of 237,
+baseline 216; rollback *.rev1082; PE debug directory types 13 and 20 only. Checked live (a Claude Code Bash call):
+`wsl.exe -e env -i PATH=/usr/bin:/bin sh -c 'echo "$PATH"'` gives `/usr/bin:/bin`; `wsl.exe -e echo /c/Windows C:/x`
+gives `/mnt/c/Windows /mnt/c/x`. OWED: one message to the Wombat session (wombat-3a's request), not listed in ListAgents
+at 2026-11-30 evening: told when it is next live. installer-24 (briefing, no reply asked): E:/Claude/Installer/release/
+is InstallGen 0.4.0 (Installer rev 130, its DEC-096): at a console a quiet window (questions, outside installs, failures,
+outside changes, one done line, the log's name); output to a file or pipe is the full report as in 0.3.0; the .log keeps
+every item line; manifests, keys and exit codes unchanged. [CLAUDE] to check at the publish: how tools/release.sh runs
+the installer here and reads its report (not checked yet). His words: *"publish after the deploy finishes =:)"*. Claude
+put one conflict with the record first: his 2026-11-29 ban's condition (conditional file placement) is met by
+InstallGen 0.3.0+, but Installer DEC-087 (his "yes") holds a version-3 installer, the one carrying csharpBash.config,
+until his phase-5 acceptance runs. [CLAUDE] position: if they are not done, publish the version-2 installer as hg-1062
+(no csharpBash.config: with no file the chain is the built-in PATH;WSL, nothing lost), the config at the first publish
+after them; if done, schema 3 with the config, tested, then publish. Asked: "Are your phase-5 acceptance runs done?"
+
+## 2026-11-30 -- RECORD: the publish's two questions settled from the records; one asked of installer-24
+**Status:** Record; the publish (his go) proceeds as the version-2 installer once installer-24 answers and the machine
+is quiet for the benchmark. His words: *"You should be able to ask/read the isntaller details to both questions?"*
+[CLAUDE: yes; asking him was the wrong move.] (1) Phase 5 is NOT done: Installer PROJECT_CONTEXT's anchor (read
+2026-11-30) lists his phase-5 runs under AWAITING THE ARCHITECT and says "version 3 is NOT deployed"; so, by Claude's
+stated position, the publish ships `"schema": 2` without csharpBash.config. (2) tools/installer.sh:94 (the sandbox)
+and tools/release.sh:136 (this machine's upgrade) run the installer --silent with output to a file: InstallGen 0.4.0's
+report there is the full one, as 0.3.0's, so the lines they grep are unchanged [read, not yet run with 0.4.0]. Asked of
+installer-24: may a version-2 installer built with 0.4.0 ship before phase 5 (DEC-087 names version 3 only; a
+double-click shows 0.4.0's new quiet window, whose wording DEC-097 expects him to tweak), and if not, which InstallGen.
+
+## 2026-11-30 -- RECORD: the doc review for the publish of build 1083 (his go)
+**Status:** Record; tools/publish.sh follows. installer-24's answer (from its record, not his word): nothing holds back a
+version-2 installer built with InstallGen 0.4.0 (DEC-087 names version 3; the quiet window applies to every version,
+DEC-096; a later InstallGen brings any wording tweak to later releases); it told him, as a briefing, that a 0.4.0-built
+installer may reach users before he has seen the quiet window. Quiet slot held by installer-24 ("go"; one trivial `echo`
+during the run, its own report; released after). **The benchmark** (compare3 on dist 1083, hosted by C#Bash, 2026-11-30
+18:32): every row's output equal in all three shells; baseline sieve −3.2 % / −7.4 %, launch −9.2 % / −21.1 % of quiet
+(faster, not disturbed). His words on README's footnote: *"note in readme no longer applies, defender is _disabled_"*:
+the `\*` and its note removed. Doc review: README's table and startup line (7.1 ms against 20.7 and 85.8), its case
+count 346; docs/DEVELOPING 346; docs/PERFORMANCE's run paragraph (2026-11-30, build 1083, Defender off, faster than
+1060's in every shell), its ranges (8.6–10.7×, 2.2–2.6×), the pipeline paragraph (0.094 / 0.119 / 0.256 s, 2.7×,
+1.3×), the caveats' run; tools/perf-history.sh --add (build 1083, 21 builds); KNOWN_ISSUES' heading "Fixed in build
+1083 (first released as hg-1086), since hg-1062 (build 1060)". Checked before shipping (his rule: no internal
+information in user documents): Wombat 216's KNOWN_ISSUES, KNOWN_LIMITATIONS, docs/USING.md and README name no
+internal session, machine path or DECISIONS (a pattern search, its control matching 146 times in DECISIONS.md); its
+"Reporting" names none and USING.md says the installer puts Wombat in ~/.bash/bin: open item (a) is resolved by 216.
+The installer: version 2 (`"schema": 2`, no csharpBash.config), built by InstallGen 0.4.0.

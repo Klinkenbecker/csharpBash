@@ -26,7 +26,7 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 
 	/// <summary>Expand a word to a single string then translate it as a filesystem path.</summary>
 	public string ExpandToPath(Word word) =>
-		ShellEnvironment.TranslatePath(ExpandToString(word));
+		csPath.Of(ExpandToString(word)).ForFiles;
 
 	/// <summary>
 	/// Expand a word to a list of fields:
@@ -1390,7 +1390,7 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 		_ = status;   // like bash, the substitution's status does not become $?
 		// the shell's form, forward slashes: it expanded to `F:\TEMP\bash-procsub-<id>` until 2026-10-31 (a backslash is
 		// the shell's escape; every path the shell hands back is forward slash, DECISIONS 2026-09-11)
-		return ShellEnvironment.ToShellPath(path);
+		return csPath.FromNative(path).Shell;
 		}
 
 	// ── arithmetic expansion ──────────────────────────────────────────────────
