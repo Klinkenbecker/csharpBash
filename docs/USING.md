@@ -143,8 +143,8 @@ not used (leave out `WSL` and a command found nowhere is simply not found). **Wi
 per shell, the first time a command needs looking up, never at startup: an edit applies from the next shell. A line
 it cannot use is reported once on stderr and skipped. `type`, `command -v` and `hash` see the folders, as they see
 PATH; they never report WSL, which has no file to name. Lookups are remembered per chain, so a changed folder list
-never runs a remembered program from a folder you removed. The installer does not write the file: create it when you
-want a different chain.
+never runs a remembered program from a folder you removed. The installer writes the file only when there is none,
+every setting commented out and showing its built-in value, and never replaces it: remove a `#` to change a setting.
 
 **A program in `%USERPROFILE%/.bash/bin` that cannot serve a request hands it on** (the refusal protocol, since build
 864). The program decides before it reads its input or writes anything (reading files to decide is fine), and if it cannot

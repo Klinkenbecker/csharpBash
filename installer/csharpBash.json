@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "product": { "name": "C#Bash", "version": "@VERSION@" },
   "destinations": {
     "home":   { "fixed": "%USERPROFILE%/.bash", "primary": true },
@@ -16,6 +16,7 @@
     { "from": "KNOWN_LIMITATIONS.md", "to": "home:" },
     { "from": "gitconfig", "to": "etc:" },
     { "from": "gitattributes", "to": "etc:" },
+    { "from": "csharpBash.config", "to": "etc:", "when": "absent" },
     { "from": "wombat/KNOWN_ISSUES.md", "to": "wombat:" },
     { "from": "wombat/KNOWN_LIMITATIONS.md", "to": "wombat:" },
     { "from": "wombat/docs/USING.md", "to": "wombatdocs:" },

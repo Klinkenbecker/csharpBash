@@ -15969,3 +15969,37 @@ information in user documents): Wombat 216's KNOWN_ISSUES, KNOWN_LIMITATIONS, do
 internal session, machine path or DECISIONS (a pattern search, its control matching 146 times in DECISIONS.md); its
 "Reporting" names none and USING.md says the installer puts Wombat in ~/.bash/bin: open item (a) is resolved by 216.
 The installer: version 2 (`"schema": 2`, no csharpBash.config), built by InstallGen 0.4.0.
+
+## 2026-11-30 -- PUBLISHED: hg-1086 (C#Bash build 1083 with Wombat 216 in the installer)
+**Status:** Record. publish.sh: the benchmark of 1083 found; the advantage graph carries 1083; console suite on
+dist/Bash.exe 346/0; MERCURIAL_HISTORY.md (1087 changesets) and mercurial-history.hg verified; GitHub main = git
+1c06800 = hg 1086 (d1dc97b..1c06800); release hg-1086 created, its installer (version 2, InstallGen 0.4.0, C#Bash 1083
+inside) downloaded back, SHA-256 01dec9a5...12e9920 matched; releases/latest resolves to hg-1086 (checked). This
+machine's install upgraded by it, checked: Bash.exe 1083, sh.exe a hard link; wombat.exe 216, git.exe -ef it (a bare
+`git` 216); ~/.bash/wombat/ 216; ~/.bash/KNOWN_ISSUES.md names 1083. The commit message carries Co-Authored-By only.
+Quiet held by installer-24 (released after the benchmark). OWED: the Wombat session, when live (wsl's arguments built
+and released, Wombat 216 shipped). Resume note rewritten as one current block.
+
+## 2026-12-01 -- GO (the architect): publish with csharpBash.config (version 3), no benchmark
+**Status:** GREENLIT, in progress. His words, after the hg-1086 report: *"Phase 5 was complete except for soemthing
+completely unrelated to your need - now publish with csharpBash.config and skip the benchmark!!"* [CLAUDE] so his
+phase-5 gate (Installer DEC-087) is met for C#Bash by his word; the queued work ships now: the manifest to `"schema": 3`,
+csharpBash.config (every key commented out with its built-in value, ruled 2026-11-29) as `"when": "absent"`; Bash.exe
+stays build 1083 (deployed, benchmarked in hg-1086's doc review), so no benchmark is needed and none is run.
+
+## 2026-12-01 -- BUILT: the version-3 installer with csharpBash.config (installed only when absent)
+**Status:** Built; tools/publish.sh follows (his go). New installer/csharpBash.config: every setting commented out with
+its built-in value and a one-line note (`# unix-tools = PATH;WSL`, `# access-time = default`; the two keys Fallbacks
+reads), read by C#Bash with no warning (checked; control: a bad line in the same file warns). installer/csharpBash.json
+`"schema": 3`, `{ "from": "csharpBash.config", "to": "etc:", "when": "absent" }`. tools/installer.sh stages it and checks
+the sandbox install (the default's bytes), then installs again over a changed one: kept, its report "csharpBash.config:
+left alone (already there; installed only when absent)". Control: without `"when"` that check failed ("the second
+install replaced the user's etc/csharpBash.config"); restored. tools/release.sh: Bash.exe (1083) and Wombat (216) are
+those hg-1086 carries, so by its rule it made no release; [CLAUDE] a third key, the manifest's specification version,
+named in the release text ("Installer specification: version 3."), so a release is due when it changes (his go to
+publish with the config needs one); the release text lists the config among the installed items. Found, not chased: a
+change to the start file, KNOWN_ISSUES.md or the default config alone still makes no release (only Bash.exe, Wombat
+and the specification version do). Docs: README (etc/csharpBash.config: written only when there is none, never
+replaced; the removal line), USING (the fallback chain: the installer writes it), installer-plan (specification 3),
+IMPLEMENTATION (installer.sh's row). This machine has its own ~/.bash/etc/csharpBash.config: the release's install
+leaves it alone. No benchmark (his word; Bash.exe unchanged since hg-1086's run).

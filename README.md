@@ -58,7 +58,9 @@ tools, both free ([the supported toolchain](docs/DEVELOPING.md#the-supported-too
    [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md), its known limitations, each with the way that works; in `wombat`,
    Wombat's own `README.md`, `KNOWN_ISSUES.md`, `KNOWN_LIMITATIONS.md` and `docs/USING.md`; and in `etc`, git's settings for it: a
    `gitconfig` with `core.symlinks = false` and an empty `gitattributes`. These are git's system settings, replaced at
-   every install: put your own in `%USERPROFILE%/.gitconfig`.
+   every install: put your own in `%USERPROFILE%/.gitconfig`. Also in `etc`, C#Bash's own settings,
+   `csharpBash.config`, every setting commented out and showing its built-in value: it is written only when there is
+   none, and an install never replaces it ([what it holds](docs/USING.md#the-fallback-chain)).
 3. Start Claude Code with `%USERPROFILE%/.bash/bin/claude.cmd` (your arguments pass through: `--resume` and the rest).
    It gives that session C#Bash as its shell and nothing else on the machine changes. It also chooses the git Claude
    Code itself runs (its own branch and status checks, in the background, not the git your commands get): by default
@@ -70,7 +72,7 @@ tools, both free ([the supported toolchain](docs/DEVELOPING.md#the-supported-too
 4. Check it: in the session, type `! bash --version`. Its last line must read `C#Bash build …`.
 
 To remove it, delete `%USERPROFILE%/.bash` (everything it installed, and its own files there: its remembered lookups,
-its log, any `etc/csharpBash.config` you wrote), and its PATH entry, if you added one.
+its log, your `etc/csharpBash.config`), and its PATH entry, if you added one.
 
 **Without the start file:**
 

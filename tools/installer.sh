@@ -10,7 +10,7 @@
 #      names, refused otherwise), etc/gitconfig and an empty etc/gitattributes, Wombat's four user files (README.md, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, docs/USING.md) for
 #      %USERPROFILE%/.bash/wombat (2026-11-27); the manifest installer/csharpBash.json with @VERSION@ written from
 #      dist/Bash.exe's stamp ("1.0.0 (hg N)");
-#   2. InstallGen (specification 2; its location from INSTALLGEN or tools/installgen.path, never written here) validates and builds with --release,
+#   2. InstallGen (specification 3: `"when": "absent"`; its location from INSTALLGEN or tools/installgen.path, never written here) validates and builds with --release,
 #      its release gate (every warning refused), to dist.installer/csharpBash-setup.exe and its .sha256, which must
 #      check;
 #   3. the installer proves itself: a silent install into dist.installer/sandbox through a test-redirection file
@@ -19,7 +19,8 @@
 #      (confirmed)"; claude.cmd is the start file, byte for byte; KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md are the
 #      staged ones, in the home folder; git.exe reports the pinned Wombat build and is the same file as wombat.exe, the
 #      report saying "hard link to wombat.exe (confirmed)"; etc/gitconfig is the staged bytes, etc/gitattributes is
-#      empty, and the wombat/ files are the staged ones;
+#      empty, and the wombat/ files are the staged ones; etc/csharpBash.config is the staged default, and a second
+#      install over a changed one leaves it alone and reports so (installed only when absent: the architect, 2026-11-29);
 #   4. installer/try-install.cmd (CRLF) beside the installer: a REAL install from a Command Prompt, then its checks.
 # What it does not do: release it. tools/release.sh does: the installer is the release's asset (shipped from
 # 2026-11-01).
@@ -77,6 +78,9 @@ grep -qxF "**This copy:** installed with $stamp." "$payload/KNOWN_LIMITATIONS.md
 cp "$wgit" "$payload/wombat.exe" || die "cannot stage wombat.exe"   # the installer makes git.exe a hard link to it
 printf '[core]\n\tsymlinks = false\n' > "$payload/gitconfig" || die "cannot stage gitconfig"
 : > "$payload/gitattributes" || die "cannot stage gitattributes"
+# the default csharpBash.config, every setting commented out with its built-in value (the architect, 2026-11-29),
+# installed only when the user has none
+cp "$root/installer/csharpBash.config" "$payload/csharpBash.config" || die "cannot stage csharpBash.config"
 mkdir -p "$payload/wombat/docs" || die "cannot make $payload/wombat/docs"
 for f in KNOWN_ISSUES.md KNOWN_LIMITATIONS.md docs/USING.md README.md; do cp "$W/$f" "$payload/wombat/$f" || die "cannot stage Wombat's $f"; done
 sed "s/@VERSION@/$ver (hg $rev)/" "$root/installer/csharpBash.json" > "$out/csharpBash.json" || die "cannot write the manifest"
@@ -110,7 +114,16 @@ cmp -s "$sandbox/home/etc/gitconfig" "$payload/gitconfig" || die "the installed 
 for f in KNOWN_ISSUES.md KNOWN_LIMITATIONS.md docs/USING.md README.md; do
 	cmp -s "$sandbox/home/wombat/$f" "$payload/wombat/$f" || die "the installed wombat/$f differs from the payload's"
 done
-echo "installer: sandboxed install checked: Bash.exe $rev, sh.exe a hard link (confirmed), claude.cmd, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, wombat.exe ($wbuild) with git.exe a hard link (confirmed), etc/gitconfig, etc/gitattributes, wombat/ (report: $out/sandbox-report.txt)"
+cmp -s "$sandbox/home/etc/csharpBash.config" "$payload/csharpBash.config" || die "the installed etc/csharpBash.config differs from the payload's"
+# installed only when absent: a second install over a changed one leaves it as it is, and its report says so
+echo '# a setting of the user' >> "$sandbox/home/etc/csharpBash.config"
+cp "$sandbox/home/etc/csharpBash.config" "$out/user.config" || die "cannot copy the changed csharpBash.config"
+"$setup" --test "$out/test.json" --silent > "$out/sandbox-report2.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] || { cat "$out/sandbox-report2.txt" >&2; die "the second sandboxed install exited $rc"; }
+cmp -s "$sandbox/home/etc/csharpBash.config" "$out/user.config" || die "the second install replaced the user's etc/csharpBash.config"
+grep -qF "csharpBash.config: left alone (already there; installed only when absent)" "$out/sandbox-report2.txt" ||
+	die "the second install's report does not say csharpBash.config was left alone"
+echo "installer: sandboxed install checked: Bash.exe $rev, sh.exe a hard link (confirmed), claude.cmd, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, wombat.exe ($wbuild) with git.exe a hard link (confirmed), etc/gitconfig, etc/gitattributes, etc/csharpBash.config (kept by a second install), wombat/ (report: $out/sandbox-report.txt)"
 
 # 4. beside it, the script for a REAL install from a Command Prompt (the architect, 2026-11-01: "give me a script I can
 #    run from cmd line"): runs the installer, then checks what it installed

@@ -1,7 +1,7 @@
 # The C#Bash installer
 
 **Shipped 2026-11-01** in GitHub release `hg-600`, beside `Bash.exe`: `csharpBash-setup.exe` and its SHA-256. Built with
-InstallGen specification 2. The history of every decision here is in [`DECISIONS.md`](../DECISIONS.md) (2026-10-20 to
+InstallGen specification 3 since 2026-12-01 (2 before), for `csharpBash.config` installed only when absent. The history of every decision here is in [`DECISIONS.md`](../DECISIONS.md) (2026-10-20 to
 2026-11-01).
 
 ## What it does

@@ -12,11 +12,13 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1087 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1089 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1088 | 2026-12-01 | BUILT (his go): the version-3 installer with csharpBash.config, installed only when absent (every setting commented out); installer.sh proves it kept by a second install; release.sh releases on a changed specification version; docs |
+| 1087 | 2026-11-30 | records: PUBLISHED hg-1086 (build 1083 + Wombat 216; releases/latest checked; this machine upgraded); resume note rewritten as one current block |
 | 1086 | 2026-11-30 | doc review for the publish of build 1083 (his go): README table and startup line from compare3 on 1083 (Defender off: his word, footnote removed), counts 346, docs/PERFORMANCE, perf-history (1083), KNOWN_ISSUES heading for hg-1086; installer-24's answer; Wombat 216's docs checked |
 | 1085 | 2026-11-30 | records: the publish's two questions settled from the records (phase 5 not done: version-2 installer; release.sh reads a redirected report); one question to installer-24; anchor |
 | 1084 | 2026-11-30 | records: DEPLOYED 1083 (csPath step 2; suite 346/0 AOT; battery 221; checked live); Wombat owed a message (not live); InstallGen 0.4.0 noted; his publish go held on one question (phase-5 runs); anchor |
