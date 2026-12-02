@@ -43,8 +43,9 @@ die() { echo "publish: $*" >&2; exit 2; }
 # git (PortableGit) is configured, never searched for: it is reached by path here, in tools/release.sh and in the
 # benchmark (the architect, 2026-10-19, before release.sh: here and in the benchmark only). The same git.exe this script
 # used from PATH until then. Wombat's git.exe comes first on a C#Bash session's PATH, but these scripts do not use it.
-GIT=F:/Tools/PortableGit/bin/git.exe
-[ -x "$GIT" ] || die "Git not found at $GIT (configured at the top of this script)"
+. "$root/tools/build-config.sh"; build_config git   # this machine's git.exe: tools/build.config (2026-12-01)
+GIT=$bc_git
+[ -x "$GIT" ] || die "Git not found at $GIT (git in tools/build.config)"
 [ $# -eq 2 ] || die "usage: tools/publish.sh <message-file> <token-file>"
 msg=$1; tokfile=$2
 [ -s "$msg" ] || die "no message file: $msg"

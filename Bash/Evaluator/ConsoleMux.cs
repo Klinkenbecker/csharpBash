@@ -33,6 +33,18 @@ public static class ConsoleMux
 	[ThreadStatic] public static Stream? Raw;
 	/// <summary>True while a `$( )` capture is in effect on this thread (byte builtins write text).</summary>
 	[ThreadStatic] public static bool Capturing;
+	/// <summary>Whether the running builtin's shell is interrupted (Evaluator.Interrupted, set by Builtins.Dispatch): an
+	/// in-process pipe asks at each read, so `timeout` and Ctrl+C stop a builtin reading an endless pipe
+	/// (<see cref="StopIfInterrupted"/>). It only asks: the interrupt stays pending for the shell.</summary>
+	[ThreadStatic] public static Func<bool>? Interrupted;
+	[ThreadStatic] private static int t_ticks;
+	/// <summary>Ends the running builtin quietly when its shell is interrupted: <see cref="StoppedException"/>, which the
+	/// builtins pass on as they pass on a broken pipe. Their own `catch (Exception)` printed "wc: -: Interrupted" when this
+	/// threw the shell's InterruptException, and CheckInterrupt would have cleared a Ctrl+C a builtin then swallowed.</summary>
+	public static void StopIfInterrupted() { if (Interrupted?.Invoke() == true) throw new StoppedException(); }
+	/// <summary>A pass of a long in-process loop with no reads of its own (sed's branch loop, jq's range): every 1024th
+	/// asks (<see cref="StopIfInterrupted"/>).</summary>
+	public static void Tick() { if ((++t_ticks & 0x3FF) == 0) StopIfInterrupted(); }
 	/// <summary>Pipeline pipe ends for this thread's stage, handed to external children directly.</summary>
 	[ThreadStatic] public static Stream? PipeIn;
 	[ThreadStatic] public static Stream? PipeOut;
@@ -162,6 +174,10 @@ public static class ConsoleMux
 
 /// <summary>Thrown to a writer whose reader has gone away — bash's SIGPIPE.</summary>
 public class BrokenPipeException(string message = "Broken pipe") : IOException(message);
+
+/// <summary>A builtin stopped because its shell was interrupted (`timeout`, Ctrl+C) while it read a pipe or looped
+/// (ConsoleMux.StopIfInterrupted): a broken pipe to every catch, so it ends as quietly; the interrupt stays pending.</summary>
+public sealed class StoppedException() : BrokenPipeException("Interrupted");
 
 // ── a descriptor closed or open the other way (bash's EBADF) ─────────────────────────────────────────────────────
 // `0<&-`, `0> f`, `0>&1` leave stdin unreadable; `>&-`, `1<&-`, `1< f` leave stdout unwritable. In bash a read or
@@ -293,6 +309,7 @@ public sealed class PipeBuffer
 
 	private int Read(byte[] buffer, int offset, int count)
 		{
+		ConsoleMux.StopIfInterrupted();   // ends the reading builtin when its shell is interrupted (timeout, Ctrl+C)
 		lock (_lock)
 			{
 			while (_chunks.Count == 0 && !_writeClosed) Monitor.Wait(_lock);

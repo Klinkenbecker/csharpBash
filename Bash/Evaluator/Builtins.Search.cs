@@ -1283,6 +1283,7 @@ public sealed partial class Builtins
 			bool deleted = false;
 			while (pc < prog.Cmds.Count)
 				{
+				ConsoleMux.Tick();   // a branch loop (`:a;ba`) runs here forever: `timeout` and Ctrl+C stop it (2026-12-01)
 				var cmd = prog.Cmds[pc];
 				bool selected = SedSelect(cmd, lineNo, input, ps, shared);
 				if (cmd.Negate) selected = !selected;

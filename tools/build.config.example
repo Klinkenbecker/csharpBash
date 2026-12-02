@@ -1,0 +1,18 @@
+# This machine's details for the project's scripts, one `key = value` a line (tools/build-config.sh reads it).
+# Copied to tools/build.config (not tracked) the first time a script needs it. A script stops, naming the file and the
+# keys, while a key it reads is not set. `none` means deliberately absent, allowed only where a key says so.
+
+# git.exe for the push and the release (tools/publish.sh, tools/release.sh).
+git =
+
+# InstallGen.exe, which builds the installer (tools/installer.sh).
+installgen =
+
+# Wombat's repository folder, its deploy/ and user files shipped in the installer (tools/installer.sh).
+wombat =
+
+# PortableGit's bash.exe the benchmark times (tests/bench/compare3.sh); `none` leaves its column out.
+benchmark-git-bash =
+
+# An MSYS usr/bin holding msys-2.0.dll, for the suite's MSYS cases (tests/cases/msys_pin.inc); `none` bypasses them.
+msys =

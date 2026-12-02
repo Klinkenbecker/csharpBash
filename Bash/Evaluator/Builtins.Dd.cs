@@ -379,7 +379,7 @@ public sealed partial class Builtins
 				crc = ~crc;
 				Console.Out.Write(f is null ? $"{crc} {size}\n" : $"{crc} {size} {f}\n");
 				}
-			catch (Exception ex) when (ex is not UnsupportedOptionException) { Console.Error.WriteLine($"cksum: {shown}: {IoError(ex)}"); rc = 1; }
+			catch (Exception ex) when (ex is not UnsupportedOptionException and not BrokenPipeException) { Console.Error.WriteLine($"cksum: {shown}: {IoError(ex)}"); rc = 1; }
 			}
 		return rc;
 		}

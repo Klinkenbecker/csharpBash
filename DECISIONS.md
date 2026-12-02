@@ -16003,3 +16003,205 @@ and the specification version do). Docs: README (etc/csharpBash.config: written 
 replaced; the removal line), USING (the fallback chain: the installer writes it), installer-plan (specification 3),
 IMPLEMENTATION (installer.sh's row). This machine has its own ~/.bash/etc/csharpBash.config: the release's install
 leaves it alone. No benchmark (his word; Bash.exe unchanged since hg-1086's run).
+
+## 2026-12-01 -- PUBLISHED: hg-1088 (the version-3 installer with csharpBash.config; C#Bash 1083, Wombat 216)
+**Status:** Record. publish.sh: the benchmark of 1083 found (hg-1086's; none run, his word); console suite on
+dist/Bash.exe 346/0; MERCURIAL_HISTORY.md (1089 changesets) and mercurial-history.hg verified; GitHub main = git 47fa485 =
+hg 1088 (1c06800..47fa485); release hg-1088 created (its text lists csharpBash.config and "Installer specification:
+version 3."), its installer downloaded back, SHA-256 28217074...7bca79 matched; releases/latest resolves to hg-1088
+(checked). This machine's install upgraded by it: Bash.exe 1083; its own ~/.bash/etc/csharpBash.config (842 bytes,
+2026-11-24) left alone (checked). His Installer ruling DEC-087's version 3 is now deployed by C#Bash's release, on his
+word that phase 5 is complete for this need. OWED: the Wombat session, when live (wsl's arguments built and released;
+Wombat 216 shipped in hg-1086 and hg-1088).
+
+## 2026-12-01 -- RECORD: version 3 of the installer contract frozen by hg-1088 (facts sent to installer-24)
+**Status:** Record. installer-24 asked for its CONTRACT.md's freeze line (his words to it: "v3 contract has been published
+by c#Bash"). Sent: release hg-1088 (hg 1088, git 47fa485), published_at 2026-12-01T12:22:48Z (API); `"schema": 3`, one
+`"when": "absent"` (csharpBash.config), no drivers or dependencies; built by E:/Claude/Installer/release/InstallGen.exe
+0.4.0 (--version now; its file time 2026-12-01T02:22:12Z precedes the build). Its context: by Installer INST-038 version 3
+froze at that release, ahead of phase 5 (its DEC-087 had meant to wait); a contract-level change phase 5 turns up goes to
+version 4. C#Bash shipped on his word ("Phase 5 was complete except for soemthing completely unrelated to your need").
+
+## 2026-12-01 -- FIXED (bugs list 31, lantern-91): a directories-only glob after expanded folders holding `.` or `-` (1091)
+**Status:** Done; deploy follows. Report (lantern-91, build 1083): `echo "$R"/*/` with R=F:/TEMP/lantern-58-p4/globtest
+stayed literal (also `"F:/.../globtest"/*/` and `S="$R/"; "$S"*/`); GNU bash expands each to the directories with
+their trailing slash. Its templates-dogfood.sh (`ls -d "$WORK"/*/`) found nothing; it passed 2026-11-14. **Measured:**
+GNU expands (WSL); every rollback build 702-850 expands, 851-1083 do not (dist's rollback copies, run as Bash.exe
+copies); the trigger is an absolute prefix from an expansion or a quoted span holding a Markable character (`.`, `-`
+...): the typed literal path expanded, `$PWD/plain/*/` did not (my temp folder's `.`). **Cause:** build 851 ("literal
+folders kept as typed") made the folders before the first pattern segment the glob's root, as typed; the walk starts
+from `Unmark(root)`, but the directories-only filter asked the disk for each result as displayed, root marks and all,
+so every directory failed `Directory.Exists` and the word fell back to literal. Not csPath (1038 has it). **Fix:**
+the filter asks for `Unmark(r)`. Case glob_dirs_expanded_root (GNU 5.1's output; quoted, unquoted, `"$S"*/`, `[ab]/`,
+and two controls, `*` and a relative `*/`): red on the deployed 1083 (4 rows), green here. Suite 341 passed, 0 failed
+(JIT; 6 AOT-only skipped). KNOWN_ISSUES "Fixed after this release".
+
+## 2026-12-01 -- RECORD: DEPLOYED 1091 (bugs list 31, the directories-only glob)
+**Status:** Record. Rev 1091 over 1083 in dist and ~/.bash/bin; suite (--detached, AOT) 347/0; battery 221 of 237,
+baseline 216; rollback *.rev1083; PE debug directory types 13 and 20 only. Checked live (a Claude Code Bash call):
+`"$R"/*/` and `"$S"*/` with R=.../lantern-58-p4/globtest give a/ and b/. Reporter told (lantern-91). Deployed beyond
+the release hg-1088: 1091.
+
+## 2026-12-01 -- FIXED (bugs list 32, daq-fd): `timeout` stops a running builtin awk (1093)
+**Status:** Done; deploy follows. Report (daq-fd, build 1091): `timeout 2 awk 'BEGIN{n=0; while(n<1e8) n++; print n}'`
+printed 100000000, then 124 after 10.6 s; `while(1)` under timeout never ended (a DAQ subagent had to stop its task).
+GNU (coreutils timeout, gawk, WSL): 124, no output, at the deadline (measured). **Cause:** on expiry `timeout` raises
+the shell's interrupt flag for an in-process command and waits (it cannot kill a thread); the shell checks the flag
+between commands and `sleep` waits on it, but awk's interpreter never looked. **Fix:** AwkInterp takes the shell's
+`CheckInterrupt` (`Stop`); every loop pass (while, do, for, for-in) and every record read ticks, every 1024th tick
+calls it, which throws InterruptException in awk's stage (its parent's flag), so awk ends without its END or print.
+Ctrl+C reaches awk the same way [not tested: interactive]. Cost: an increment and a mask per loop pass or record
+[not measured; against an expression evaluation per pass]. Case timeout_builtin_awk (each loop kind and the record
+reader, finite inputs of 2.5-4.3 s whole against a 0.3 s limit, so a red run ends): red on the deployed 1091 (all four
+printed their result), green here; GNU agrees (124, no output). Suite 342 passed, 0 failed (JIT; 6 AOT-only skipped).
+timeout's doc comment corrected (it said an in-process command cannot be stopped). Found, not chased: other in-process
+tools with long loops of their own (sed's branch loops, jq, find's walk) may not check the flag; not measured.
+
+## 2026-12-01 -- RECORD: DEPLOYED 1093 (bugs list 32, timeout stops a builtin awk)
+**Status:** Record. Rev 1093 over 1091 in dist and ~/.bash/bin; suite (--detached, AOT) 348/0; battery 221 of 237,
+baseline 216; rollback *.rev1091; PE debug directory types 13 and 20 only. Checked live (a Claude Code Bash call):
+`timeout 1 awk 'BEGIN{while(1) n++; print n}'` gives 124, no output, after 1011 ms. Reporter told (daq-fd). Deployed
+beyond the release hg-1088: 1091, 1093.
+
+## 2026-12-01 -- REQUESTED (web-3b, the standing order): run a test's child contained (job object, memory cap)
+**Status:** Requested; a feature, AWAITING HIM. Report: the standing rule (global memory feedback_contain_test_children:
+every test child ends on its own AND runs in a job object, memory cap, kill-on-close) cannot be met from a C#Bash
+script: `ulimit` is "not found", `help` lists nothing for jobs or limits; WEB's tools/fact test T5 could only bound its
+writers (pauses, kill, wait). Its example only: `contain --mem 512M -- cmd args`. **Checked:** no `ulimit` (USING.md
+lists it among bash builtins not implemented); kill-on-close is already there: every child not started detached is
+attached to ChildJobs, a KILL_ON_JOB_CLOSE job (ConsoleMux.cs, Evaluator.cs:2915), so children die with the shell
+[read, not measured]; no memory or CPU cap anywhere. [CLAUDE] position: bash's own `ulimit` (a missing standard
+builtin, so scripts written for bash work), `-v` (memory, KB) and `-t` (CPU seconds) on Windows job limits for the
+children started while a limit is set (a job per limit set, nested in ChildJobs; scoped as bash's: a subshell's limit
+ends with it), the rest of its options loud as not available; not a new `contain` command. Falsifier: he prefers a
+command of C#Bash's own, or bash's scope rules cannot be met on jobs (then a `contain` command). KNOWN_ISSUES
+"Requested" has it.
+
+## 2026-12-01 -- FIXED (bugs list 33, found from daq-fd's report): `timeout` stops a builtin reading a pipe, a sed loop, jq's range (1096)
+**Status:** Done; deploy follows. Raised as "found, not chased" with bug 32; the architect: *"is it a bug? have you got
+anything more pressing to do? Ihave I requested anything?"* [CLAUDE: a bug; nothing more pressing; nothing requested:
+so taken at once]. **Measured on 1093** (each probe in its own shell under an outer `timeout -s KILL`): `yes | timeout 1
+T` never ended for wc, cat, tr, cut, uniq, grep, sed, head, tail, md5sum, base64, od, tee, sha256sum (awk, fixed in
+1093, did); `timeout 1 sed -n ':a;ba'` and `jq -n '[range(1e9)]|length'` never ended; jq `repeat`, `yes`, `seq` did.
+GNU: `yes | timeout 1 wc -l` gives "141 124" after 1005 ms, --preserve-status "141 143". Not this bug: `<(cmd)` runs to
+its end before the command (KNOWN_LIMITATIONS "`<( )` is a file"); a reader blocked on an empty pipe ends with the
+pipeline as GNU's (`sleep 4 | timeout 1 cat`: "0 124" after 4 s in both). **Fix:** Builtins.Dispatch sets
+ConsoleMux.Interrupted (this shell's `Interrupted`, a delegate made once per shell) for the builtin's thread;
+PipeBuffer's read and ConsoleMux.Tick (every 1024th pass of sed's command loop and jq's range) call
+StopIfInterrupted, which throws StoppedException, a BrokenPipeException: builtins pass a broken pipe on and end
+quietly, the stage's producer gets 141. [CLAUDE] it only asks, never clears: CheckInterrupt clears a Ctrl+C before it
+throws, so a builtin's own `catch (Exception)` would have swallowed it and the script run on; and its InterruptException
+showed as "wc: -: Interrupted". Five catch sites now pass a broken pipe on (wc, sort, the md5sum/sha*sum family twice,
+cksum), as GNU's tools die quietly on SIGPIPE too. timeout: an in-process command it stopped reports 143 under
+--preserve-status (it gave the builtin's 141 or 1). Cost [not measured]: per builtin call two thread-static writes; per
+pipe read one delegate call. Case timeout_builtin_stream (yes into 9 tools, --preserve-status, the sed loop, jq's
+range): GNU's results; green in 3.9 s; red shown by the guarded probes on 1093 (a regression ends at the runner's 120 s
+case limit). Suite 343 passed, 0 failed (JIT). Found, queued as bugs list 34: `seq 1 100000000 | head -1` takes
+1761 ms here against GNU's 2 ms: seq notices its reader gone only after ~1.7 s of output.
+
+## 2026-12-01 -- FIXED (bugs list 34): seq writes as it goes, and matches GNU's output (1097)
+**Status:** Done; deploy follows. Found while fixing bug 33: `seq 1 100000000 | head -1` took 1761 ms (GNU: 2 ms).
+**Measured on 1096:** seq built every item in a list before writing, and stopped at 10,000,001 items: `seq 1 20000000 |
+wc -l` gave 10000001 (GNU 20000000), a wrong answer; `seq -w -5 5` printed 1 to 5 (the -5 taken for an option);
+`seq -w -10 1 5` unpadded; `seq 1.5` printed 1.0 (GNU 1). GNU's rules, measured (32 forms, no source read): a negative
+number is an operand; the precision is FIRST's or INCR's, whichever has more decimals, never LAST's; -w pads to the
+wider of FIRST and LAST written in that precision, the sign counted. **Fix:** Seq splits its arguments itself (a
+negative number an operand; -s/-f/--separator/--format take the next), streams each item with a tick
+(ConsoleMux.Tick: `timeout 1 seq 1 1e12 > /dev/null` gives 124), joins with the separator and ends with a newline.
+All 32 forms equal GNU's. Case seq_stream_gnu (GNU 8.32's output; the count; seq|head "at once" under 1 s): red on the
+deployed 1096 (8 lines), green here. Suite 344 passed, 0 failed (JIT).
+
+## 2026-12-01 -- RECORD: DEPLOYED 1096 and 1097 (bugs list 33 and 34)
+**Status:** Record. 1096 over 1093: suite (--detached, AOT) 349/0; battery 221 of 237, baseline 216; PE debug directory
+types 13 and 20 only; live: `yes | timeout 1 wc -l` gives "141 124" after 1008 ms. 1097 over 1096: suite 350/0;
+battery 221; debug types 13 and 20; rollback *.rev1096; live: `seq 1 100000000 | head -1` in 1 ms, `seq 1 20000000 |
+wc -l` 20000000, `seq -w -5 5` as GNU's. Both found here (33 from daq-fd's report, 34 while fixing 33): no reporter to
+tell. Deployed beyond the release hg-1088: 1091, 1093, 1096, 1097.
+
+## 2026-12-01 -- BUILT (his go): the build config file, tools/build.config
+**Status:** Done (scripts only; nothing to deploy). His words: *"4) go"* (the agreed design, "AGREED ... the build config
+file's design" and "... comes from the repository; ... `cp -n`", 2026-11-29). **Built as agreed:** tools/build-config.sh,
+the one reader (sourced by a script; the config itself read line by line, never sourced): `build_config KEY...` sets
+`bc_<key>`; `key = value` lines, `#` comments, CR and spaces trimmed; a key not set (empty or absent) stops the script
+(exit 2), naming the file and every unset key it reads; `none` allowed only for msys and benchmark-git-bash (empty
+value), refused for git, installgen, wombat; no file: `cp -n tools/build.config.example tools/build.config`, then a
+stop naming the keys. tools/build.config.example (tracked): the five keys, empty, each with what reads it.
+tools/build.config (ignored by hg and git, replacing the two .path lines): this machine's values, the paths the scripts
+held (git F:/Tools/PortableGit/bin/git.exe, installgen E:/Claude/Installer/release/InstallGen.exe, wombat
+F:/Koliada/Tools/wombat, benchmark-git-bash F:/Tools/PortableGit-2.28.0/bin/bash.exe, msys
+F:/Tools/PortableGit-2.28.0/usr/bin). Read by: publish.sh and release.sh (git), installer.sh (installgen, wombat:
+INSTALLGEN, WOMBAT and tools/installgen.path, tools/wombat.path gone, the two files deleted), compare3.sh
+(benchmark-git-bash; `none` leaves the column out with a NOTE, as a missing one), tests/cases/msys_pin.inc (msys).
+[CLAUDE] implementation reading: msys_pin.inc's automatic PATH search for msys-2.0.dll is gone, the file being the only
+source and the bypass a written `none`; a configured folder without msys-2.0.dll still bypasses (BYPASSED names it).
+**Checked:** the reader's states in C#Bash and GNU bash (no file: copied, stop; unset: stop naming keys; `none` refused
+for git, empty for msys); installer.sh built and proved the installer on the config; suite 344 passed, 0 failed (the
+MSYS cases on msys); controls: msys = none bypassed msys_arguments, msys unset stopped it naming the key; build.config
+restored byte for byte. publish.sh, release.sh and compare3.sh: syntax checked, not run (publish's and the benchmark's).
+Docs: DEVELOPING (a paragraph; the tools table's PortableGit and MSYS rows; layout), IMPLEMENTATION (a row; installer.sh,
+release.sh), installer-plan (also its stale "an installer-only change ships with the next build", now Bash.exe, Wombat
+and the specification version).
+
+## 2026-12-02 -- RULED (the architect): he enables Windows Sandbox now
+**Status:** AWAITING HIM (the enable). Claude put the reminder (2026-11-29's ruling: Sandbox first for the released
+installer's clean-machine install; the elevated `dism ... Containers-DisposableClientVM` and a restart, the name
+recalled; then Claude's run of the installer in a Sandbox after a clear slot) and asked "Will you enable it?". His
+answer: *"yes"*. Checked 2026-12-02: not enabled yet (WindowsSandbox.exe absent). Resume note rewritten as one block.
+
+## 2026-12-02 -- RECORD: the released installer's first clean-machine install (Windows Sandbox); three findings
+**Status:** Record; findings below go to the bugs list and to the Wombat session. Sandbox enabled by him (dism "State :
+Enabled", no restart needed). Slot: installer-24, lantern-91, daq-fd, koliada-net-0c, web-d7 all "go", told done. The
+no-windows hook needed `allow-window` (his yes to this run). hg-1088's csharpBash-setup.exe, downloaded from GitHub
+(SHA-256 matched), run by a LogonCommand script: `--silent` install exit 0, 14 files, sh.exe and git.exe hard links
+confirmed, csharpBash.config written (the default, every key commented out); the installed Bash.exe reports 1083 by
+path and by name; Wombat 216; tr, seq, paste, sort, awk, jq right; PATH not added (default no) yet `bash`, `sh`, `git`
+resolve to ~/.bash/bin (the shell's own folder first); a second `--silent` install: "csharpBash.config: left alone
+(already there; installed only when absent)". **Findings:** (1) [bugs list 35, C#Bash, to verify] the checks' git line
+was replaced by wsl.exe's own usage text ("--install ... Install Windows Subsystem for Linux"), UTF-16, garbled: a
+command reached the fallback chain's WSL step on a Windows where wsl.exe exists but WSL is not installed, and the user
+got wsl's install help instead of "command not found" (Fallbacks.Wsl checks only that System32/wsl.exe exists);
+(2) [Wombat] `git commit -qm m` refused loudly, 128 ("wombat does not support 'git commit -qm' yet"), `-q -m` served:
+measured here too; (3) [open] which git step went to the fallback there is not identified: here, with an empty home
+too, init and add are served and commit -qm is 128 (never handed on): a second Sandbox run should capture each step's
+status and ~/.bash/unserviced.jsonl. Also: a .wsb with forward-slash paths made WindowsSandbox.exe exit silently;
+backslashes worked (global memory windows_sandbox_wsb_backslash; which element needs them not isolated).
+
+## 2026-12-02 -- RECORD: second Sandbox run: bugs list 35 confirmed; the git step was `commit -qm`; the Sandbox start corrected
+**Status:** Record; bug 35 being fixed. His "yes" to the run; the same five sessions "go", told done. Measured in the
+Sandbox (hg-1088 installed): no WSL distribution (`reg query HKCU\...\Lxss`: key absent; `wsl --status` exit 50);
+`printf 'a b\n' | tsort` and `nosuchtool_sbx` both "ran in WSL, exit 1" (C#Bash's unserviced.jsonl) and printed
+wsl.exe's install help (UTF-16): **bug 35 confirmed**: the user should get "command not found", 127. The unidentified
+step of run 1: `git -c ... commit -qm m`: Wombat's log "git commit -qm ... handed on" (its 128 seen here came from
+running wombat.exe by path), and with no other git there C#Bash's chain sent it to WSL: the same bug. init, add,
+`commit -q -m`, log: served. **Correction:** the note that a forward-slash .wsb makes the Sandbox exit was confounded:
+the two silent exits were both `cmd //c start` launches (one with a backslash .wsb), the two runs direct launches; global
+memory windows_sandbox_wsb_backslash corrected (~/.claude 97fc965); forward slashes untested on a direct start.
+
+## 2026-12-02 -- FIXED (bugs list 35): the WSL step only when WSL has a distribution (1102)
+**Status:** Done; deploy and a third Sandbox run (its proof: no distribution exists on this machine) follow.
+**Cause:** Fallbacks.Wsl gave System32/wsl.exe whenever the file existed; a fresh Windows has the inbox wsl.exe but no
+distribution, which prints its install help (UTF-16) and exits 1. **Fix:** the step also needs a distribution: a
+subkey under HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss (WSL registers each one there), looked up once per
+process (a registry key's open, only when the WSL step is consulted), guarded by OperatingSystem.IsWindows (the CA1416
+warnings). Without one the chain ends as with no WSL step: "command not found", 127. Here (three distributions):
+tsort still runs in WSL; suite 344 passed, 0 failed (fallback_chain included). Not a suite case: this machine has WSL;
+the third Sandbox run is the red-green (run 2 was red: "ran in WSL, exit 1"). KNOWN_ISSUES "Fixed after this release".
+
+## 2026-12-02 -- RECORD: DEPLOYED 1102 (bugs list 35), proven by a third Sandbox run
+**Status:** Record. 1102 over 1097 in dist and ~/.bash/bin: suite (--detached, AOT) 350/0; battery 221 of 237,
+baseline 216; rollback *.rev1097. Third Sandbox run (the same five sessions "go", told done), dist's 1102 run directly
+on the fresh Windows (wsl.exe, no distribution): `tsort` and `nosuchtool_sbx` each "command not found", 127 (run 2, on
+1083: wsl.exe's install help, 1): red to green. Here (WSL installed) tsort still runs in WSL. Found by Claude: no
+reporter. OWED to the Wombat session (not live): `git commit -qm` (combined short options) is handed on (exit 128 when
+wombat.exe is run by path), `-q -m` served; with no other git, it now ends as "command not found" instead of WSL's help.
+Deployed beyond the release hg-1088: 1091, 1093, 1096, 1097, 1102. Scratch kept: F:/TEMP/bash-f6-sbx (the three runs).
+
+## 2026-12-02 -- RECORD: the doc review for the publish of build 1102 (his "publish, then batten down?")
+**Status:** Record; tools/publish.sh follows, then the batten-down. Benchmark (compare3 on dist 1102, hosted by C#Bash,
+all local sessions idle): every row's output equal in all three shells; baseline sieve −5.2 % / −2.9 %, launch −2.6 % /
+−9.2 % of quiet (not disturbed). README's table and startup line (8.0 ms against 22.8 and 91.9), counts 350 (README,
+DEVELOPING); docs/PERFORMANCE: the run paragraph (2026-12-02, build 1102; against 1083's table PortableGit's loop_big
+19.2 s against 14.9 s, C#Bash's startup 8.0 against 7.1 ms, its interpreter rows within 2 %: the machine's variance),
+ranges 8.4–12.5× and 2.2–2.6×, pipeline 0.094 / 0.123 / 0.294 s (3.1×, 1.3×), the caveats' run; perf-history --add
+(1102, 22 builds); KNOWN_ISSUES heading "Fixed in build 1102 (first released as hg-1104), since hg-1088 (build 1083)".
+The installer: version 3 as hg-1088's (InstallGen 0.4.0, Wombat 216); a release is due (a new Bash.exe).

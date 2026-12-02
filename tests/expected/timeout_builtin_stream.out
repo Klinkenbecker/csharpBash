@@ -1,0 +1,12 @@
+wc -l: 141 124
+cat: 141 124
+md5sum: 141 124
+sort: 141 124
+grep 1: 141 124
+cut -c1: 141 124
+uniq: 141 124
+od -c: 141 124
+tail -n 1: 141 124
+preserve: 141 143
+sed loop: 124
+jq range: 124

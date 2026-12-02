@@ -31,10 +31,11 @@ that path it says so and exits 1.
   `installer/csharpBash.json` (its version from the build stamp), builds with InstallGen's release gate (every warning
   refused) to `dist.installer/csharpBash-setup.exe` and its `.sha256`, then proves it with a sandboxed install: the
   stamp, `sh.exe` a confirmed hard link, the start file. InstallGen's location is this machine's:
-  `tools/installgen.path` (ignored) or `INSTALLGEN`.
+  `installgen` in `tools/build.config` (not tracked).
 - `tools/release.sh` (the publish's last step) runs it and attaches the installer and its `.sha256` beside `Bash.exe`,
-  then downloads both back and compares. A publish whose `Bash.exe` the newest release already carries makes no
-  release, so an installer-only change ships with the next build.
+  then downloads both back and compares. A publish whose `Bash.exe`, Wombat build and
+  installer specification version the newest release already carries makes no release, so a change to the start file
+  or `KNOWN_ISSUES.md` alone ships with the next build.
 - `installer/try-install.cmd` (placed beside the installer) does a real install from a Command Prompt, then checks it.
 
 ## Checked

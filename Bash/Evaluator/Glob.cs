@@ -350,8 +350,11 @@ public static class Glob
 		var results = new List<string>();
 		string startDir = csPath.Of(root.Length == 0 ? "." : Unmark(root)).ForFiles;   // "." is the running shell's cwd; a quoted character is itself
 		Walk(startDir, root, segs, 0, results, sep, dotglob, nocase, globstar);
+		// a result is shown as typed, so its root may hold marked characters (an expansion's `.` or `-`): the disk is asked
+		// for the unmarked path, as the walk's start is. From build 851 (the root kept as typed) until 2026-12-01 it was
+		// asked for the marked one, so "$R"/*/ with R=F:/TEMP/a-b matched nothing and stayed literal (lantern-91)
 		if (dirsOnly)
-			results = results.Where(r => Directory.Exists(csPath.Of(r).ForFiles)).Select(r => r + sep).ToList();
+			results = results.Where(r => Directory.Exists(csPath.Of(Unmark(r)).ForFiles)).Select(r => r + sep).ToList();
 		results.Sort(StringComparer.Ordinal);
 		return results;
 		}

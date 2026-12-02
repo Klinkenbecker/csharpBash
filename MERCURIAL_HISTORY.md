@@ -12,11 +12,27 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1089 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1105 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1104 | 2026-12-02 | doc review for the publish of build 1102: README table and startup line from compare3 on 1102, counts 350, docs/PERFORMANCE, perf-history (1102), KNOWN_ISSUES heading for hg-1104 |
+| 1103 | 2026-12-02 | records: DEPLOYED 1102 (bugs list 35; suite 350/0 AOT; battery 221), proven red-to-green in a third Sandbox run; anchor |
+| 1102 | 2026-12-02 | FIXED (bugs list 35): the WSL fallback step only when WSL has a distribution (HKCU Lxss), so a fresh Windows gives "command not found" 127, not wsl's install help; records of the second Sandbox run |
+| 1101 | 2026-12-02 | records: the released installer's first clean-machine install (Windows Sandbox): installed and checked; findings: bugs list 35 (WSL step without WSL), Wombat commit -qm (128), an unidentified git step; anchor |
+| 1100 | 2026-12-02 | records: his yes to enabling Windows Sandbox (not enabled yet, checked); resume note rewritten as one current block |
+| 1099 | 2026-12-01 | BUILT (his go): the build config file: tools/build.config (not tracked) read by tools/build-config.sh; publish, release, installer, compare3 and the MSYS pin read their machine paths from it; INSTALLGEN/WOMBAT and the .path files gone; docs; anchor |
+| 1098 | 2026-12-01 | records: DEPLOYED 1096 and 1097 (bugs list 33, 34; suites 349/0 and 350/0 AOT; battery 221; checked live); anchor |
+| 1097 | 2026-12-01 | FIXED (bugs list 34): seq writes as it goes (no 10,000,001-item cut; seq\|head at once) and matches GNU (negative operands, precision from FIRST/INCR, -w width with the sign); case seq_stream_gnu (GNU's output); suite 344/0 |
+| 1096 | 2026-12-01 | FIXED (bugs list 33): timeout stops a builtin reading an in-process pipe, a sed branch loop and jq's range, quietly (StoppedException, a broken pipe; the interrupt left pending); --preserve-status 143; case timeout_builtin_stream (GNU's results); suite 343/0 |
+| 1095 | 2026-12-01 | REQUESTED (web-3b): a memory/CPU cap for a script's children; KNOWN_ISSUES Requested (ulimit); Claude's position (bash's ulimit on job limits); anchor (9) |
+| 1094 | 2026-12-01 | records: DEPLOYED 1093 (bugs list 32; suite 348/0 AOT; battery 221; checked live; daq-fd told); anchor |
+| 1093 | 2026-12-01 | FIXED (bugs list 32, daq-fd): timeout stops a running builtin awk (awk checks the shell's interrupt every 1024 loop passes or records); case timeout_builtin_awk (red on 1091, GNU agrees); suite 342/0; KNOWN_ISSUES; DECISIONS |
+| 1092 | 2026-12-01 | records: DEPLOYED 1091 (bugs list 31; suite 347/0 AOT; battery 221; checked live; lantern-91 told); anchor |
+| 1091 | 2026-12-01 | FIXED (bugs list 31, lantern-91): a directories-only glob after expanded folders holding . or - stayed literal since 851 (the filter asked the disk for the marked path); case glob_dirs_expanded_root (GNU's output; red on 1083); suite 341/0; KNOWN_ISSUES; DECISIONS |
+| 1090 | 2026-12-01 | records: version 3 of the installer contract frozen by hg-1088; facts sent to installer-24 |
+| 1089 | 2026-12-01 | records: PUBLISHED hg-1088 (version-3 installer with csharpBash.config; releases/latest checked; this machine's own config left alone); anchor |
 | 1088 | 2026-12-01 | BUILT (his go): the version-3 installer with csharpBash.config, installed only when absent (every setting commented out); installer.sh proves it kept by a second install; release.sh releases on a changed specification version; docs |
 | 1087 | 2026-11-30 | records: PUBLISHED hg-1086 (build 1083 + Wombat 216; releases/latest checked; this machine upgraded); resume note rewritten as one current block |
 | 1086 | 2026-11-30 | doc review for the publish of build 1083 (his go): README table and startup line from compare3 on 1083 (Defender off: his word, footnote removed), counts 346, docs/PERFORMANCE, perf-history (1083), KNOWN_ISSUES heading for hg-1086; installer-24's answer; Wombat 216's docs checked |

@@ -660,8 +660,9 @@ public sealed partial class Builtins
 
 	/// <summary>`timeout [-s SIG] [-k N] [--preserve-status] [--foreground] DURATION COMMAND…`:
 	/// the command runs (builtin, function or external) on a worker; on expiry an external
-	/// child is killed (tree) and the status is 124; an in-process command cannot be
-	/// interrupted mid-flight, so it is abandoned and 124 is reported once it finishes.</summary>
+	/// child is killed (tree) and the status is 124; an in-process command is stopped at its next interrupt check (the
+	/// shell's between commands, `sleep`'s wait, awk's loops and records since 2026-12-01), and 124 reported once it has
+	/// stopped; one with no check runs to its end.</summary>
 	private int Timeout(List<string> args)
 		{
 		var o = Opts.Parse("timeout", args, "s:k:vp", ["signal=:s", "kill-after=:k", "preserve-status:p", "foreground", "verbose:v"], stopAtFirstOperand: true);
@@ -742,15 +743,16 @@ public sealed partial class Builtins
 			}
 		if (!done && child == 0)
 			{
-			// in-process command: cannot be interrupted safely; wait for it but report expiry. The interrupt raised to
-			// stop it is cleared once it has ended: the command ran in its own shell, which stops on its PARENT's flag
-			// and clears only its own, so this shell's stayed set and its next check (a `for` loop's next pass) threw
-			// with nothing to catch it: a stack trace, exit 9 (koliada-net-forms-cb, 2026-11-05). An interrupt that was
-			// already pending (Ctrl+C) is left for this shell.
+			// in-process command: stopped at its next interrupt check (a thread cannot be killed); wait for it, then report
+			// expiry. The interrupt raised to stop it is cleared once it has ended: the command ran in its own shell, which
+			// stops on its PARENT's flag and clears only its own, so this shell's stayed set and its next check (a `for`
+			// loop's next pass) threw with nothing to catch it: a stack trace, exit 9 (koliada-net-forms-cb, 2026-11-05).
+			// An interrupt that was already pending (Ctrl+C) is left for this shell.
 			bool pending = _eval.Interrupted;
 			_eval.RequestInterrupt();
 			worker.Join();
 			if (!pending) _eval.ClearInterrupt();
+			rc = 128 + 15;   // what --preserve-status reports: TERM stopped it, as GNU's (it gave the builtin's own 141 or 1)
 			}
 		return preserve ? rc : killed ? 137 : 124;   // 128+KILL when KILL stopped it, as GNU's
 		}

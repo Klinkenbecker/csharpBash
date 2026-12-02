@@ -9,6 +9,8 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 	{
 	private readonly ShellEnvironment _env = env;
 	private readonly Evaluator _eval = eval;
+	/// <summary>This shell's "interrupted?" for ConsoleMux.Interrupted, made once: Dispatch sets it on every call.</summary>
+	private Func<bool>? _interrupted;
 
 	/// <summary>A shell builtin's error prefix, bash's `script: line N: ` (Evaluator.ErrorPrefix).
 	/// The in-process utilities (ls, sed, ...) stand in for programs and keep their own `ls: `.</summary>
@@ -332,8 +334,12 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		{
 		string caller = _called;   // `command`, `builtin`, `eval` run builtins inside builtins
 		_called = name;
+		// a builtin reading an in-process pipe asks whether its own shell is interrupted at each read (ConsoleMux.Interrupted),
+		// so `timeout` and Ctrl+C stop it: `yes | timeout 1 wc -l` never ended, every reading tool alike (2026-12-01)
+		var check = ConsoleMux.Interrupted;
+		ConsoleMux.Interrupted = _interrupted ??= () => _eval.Interrupted;
 		try { return DispatchCore(name, args); }
-		finally { _called = caller; }
+		finally { _called = caller; ConsoleMux.Interrupted = check; }
 		}
 
 	private int DispatchCore(string name, List<string> args)

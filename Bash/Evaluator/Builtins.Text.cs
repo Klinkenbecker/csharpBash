@@ -369,7 +369,7 @@ public sealed partial class Builtins
 					}
 				finally { if (f != "-") input.Dispose(); }
 				}
-			catch (Exception ex) { Console.Error.WriteLine($"wc: {f}: {IoError(ex)}"); rc = 1; }
+			catch (Exception ex) when (ex is not BrokenPipeException) { Console.Error.WriteLine($"wc: {f}: {IoError(ex)}"); rc = 1; }
 			}
 		if (multi) Emit(tl, tw, tc, tm, tL, "total");
 		return rc;
@@ -1349,7 +1349,7 @@ public sealed partial class Builtins
 				}
 			}
 		catch (BadDescriptorReadException) { throw; }   // reported in GNU's words by TryExecute
-		catch (Exception ex) { Console.Error.WriteLine($"sort: {IoError(ex)}"); return 2; }
+		catch (Exception ex) when (ex is not BrokenPipeException) { Console.Error.WriteLine($"sort: {IoError(ex)}"); return 2; }
 
 		string[] SplitFields(string s)
 			{
@@ -1740,11 +1740,34 @@ public sealed partial class Builtins
 
 	// ── seq ─────────────────────────────────────────────────────────────────────
 
+	/// <summary>`seq [-w] [-s SEP] [-f FMT] [FIRST [INCR]] LAST`, written as it goes, as GNU's. Measured against GNU
+	/// coreutils 8.32 (2026-12-01): a negative number is an operand (`seq -w -5 5`); the precision is FIRST's or INCR's,
+	/// whichever has more decimals, never LAST's (`seq 1.5` prints 1, `seq 1 2.00` prints 1 2); -w pads to the width of FIRST
+	/// or LAST written in that precision, the sign counted (`seq -w -10 1 5`: -10, -09 ... 000 ... 005; `seq -w 1 50 100`:
+	/// 001, 051). Until then it built every item first, so `seq 1 100000000 | head -1` took 1.7 s against GNU's 2 ms, and it
+	/// stopped at 10,000,001 items (`seq 1 20000000 | wc -l` gave 10000001); `-w -5 5` printed 1 to 5.</summary>
 	private static int Seq(List<string> args)
 		{
-		var o = Opts.Parse("seq", args, "ws:f:", ["equal-width:w", "separator=:s", "format=:f"]);
+		// a negative number is an operand, never options: the arguments are split here, the options parsed alone
+		var optArgs = new List<string>();
+		var operands = new List<string>();
+		for (int i = 0; i < args.Count; i++)
+			{
+			var a = args[i];
+			if (a == "--") { operands.AddRange(args.Skip(i + 1)); break; }
+			if (a.Length > 1 && a[0] == '-' && (char.IsAsciiDigit(a[1]) || a[1] == '.')) { operands.Add(a); continue; }
+			if (a.Length > 1 && a[0] == '-')
+				{
+				optArgs.Add(a);
+				if (a is "-s" or "-f" or "--separator" or "--format" && i + 1 < args.Count) optArgs.Add(args[++i]);
+				continue;
+				}
+			operands.Add(a);
+			}
+		var o = Opts.Parse("seq", optArgs, "ws:f:", ["equal-width:w", "separator=:s", "format=:f"]);
+		operands.AddRange(o.Operands);
 		var nums = new List<decimal>();
-		foreach (var a in o.Operands)
+		foreach (var a in operands)
 			{
 			if (!decimal.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
 				{ Console.Error.WriteLine($"seq: invalid floating point argument: '{a}'"); return 1; }
@@ -1757,23 +1780,30 @@ public sealed partial class Builtins
 		else                      { first = nums[0]; incr = nums[1]; last = nums[2]; }
 		if (incr == 0) { Console.Error.WriteLine("seq: invalid Zero increment value: '0'"); return 1; }
 		string sep = o.Get('s') is string s ? UnescapeDelims(s) : "\n";
-		int decimals = o.Operands.Max(a => { int d = a.IndexOf('.'); return d < 0 ? 0 : a.Length - d - 1; });
+		static int Decimals(string a) { int d = a.IndexOf('.'); if (d < 0) return 0; int e = a.IndexOfAny(['e', 'E'], d); return (e < 0 ? a.Length : e) - d - 1; }
+		int decimals = nums.Count == 1 ? 0 : Math.Max(Decimals(operands[0]), nums.Count == 3 ? Decimals(operands[1]) : 0);
 		string? fmt = o.Get('f');
-		var items = new List<string>();
+		var inv = System.Globalization.CultureInfo.InvariantCulture;
+		string Plain(decimal v) => v.ToString("F" + decimals, inv);
+		int width = o.Has('w') && fmt is null ? Math.Max(Plain(first).Length, Plain(last).Length) : 0;
+		var sb = new StringBuilder();
+		bool any = false;
 		for (decimal v = first; incr > 0 ? v <= last : v >= last; v += incr)
 			{
-			if (fmt is not null) { PrintfFormatter.Format(fmt, [v.ToString(System.Globalization.CultureInfo.InvariantCulture)], Console.Error, out var t); items.Add(t); }
-			else items.Add(v.ToString("F" + decimals, System.Globalization.CultureInfo.InvariantCulture));
-			if (items.Count > 10_000_000) break;
+			ConsoleMux.Tick();   // `timeout` and Ctrl+C stop a long run written to a file or /dev/null
+			string item;
+			if (fmt is not null) PrintfFormatter.Format(fmt, [v.ToString(inv)], Console.Error, out item);
+			else
+				{
+				item = Plain(v);
+				if (width > 0) item = item.StartsWith('-') ? "-" + item[1..].PadLeft(width - 1, '0') : item.PadLeft(width, '0');
+				}
+			if (any) sb.Append(sep);
+			sb.Append(item);
+			any = true;
+			if (sb.Length > 1 << 16) { Console.Out.Write(sb.ToString()); sb.Clear(); }
 			}
-		if (o.Has('w') && fmt is null)
-			{
-			int width = items.Count == 0 ? 0 : items.Max(x => x.Length);
-			items = items.Select(x => x.StartsWith('-') ? "-" + x[1..].PadLeft(width - 1, '0') : x.PadLeft(width, '0')).ToList();
-			}
-		var sb = new StringBuilder();
-		foreach (var it in items) { sb.Append(it).Append(sep); if (sb.Length > 1 << 16) { Console.Out.Write(sb.ToString()); sb.Clear(); } }
-		if (sep != "\n" && sb.Length >= sep.Length) { sb.Length -= sep.Length; sb.Append('\n'); }
+		if (any) sb.Append('\n');
 		Console.Out.Write(sb.ToString());
 		return 0;
 		}
@@ -1945,7 +1975,7 @@ public sealed partial class Builtins
 						if (!quiet || !ok) if (!o.HasLong("status")) Console.WriteLine($"{target}: {(ok ? "OK" : "FAILED")}");
 						}
 					}
-				catch (Exception ex) { Console.Error.WriteLine($"{tool}: {f}: {IoError(ex)}"); rc = 1; }
+				catch (Exception ex) when (ex is not BrokenPipeException) { Console.Error.WriteLine($"{tool}: {f}: {IoError(ex)}"); rc = 1; }
 				finally { if (f != "-") r?.Dispose(); }
 				}
 			if (failed > 0) { if (!o.HasLong("status")) Console.Error.WriteLine($"{tool}: WARNING: {failed} computed checksum did NOT match"); return 1; }
@@ -1962,7 +1992,7 @@ public sealed partial class Builtins
 				if (o.HasLong("tag")) Console.WriteLine($"{tool[..^3].ToUpperInvariant()} ({f}) = {hex}");
 				else Console.WriteLine($"{hex}  {f}");
 				}
-			catch (Exception ex) { Console.Error.WriteLine($"{tool}: {f}: {IoError(ex)}"); rc = 1; }
+			catch (Exception ex) when (ex is not BrokenPipeException) { Console.Error.WriteLine($"{tool}: {f}: {IoError(ex)}"); rc = 1; }
 			}
 		return rc;
 		}

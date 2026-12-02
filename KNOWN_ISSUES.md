@@ -26,6 +26,32 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   a full jq through the fallback chain.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
+- **`ulimit`** (asked for once, 2026-12-01): a memory or CPU-time cap on the programs a script starts, as bash's
+  `ulimit -v` and `-t` set; C#Bash has no `ulimit`. Its children already end when it does (each runs in a job object
+  that closes with the shell, unless started detached). Until then: none in C#Bash.
+
+## Fixed in build 1102 (first released as hg-1104), since hg-1088 (build 1083)
+
+- **1102:** on a Windows where WSL is not set up (no Linux distribution installed, as on a fresh machine), a command
+  found nowhere printed wsl.exe's own "install WSL" help, garbled, and gave status 1 (found 2026-12-02 on a clean
+  install). The WSL step is now used only when WSL has a distribution, so such a command is "command not found", 127.
+
+- **1093:** `timeout` did not stop a running `awk` (C#Bash's own): a long loop ran to its end and printed, then gave
+  124, and `timeout 2 awk 'BEGIN{while(1) n++}'` never ended (found 2026-12-01). awk now stops at the deadline, in any
+  loop or between input records, with no output and status 124, as GNU's `timeout` stops gawk. Ctrl+C stops it the same
+  way.
+- **1096:** `timeout` did not stop C#Bash's own tools reading a pipe from another command, nor a `sed` branch loop or
+  jq's `range`: `yes | timeout 1 wc -l` never ended, and the same for `cat`, `sort`, `grep`, `md5sum` and the rest
+  (found 2026-12-01). They now stop at the deadline, quietly: the command feeding them gets a broken pipe (141) and
+  `timeout` gives 124 (143 with `--preserve-status`), as GNU's.
+- **1097:** `seq` stopped at 10,000,001 numbers without a word (`seq 1 20000000 | wc -l` gave 10000001), wrote nothing
+  until it had made them all (`seq 1 100000000 | head -1` took 1.7 s), took a negative number for an option (`seq -w -5
+  5` printed 1 to 5), padded `-w` without counting the sign, and took decimals from LAST (`seq 1.5` printed 1.0) (found
+  2026-12-01). It now writes as it goes and gives GNU's output for each.
+
+- **1091:** a glob ending in `*/` (directories only) stayed as typed when the folders before it came from an
+  expansion or a quoted part holding a `.` or `-`: `echo "$R"/*/` with `R=F:/TEMP/a-b` printed `F:/TEMP/a-b/*/`
+  (found 2026-12-01; since build 851). It now lists the directories, as GNU bash does.
 
 ## Fixed in build 1083 (first released as hg-1086), since hg-1062 (build 1060)
 

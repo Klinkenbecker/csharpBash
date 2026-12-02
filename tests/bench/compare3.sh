@@ -122,11 +122,15 @@ fi
 # Git Bash and WSL are each optional (the architect, 2026-11-09): a missing one leaves its column out with a note; with
 # neither, the benchmark is bypassed (nothing timed, nothing appended). Git Bash of any version runs, its version shown
 # under the column title; GITBASH_VERSION is the one every earlier table timed, and another is named in a note.
-GITBASH=F:/Tools/PortableGit-2.28.0/bin/bash.exe
+# Its location is benchmark-git-bash in tools/build.config (2026-12-01; until then this line): `none` leaves the column out.
+. "$root/tools/build-config.sh"; build_config benchmark-git-bash
+GITBASH=$bc_benchmark_git_bash
 GITBASH_VERSION="4.4.23(1)-release"
 gitbash=""; gitver=""
-if [ ! -x "$GITBASH" ]; then
-  echo "compare3: NOTE: no Git Bash at $GITBASH (configured at the top of this script): its column is left out" >&2
+if [ -z "$GITBASH" ]; then
+  echo "compare3: NOTE: no Git Bash (benchmark-git-bash = none in tools/build.config): its column is left out" >&2
+elif [ ! -x "$GITBASH" ]; then
+  echo "compare3: NOTE: no Git Bash at $GITBASH (benchmark-git-bash in tools/build.config): its column is left out" >&2
 else
   gitbash="$GITBASH"
   gitver=$("$GITBASH" -c 'echo "$BASH_VERSION"' 2>/dev/null)

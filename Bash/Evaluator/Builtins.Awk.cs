@@ -51,7 +51,7 @@ public sealed partial class Builtins
 		AwkInterp? interp = null;
 		try
 			{
-			interp = new AwkInterp { Source = source };
+			interp = new AwkInterp { Source = source, Stop = _eval.CheckInterrupt };
 			interp.SetEnviron(_env.GetExportedVars());
 			foreach (var a in o.All('v'))
 				{
@@ -1076,6 +1076,14 @@ public sealed partial class Builtins
 
 	private sealed class AwkInterp
 		{
+		/// <summary>The shell's interrupt check (Evaluator.CheckInterrupt): `timeout` and Ctrl+C stop a running awk, as a signal
+		/// stops gawk. It throws InterruptException. Until 2026-12-01 nothing in awk looked, so `timeout 2 awk 'BEGIN{while(1)n++}'`
+		/// never ended and a long loop ran to its end, then 124 (daq-fd).</summary>
+		public Action? Stop { get; init; }
+		private int _ticks;
+		/// <summary>Every loop pass and record: every 1024th asks <see cref="Stop"/>.</summary>
+		private void Tick() { if ((++_ticks & 0x3FF) == 0) Stop?.Invoke(); }
+
 		private readonly Dictionary<string, AwkVal> _vars = new(StringComparer.Ordinal);
 		private readonly Dictionary<string, Dictionary<string, AwkVal>> _arrays = new(StringComparer.Ordinal);
 		private readonly Dictionary<string, Regex> _regexCache = new(StringComparer.Ordinal);
@@ -1134,6 +1142,7 @@ public sealed partial class Builtins
 		/// <summary>The next record of <paramref name="input"/> as RS stands now (it may change between records); RT set.</summary>
 		private bool NextRecord(AwkRecords input, out string record)
 			{
+			Tick();
 			if (!input.Next(S(_vars["RS"]), GetRegex, out record, out var rt)) return false;
 			// a Windows program's CRLF under the default RS: the CR is the record's end (RT "\r\n"), not its text
 			// (DECISIONS 2026-11-05 "RULED: Windows programs' CRLF lines")
@@ -1942,6 +1951,7 @@ public sealed partial class Builtins
 				case AWhile w:
 					while (Eval(w.C).Truth)
 						{
+						Tick();
 						try { Exec(w.Body); }
 						catch (AwkBreakException) { break; }
 						catch (AwkContinueException) { }
@@ -1951,6 +1961,7 @@ public sealed partial class Builtins
 				case ADoWhile dw:
 					do
 						{
+						Tick();
 						try { Exec(dw.Body); }
 						catch (AwkBreakException) { break; }
 						catch (AwkContinueException) { }
@@ -1962,6 +1973,7 @@ public sealed partial class Builtins
 					if (f.Init is not null) Exec(f.Init);
 					while (f.C is null || Eval(f.C).Truth)
 						{
+						Tick();
 						try { Exec(f.Body); }
 						catch (AwkBreakException) { break; }
 						catch (AwkContinueException) { }
@@ -1975,6 +1987,7 @@ public sealed partial class Builtins
 					foreach (var key in arr.Keys.ToList())
 						{
 						SetSpecialOrVar(fi.Var, AwkVal.StrNum(key));
+						Tick();
 						try { Exec(fi.Body); }
 						catch (AwkBreakException) { break; }
 						catch (AwkContinueException) { }

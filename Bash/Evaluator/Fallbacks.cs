@@ -127,7 +127,7 @@ internal static class Fallbacks
 	/// Read with the rest of the file, at its first need.</summary>
 	public static bool PreserveAccessTime { get { Load(); return _preserveAccessTime; } }
 
-	/// <summary>WSL's launcher when WSL is a step and Windows has one, else null.</summary>
+	/// <summary>WSL's launcher when WSL is a step and has a Linux distribution to run in, else null.</summary>
 	public static string? Wsl
 		{
 		get
@@ -135,7 +135,24 @@ internal static class Fallbacks
 			Load();
 			if (!_steps.Contains(WslStep)) return null;
 			var exe = Path.Combine(Environment.SystemDirectory, "wsl.exe");
-			return File.Exists(exe) ? exe.Replace('\\', '/') : null;
+			return File.Exists(exe) && WslHasDistribution ? exe.Replace('\\', '/') : null;
 			}
+		}
+
+	/// <summary>Whether WSL has a distribution: a key under HKCU's Lxss, where WSL registers each one; looked at once. A fresh
+	/// Windows has wsl.exe and none: the step ran it, and every command found nowhere printed wsl.exe's "install WSL" help
+	/// (UTF-16) and gave 1, not "command not found" and 127 (bugs list 35, a clean install in Windows Sandbox, 2026-12-02).</summary>
+	private static bool WslHasDistribution => s_wslHasDistribution ??= FindWslDistribution();
+	private static bool? s_wslHasDistribution;
+
+	private static bool FindWslDistribution()
+		{
+		if (!OperatingSystem.IsWindows()) return false;
+		try
+			{
+			using var lxss = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
+			return lxss is not null && lxss.SubKeyCount > 0;
+			}
+		catch (Exception) { return false; }
 		}
 	}

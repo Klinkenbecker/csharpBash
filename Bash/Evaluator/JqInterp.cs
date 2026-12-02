@@ -1143,8 +1143,9 @@ internal sealed class JqInterp(JObj env)
 			upto = a[1] is double u2 ? u2 : throw new JqError("Range bounds must be numeric");
 			if (a.Length == 3) by = a[2] is double b ? b : throw new JqError("Range bounds must be numeric");
 			}
-		if (by > 0) for (double x = from; x < upto; x += by) yield return x;
-		else if (by < 0) for (double x = from; x > upto; x += by) yield return x;
+		// each value a tick: `timeout` and Ctrl+C stop `[range(1e9)]`, which outputs nothing until it ends (2026-12-01)
+		if (by > 0) for (double x = from; x < upto; x += by) { ConsoleMux.Tick(); yield return x; }
+		else if (by < 0) for (double x = from; x > upto; x += by) { ConsoleMux.Tick(); yield return x; }
 		}
 
 	private static string ToText(object? v) => v is string s ? s : Json.Dump(v, compact: true);

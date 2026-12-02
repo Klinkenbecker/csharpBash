@@ -10,7 +10,7 @@
 #      names, refused otherwise), etc/gitconfig and an empty etc/gitattributes, Wombat's four user files (README.md, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, docs/USING.md) for
 #      %USERPROFILE%/.bash/wombat (2026-11-27); the manifest installer/csharpBash.json with @VERSION@ written from
 #      dist/Bash.exe's stamp ("1.0.0 (hg N)");
-#   2. InstallGen (specification 3: `"when": "absent"`; its location from INSTALLGEN or tools/installgen.path, never written here) validates and builds with --release,
+#   2. InstallGen (specification 3: `"when": "absent"`; its location is installgen in tools/build.config) validates and builds with --release,
 #      its release gate (every warning refused), to dist.installer/csharpBash-setup.exe and its .sha256, which must
 #      check;
 #   3. the installer proves itself: a silent install into dist.installer/sandbox through a test-redirection file
@@ -29,19 +29,17 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 die() { echo "installer: $*" >&2; exit 2; }
 [[ $root == [A-Za-z]:/* ]] || die "the repository's path is '$root', not a drive path (X:/...): run this in C#Bash"
-# InstallGen's location belongs to this machine, so no user document names it: INSTALLGEN in the environment, or the
-# one line in tools/installgen.path (ignored by hg and git; the architect, 2026-11-01)
-IG=${INSTALLGEN:-}
-[ -n "$IG" ] || { [ -f "$root/tools/installgen.path" ] && IG=$(head -1 "$root/tools/installgen.path" | tr -d '\r'); }
-[ -n "$IG" ] || die "InstallGen's location is not set: write InstallGen.exe's path into tools/installgen.path, or set INSTALLGEN"
-[ -x "$IG" ] || die "InstallGen not found at $IG (from INSTALLGEN or tools/installgen.path)"
+# InstallGen's location and Wombat's folder belong to this machine, so no user document names them: tools/build.config
+# (installgen, wombat; the architect's design 2026-11-29, go 2026-12-01: until then INSTALLGEN or tools/installgen.path,
+# WOMBAT or tools/wombat.path)
+. "$root/tools/build-config.sh"; build_config installgen wombat
+IG=$bc_installgen
+[ -x "$IG" ] || die "InstallGen not found at $IG (installgen in tools/build.config)"
 # Wombat's git.exe ships too (the architect, 2026-11-27: "IT SHIPS IN THE INSTALLER, IT GOES IN THE USER DOCS"): its
-# repository folder belongs to this machine as InstallGen's does (WOMBAT, or the one line in tools/wombat.path, ignored);
+# repository folder is wombat in tools/build.config, read above;
 # the build shipped is the one installer/wombat.build names, the third line of its `wombat.exe --version`, as the Wombat
 # session names it fit to ship; deploy/wombat.exe (git.exe made a hard link to it by the installer) and Wombat's KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md and docs/USING.md must all be that build
-W=${WOMBAT:-}
-[ -n "$W" ] || { [ -f "$root/tools/wombat.path" ] && W=$(head -1 "$root/tools/wombat.path" | tr -d '\r'); }
-[ -n "$W" ] || die "Wombat's location is not set: write its repository folder into tools/wombat.path, or set WOMBAT"
+W=$bc_wombat
 wgit="$W/deploy/wombat.exe"; [ -x "$wgit" ] || die "Wombat's wombat.exe not found at $wgit"   # git.exe is a hard link to it (his ruling, 2026-11-27)
 wbuild=$(head -1 "$root/installer/wombat.build" | tr -d '\r')
 [[ $wbuild == "Wombat build "* ]] || die "installer/wombat.build does not name a Wombat build (got '$wbuild')"

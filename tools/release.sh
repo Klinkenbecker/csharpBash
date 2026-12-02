@@ -36,7 +36,8 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 die() { echo "release: $*" >&2; exit 2; }
-GIT=F:/Tools/PortableGit/bin/git.exe   # as publish.sh: configured, never searched for
+. "$root/tools/build-config.sh"; build_config git   # as publish.sh: configured in tools/build.config, never searched for
+GIT=$bc_git
 REPO=Klinkenbecker/csharpBash
 [ $# -ge 1 ] || die "usage: tools/release.sh <token-file> [--dry-run]"
 tokfile=$1; dry=""; [ "${2:-}" = --dry-run ] && dry=1

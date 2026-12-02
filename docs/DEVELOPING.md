@@ -12,7 +12,7 @@ The pipeline and the two design documents: [the README's Architecture section](.
 ```sh
 dotnet build -c Release            # builds Bash.sln (.NET 10 SDK)
 Bash/bin/Release/net10.0/Bash.exe   # run it (or: Bash.exe -c '<command>')
-bash tests/run-tests.sh                    # 346 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
+bash tests/run-tests.sh                    # 350 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
 bash tests/compat/run-compat.sh            # 237-probe differential battery against WSL's GNU bash
 ```
 
@@ -48,6 +48,12 @@ never used. Not yet proven on a clean machine.
 
 ## What the build and the tests use: WSL, Git® for Windows, MSYS2
 
+**Where they are on your machine: `tools/build.config`** (not tracked; `key = value` lines). `tools/build.config.example`
+lists every key with what reads it: `git`, `installgen`, `wombat`, `benchmark-git-bash` and `msys`. The first script
+that needs the file copies the example into place and stops, naming the keys to set; a script stops while a key it reads
+is not set. `none` leaves out an optional one: `benchmark-git-bash` (the benchmark leaves its column out) and `msys`
+(the MSYS cases are bypassed).
+
 **C#Bash itself needs none of them.** The shipped `Bash.exe` is one static executable: no .NET runtime, no PortableGit, no MSYS, no WSL. An MSYS program (one with `msys-2.0.dll` or `cygwin1.dll` beside it) gets its arguments quoted and its file handles opened the way MSYS needs. Nothing of PortableGit or MSYS ships with C#Bash.
 
 The development tooling is another matter. Each outside system has one job, and nothing reaches for one outside that job:
@@ -55,8 +61,8 @@ The development tooling is another matter. Each outside system has one job, and 
 | | Used by | For |
 |---|---|---|
 | **WSL** (`wsl.exe -e bash`, Ubuntu: GNU bash 5.1, coreutils, gawk, jq) | the battery (`tests/compat/run-compat.sh`), the `bash -n` corpus (`tests/corpus/run-n.sh`), the `df` check (`tests/df/compare-wsl.sh`), the benchmark's third column, the `fallback_chain` case's WSL part (a `SKIP` line without WSL); and by hand, to produce a test case's expected output | **The reference.** Every behavior is matched against GNU bash on Linux. The corpus and `df` scripts run *in* WSL's bash and start C#Bash through WSL's interop. |
-| **Git® for Windows** (PortableGit, configured at the top of each script: the benchmark pins 2.28.0 in the folder its `GITBASH` line names, `publish.sh` uses the one its `GIT` line names) | the benchmark (`tests/bench/compare3.sh`, and the older `compare.sh`), `tools/publish.sh` | **Git® Bash** (PortableGit's bash) is one of the shells the benchmark times; either PortableGit's bash or C#Bash may run it, and its table names which (C#Bash is the reference way since 2026-11-14). **`git.exe`** is how `publish.sh` pushes to GitHub (the project's VCS is Mercurial), and `tools/release.sh` uses the same PortableGit by path. Nothing else reaches PortableGit; the development machine keeps it off PATH. |
-| **MSYS**, optional (`tests/cases/msys_pin.inc`: pinned to that PortableGit 2.28.0's `usr/bin`; else the first PATH folder holding `msys-2.0.dll`) | nine suite cases: `coreutils_external`, `device_names`, `msys_arguments`, `msys_append_shared`, `msys_inherited_append`, `msys_redirects`, `native_args_msys`, `rm_reserved_names`, `awk_fallthrough` | They test how C#Bash runs MSYS programs. **Without an MSYS, the case prints `BYPASSED: <reason>`**: shown in red, named on its own summary line (`!!! N BYPASSED, NOT TESTED`), repeated by `deploy.sh`, never a failure. |
+| **Git® for Windows** (PortableGit, each copy named in `tools/build.config`: the benchmark pins 2.28.0 at `benchmark-git-bash`, `publish.sh` and `release.sh` use `git`) | the benchmark (`tests/bench/compare3.sh`, and the older `compare.sh`), `tools/publish.sh` | **Git® Bash** (PortableGit's bash) is one of the shells the benchmark times; either PortableGit's bash or C#Bash may run it, and its table names which (C#Bash is the reference way since 2026-11-14). **`git.exe`** is how `publish.sh` pushes to GitHub (the project's VCS is Mercurial), and `tools/release.sh` uses the same PortableGit by path. Nothing else reaches PortableGit; the development machine keeps it off PATH. |
+| **MSYS**, optional (`tests/cases/msys_pin.inc`: the `usr/bin` named at `msys` in `tools/build.config`, here that PortableGit 2.28.0's; `none` bypasses the cases) | nine suite cases: `coreutils_external`, `device_names`, `msys_arguments`, `msys_append_shared`, `msys_inherited_append`, `msys_redirects`, `native_args_msys`, `rm_reserved_names`, `awk_fallthrough` | They test how C#Bash runs MSYS programs. **Without an MSYS, the case prints `BYPASSED: <reason>`**: shown in red, named on its own summary line (`!!! N BYPASSED, NOT TESTED`), repeated by `deploy.sh`, never a failure. |
 | **git on PATH**, optional | two suite cases: `native_args_git`, `dev_tty_git_prompt` | How C#Bash runs git. Without it, the case prints `SKIP: <reason>`: a skip, never a pass. |
 | **The Visual Studio C++ tools**: any edition (Build Tools for Visual Studio is enough) with the components `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` and a Windows SDK (`...Windows11SDK.26100`); `vswhere.exe` comes with the installer | `tools/publish-aot.cmd` (and so `tools/deploy.sh` and `compare3.sh --build`), which finds the newest released install holding the C++ tools through vswhere | The Native AOT link step. |
 
@@ -103,7 +109,7 @@ docs/        the guides (USING, FEATURES, PERFORMANCE, DEVELOPING), architecture
 tests/       the test runner (run-tests.sh, cases.tsv) + cases/ and expected/; compat/ (the differential battery); bench/compare3.sh (the benchmark;
              --build measures the committed tree against the deployed build); bench/claudecall.sh (what a Claude Code
              Bash call costs, and where it goes); corpus/run-n.sh (bash -n against GNU on 912 real scripts)
-tools/       publish-aot.cmd (the ship build); deploy.sh, publish.sh, release.sh and installer.sh (the project's own deploy, push,
+tools/       build-config.sh (the one reader of build.config, this machine's paths; build.config.example); publish-aot.cmd (the ship build); deploy.sh, publish.sh, release.sh and installer.sh (the project's own deploy, push,
              GitHub release and installer; the installer's manifest and start file are in installer/); benchtimer (the
              benchmark's launcher and clock, and its --sieve baseline); bench.csx, attrib.csx
 *.md         README, ARCHITECTURE, IMPLEMENTATION, KNOWN_ISSUES, KNOWN_LIMITATIONS, MERCURIAL_HISTORY, and the other root .md files
