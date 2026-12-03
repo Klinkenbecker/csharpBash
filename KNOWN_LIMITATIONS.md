@@ -30,11 +30,21 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   which a program reading its own arguments decodes, as PortableGit's bash does (the same output, 4.4 and 5.3); cmd reads its
   command line as written. Put the cmd commands in a `.cmd` file and run that, or leave the quotes out where the path
   has no space (`cmd //c 'type C:\x\y.json'`).
+- **`ulimit` has `-v` and `-t` only**, set as Windows job limits on each program the shell starts while they are set:
+  `-v` caps a program's committed memory (an allocation past it fails), `-t` its CPU time (it is ended, status 137).
+  They do not apply to C#Bash's own builtins (`sed`, `awk`, `grep`... run inside the shell), nor to a program started
+  detached, which leaves the shell's jobs: `setsid`, `nohup`, and `&` in a script that another C#Bash runs (`bash x.sh`,
+  where `&` starts its program detached so it can outlive the script). There is one limit, not bash's soft
+  and hard pair: a later `ulimit` can raise it again, for the programs started after. A nested C#Bash is held to the
+  limits it was started under, but its own `ulimit` shows `unlimited`. bash's other limits (`-n`, `-c`, `-f`...) say
+  they are not available.
 - **`timeout` sends Ctrl+Break for every signal but KILL**: it is the one signal Windows delivers to a program alone,
   and only to one started in its own process group, as `timeout` starts its command. A .NET program sees it in
   `Console.CancelKeyPress`; a C program sees it as `SIGBREAK`, not `SIGINT`. Some programs treat it as their own
-  (`ping` shows its statistics and carries on): add `-k` to stop them. `timeout --foreground` keeps the command in the
-  console's group, so it is stopped at once. Handle Ctrl+Break to finish cleanly.
+  (`ping` shows its statistics and carries on): add `-k` to stop them. `timeout -f` (`--foreground`) keeps the command
+  in the console's group, so it is stopped at once, and alone, as POSIX's `-f`: its own children carry on. A C#Bash
+  command (`bash`, `sh`) is the exception: a C#Bash shell's children always end when it does. Handle Ctrl+Break to
+  finish cleanly.
 
 ## By design
 
@@ -71,11 +81,14 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
 - **There is no `cygpath`, and none is needed**: C#Bash's paths are already Windows-rooted with forward slashes (`$PWD`
   is `C:/x`), which every .NET tool reads. Use a path as it is; for an absolute one write `"$PWD/x"`, or `realpath -m x`;
   a Windows program handed `/c/x` gets `C:/x`.
-- **A Windows program gets MSYS-form paths converted, as under PortableGit's bash.** An argument `/c/x` reaches it as `C:/x`; a
-  colon list `/c/x:/f/y` as `C:/x;F:/y` (any other argument with a colon as typed); the same after the first `=` and
-  after `-` and one letter (`--file=/c/x` → `--file=C:/x`, `-I/c/x` → `-IC:/x`); and in its environment (`X=/c/x prog`,
-  or an exported `X`). A word holding `;` is passed whole, a bare `/c` or `/` as typed. The trap: a switch shaped like a
-  drive path is converted too (`xcopy a b /e/i/h` gets `E:/i/h`). Turn it off with `MSYS_NO_PATHCONV=1` (all of it),
+- **A Windows program gets MSYS-form paths converted.** An argument `/c/x` reaches it as `C:/x`, the whole path in
+  Windows form with forward slashes (`/c/x\y` as `C:/x/y`), for any letter, whether or not that drive exists (`/q/x` as
+  `Q:/x`); `/tmp/x` and `/tmp\x` as the temp folder's `x`; a colon list `/c/x:/f/y` as `C:/x;F:/y` (any other argument
+  with a colon as typed); the same after the first `=` and after `-` and one letter (`--file=/c/x` → `--file=C:/x`,
+  `-I/c/x` → `-IC:/x`); and in its environment (`X=/c/x prog`, or an exported `X`). A word holding `;` is passed whole,
+  a bare `/c` or `/` as typed, and so is a path already in Windows form (`C:\x`). The trap: a switch or an expression
+  shaped like a drive path is converted too (`xcopy a b /e/i/h` gets `E:/i/h`; a sed address `/a/d` given to a Windows
+  build of sed gets `A:/d`; C#Bash's own sed, awk and grep are not affected). Turn it off with `MSYS_NO_PATHCONV=1` (all of it),
   `MSYS2_ARG_CONV_EXCL` (`*`, or `;`-separated prefixes: the arguments) or `MSYS2_ENV_CONV_EXCL` (prefixes of
   `NAME=value`: the environment); pass a switch to `cmd` as `cmd //c …`, or `cmd /c` when conversion is off. A nested
   `bash` (this shell) and an MSYS program get the environment as typed. `wsl` is the one Windows program whose command

@@ -656,16 +656,80 @@ public sealed partial class Builtins
 		return sb.ToString();
 		}
 
+	// ── ulimit ──────────────────────────────────────────────────────────────────
+
+	/// <summary>bash's `ulimit` option letters (5.1); any other is an invalid option.</summary>
+	private const string UlimitOptions = "abcdefiklmnpqrstuvxPT";
+
+	/// <summary>`ulimit [-SH] [-a] [-tv [limit]]`: bash's builtin, for the two limits Windows can hold a program to (the
+	/// architect, 2026-12-03, on web-3b's request): -v its committed memory in KiB, -t its CPU seconds, set as job limits
+	/// on every program this shell starts while they are set (<see cref="ChildJobs.Attach"/>), not on C#Bash's own
+	/// builtins, which run inside the shell. A subshell's limits end with it. -S and -H are one limit here. bash's other
+	/// limits say they are not available (status 1).</summary>
+	private int Ulimit(List<string> args)
+		{
+		var ops = new List<(char Opt, string? Value)>();
+		bool all = false;
+		for (int i = 0; i < args.Count; i++)
+			{
+			var a = args[i];
+			if (a.Length < 2 || a[0] != '-' || char.IsAsciiDigit(a[1])) { ops.Add(('f', a)); continue; }   // a bare value: bash's default, -f
+			for (int k = 1; k < a.Length; k++)
+				{
+				char c = a[k];
+				if (c is 'S' or 'H') continue;
+				if (UlimitOptions.IndexOf(c) < 0)
+					{
+					Console.Error.WriteLine($"{Err}ulimit: -{c}: invalid option");
+					Console.Error.WriteLine("ulimit: usage: ulimit [-SHabcdefiklmnpqrstuvxPT] [limit]");
+					return 2;
+					}
+				if (c == 'a') { all = true; continue; }
+				string? value = k == a.Length - 1 && i + 1 < args.Count && !args[i + 1].StartsWith('-') ? args[++i] : null;
+				ops.Add((c, value));
+				}
+			}
+		if (ops.Count == 0 && !all) ops.Add(('f', null));
+		if (all) { Console.WriteLine(UlimitLine('t')); Console.WriteLine(UlimitLine('v')); }
+		bool labeled = ops.Count(o => o.Value is null) > 1;   // two or more shown: each with its name, as bash
+		foreach (var (c, value) in ops)
+			{
+			if (c is not ('t' or 'v'))
+				{
+				foreach (var line in NotAvailable.Lines($"{Err}ulimit: ", $"ulimit -{c}")) Console.Error.WriteLine(line);
+				return 1;
+				}
+			if (value is null) { Console.WriteLine(labeled ? UlimitLine(c) : UlimitValue(c)); continue; }
+			long n;
+			if (value == "unlimited") n = -1;
+			else if (value is "hard" or "soft") continue;   // one limit here: it stays as it is
+			else if (!long.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n))
+				{ Console.Error.WriteLine($"{Err}ulimit: {value}: invalid number"); return 1; }
+			_env.Limits = c == 't' ? _env.Limits with { CpuSeconds = n } : _env.Limits with { MemoryKb = n };
+			}
+		return 0;
+		}
+
+	private string UlimitValue(char c)
+		{
+		long v = c == 't' ? _env.Limits.CpuSeconds : _env.Limits.MemoryKb;
+		return v < 0 ? "unlimited" : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+		}
+
+	// bash's lines (5.1, measured): the name and the unit in 40 columns, then the value
+	private string UlimitLine(char c) => (c == 't' ? "cpu time                   (seconds, -t) " : "virtual memory              (kbytes, -v) ") + UlimitValue(c);
+
 	// ── timeout ─────────────────────────────────────────────────────────────────
 
-	/// <summary>`timeout [-s SIG] [-k N] [--preserve-status] [--foreground] DURATION COMMAND…`:
-	/// the command runs (builtin, function or external) on a worker; on expiry an external
-	/// child is killed (tree) and the status is 124; an in-process command is stopped at its next interrupt check (the
+	/// <summary>`timeout [-fp] [-s SIG] [-k N] DURATION COMMAND…` (POSIX.1-2024's options, ruled 2026-12-03; -f is
+	/// --foreground, -p --preserve-status): the command runs (builtin, function or external) on a worker; on expiry an
+	/// external child is stopped (its group, or its tree; with -f the command alone) and the status is 124; an
+	/// in-process command is stopped at its next interrupt check (the
 	/// shell's between commands, `sleep`'s wait, awk's loops and records since 2026-12-01), and 124 reported once it has
 	/// stopped; one with no check runs to its end.</summary>
 	private int Timeout(List<string> args)
 		{
-		var o = Opts.Parse("timeout", args, "s:k:vp", ["signal=:s", "kill-after=:k", "preserve-status:p", "foreground", "verbose:v"], stopAtFirstOperand: true);
+		var o = Opts.Parse("timeout", args, "s:k:vpf", ["signal=:s", "kill-after=:k", "preserve-status:p", "foreground:f", "verbose:v"], stopAtFirstOperand: true);
 		if (o.Operands.Count < 2) { Console.Error.WriteLine("Usage: timeout [OPTION] DURATION COMMAND [ARG]..."); return 125; }
 		var durSpec = o.Operands[0];
 		double mult = 1;
@@ -696,7 +760,9 @@ public sealed partial class Builtins
 				{ Console.Error.WriteLine($"timeout: invalid time interval '{kSpec}'"); return 125; }
 			killAfter *= km;
 			}
-		bool ownGroup = !o.HasLong("foreground");   // --foreground: the console's own group, so only KILL can stop it
+		// -f / --foreground: the console's own group, so only KILL can stop it, and it stops the command alone: "Only time out
+		// the utility itself, not its descendants" (POSIX.1-2024), as GNU's --foreground (it stopped the tree until 2026-12-03)
+		bool ownGroup = !o.Has('f');
 		int rc = 0; bool done = false;
 		using var finished = new ManualResetEventSlim();
 		var stdio = ConsoleMux.Capture();
@@ -718,7 +784,17 @@ public sealed partial class Builtins
 		int got = WaitHandle.WaitAny(handles, waitMs);
 		if (got == 0) return rc;
 		int child = job.ChildPid;
-		void Kill() { if (child > 0) { try { KillTree(System.Diagnostics.Process.GetProcessById(child)); } catch { } } }   // never a console's host
+		void Kill()   // never a console's host
+			{
+			if (child <= 0) return;
+			try
+				{
+				var p = System.Diagnostics.Process.GetProcessById(child);
+				if (ownGroup) KillTree(p);
+				else p.Kill(false);
+				}
+			catch { }
+			}
 		bool Break() => child > 0 && ownGroup && GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, (uint)child);
 		if (got != WaitHandle.WaitTimeout)
 			{
@@ -729,16 +805,16 @@ public sealed partial class Builtins
 			return rc;
 			}
 		// expired
-		bool killed = false;
+		int stopSig = 0;   // the signal a stop of ours stands for: 9 (KILL), or 15 (a TERM Windows had no group to send to)
 		if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal {sig} to command '{cmd}'");
 		if (child > 0)
 			{
-			if (sigKill || !Break()) { Kill(); killed = sigKill; worker.Join(5000); }   // no group to signal: stopped, still a timeout (124)
+			if (sigKill || !Break()) { Kill(); stopSig = sigKill ? 9 : 15; worker.Join(5000); }   // no group to signal: stopped, still a timeout (124)
 			else if (killAfter < 0) worker.Join();   // no -k: wait for it, as GNU's
 			else if (!finished.Wait((int)Math.Min(int.MaxValue, killAfter * 1000)))
 				{
 				if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal KILL to command '{cmd}'");
-				Kill(); killed = true; worker.Join(5000);
+				Kill(); stopSig = 9; worker.Join(5000);
 				}
 			}
 		if (!done && child == 0)
@@ -754,6 +830,9 @@ public sealed partial class Builtins
 			if (!pending) _eval.ClearInterrupt();
 			rc = 128 + 15;   // what --preserve-status reports: TERM stopped it, as GNU's (it gave the builtin's own 141 or 1)
 			}
-		return preserve ? rc : killed ? 137 : 124;   // 128+KILL when KILL stopped it, as GNU's
+		// -p: the status the signal leaves (128 + it), as GNU's and POSIX's, not a stopped process's own 255 (bugs list 38,
+		// 2026-12-03); else 124, or 137 when KILL stopped the command's group, as GNU's timeout (which goes with that group);
+		// -f stops the command alone, and GNU's then reports 124
+		return preserve ? (stopSig > 0 ? 128 + stopSig : rc) : stopSig == 9 && ownGroup ? 137 : 124;
 		}
 	}

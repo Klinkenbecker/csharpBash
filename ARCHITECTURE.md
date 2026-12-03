@@ -386,9 +386,11 @@ Two model points:
   Windows API accepts — so a path that leaves through `pwd` and returns as an argument is the same
   string. Within the shell the conversion is a path boundary only, so `grep '\.txt'` and
   `printf 'a\tb'` keep their escapes. Arguments AND environment values are rewritten only for a WINDOWS
-  program, where Git® Bash (PortableGit's bash) rewrites them: at the start, after the first `=` and after `-X` (`--file=/c/x`,
-  `-I/c/x`), `/c/…` becomes `C:/…` and `/tmp` the temp directory; never a bare `/c` or `/`, never a
-  word holding `;` (`csPath.InArgument`/`InValue`). `MSYS_NO_PATHCONV` switches both
+  program, in three steps: ACCEPT a path by its form alone, at the start, after the first `=` and after `-X`
+  (`--file=/c/x`, `-I/c/x`): `/c/…` or `/c\…` for any letter (no test that the drive exists), `/tmp`, `/tmp/…`,
+  `/tmp\…`; NORMALIZE it whole to C#Bash's native form (`/c/x\y` → `C:/x/y`, `/tmp` the temp directory); APPLY the
+  target's form. Never a bare `/c` or `/`, never a word holding `;`, never a path already in Windows form
+  (`csPath.InArgument`/`InValue`). `MSYS_NO_PATHCONV` switches both
   off; `MSYS2_ARG_CONV_EXCL` the arguments, `MSYS2_ENV_CONV_EXCL` the environment (prefixes of
   `NAME=value`); PATH keeps its own exit form; an MSYS program and the shell itself get the environment
   as typed (2026-11-07). `wsl.exe` hands its command to Linux, so those paths, and C#Bash's own `C:/x`, reach it in
@@ -441,7 +443,7 @@ Two pieces of machinery sit in front of `Process.Start`:
   at the first lookup from `%USERPROFILE%/.bash/etc/csharpBash.config`; PATH alone by default).
   C#Bash's lookup is the only authority: a bare name it does not find is looked for in its own
   folder, System32 and the Windows folder (`FallbackProgram`), then run in WSL when the chain
-  has it (`RunInWsl`), else "command not found", and is never handed to Windows' launcher to
+  has it and WSL has a distribution (`RunInWsl`), else "command not found", and is never handed to Windows' launcher to
   search (it searched the cwd and the process PATH).
   Behind it, `CommandMap` keeps the shell's own lookups across processes: one file per PATH value
   (with PATHEXT) under `~/.bash/commands`, read on the first lookup. Every lookup

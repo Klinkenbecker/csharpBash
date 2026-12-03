@@ -12,7 +12,7 @@ The pipeline and the two design documents: [the README's Architecture section](.
 ```sh
 dotnet build -c Release            # builds Bash.sln (.NET 10 SDK)
 Bash/bin/Release/net10.0/Bash.exe   # run it (or: Bash.exe -c '<command>')
-bash tests/run-tests.sh                    # 350 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
+bash tests/run-tests.sh                    # 356 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
 bash tests/compat/run-compat.sh            # 237-probe differential battery against WSL's GNU bash
 ```
 
@@ -80,7 +80,7 @@ It uses:
   every shell, and runs the sieve baseline.
 - **PortableGit's bash**, optional: Git® for Windows v2.28.0.windows.1's 64-bit PortableGit (46,902,448 bytes, SHA-256
   `0cd682188b76eeb3a5da3a466d4095d2ccd892e07aae5871c45bf8c43cdb3b13`), unpacked whole into a folder of its own,
-  the one `GITBASH` names at the top of compare3.sh. Nothing is installed and nothing goes on PATH. Any version
+  the folder whose `bin/bash.exe` `benchmark-git-bash` names in `tools/build.config`. Nothing is installed and nothing goes on PATH. Any version
   runs, shown under the column title; `4.4.23(1)-release` is the one every earlier table used.
 - **WSL**, optional: `wsl.exe` with a Linux distribution whose bash is GNU bash, able to see the repository under
   `/mnt/<drive>` (a WSL that cannot see it stops the run).

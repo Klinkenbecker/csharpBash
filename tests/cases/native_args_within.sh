@@ -3,8 +3,9 @@
 # would be; an argument holding `;` is left whole (C#Bash converted its first item only: `C:/x;/c/y`); one holding `://`
 # or starting with a drive is left. Until now only an argument's start was converted (`--file=/c/x` reached the program
 # as typed: the 2026-10-10 rule took Git Bash to do that; it does not). Expected = Git Bash 4.4.23, measured 2026-11-07,
-# except the rows marked KEPT (C#Bash's 2026-10-10 rule: a bare /x or / is never converted, a missing drive is left,
-# lists get forward slashes). Values computed here, so the case does not depend on this machine's drives.
+# except the rows marked KEPT (C#Bash's 2026-10-10 rule: a bare /x or / is never converted, lists get forward slashes)
+# and 2026-12-03's (the architect: by form, no drive test; the whole path normalized). Values computed here, so the case
+# does not depend on this machine's drives.
 show() { cmd.exe //c echo "$@" | tr -d '\r'; }
 check() { if [ "$2" = "$3" ]; then echo "$1 ok"; else echo "$1 BAD [$2] want [$3]"; fi; }
 tmp=$(cd /tmp && pwd)
@@ -28,7 +29,9 @@ check eq-drive     "$(show C:/a=/c/x)"            "C:/a=/c/x"
 check eq-start     "$(show /c/x=/c/y)"            "C:/x=/c/y"
 check eq-bare      "$(show --file=/c)"            "--file=/c"                # KEPT: Git Bash --file=C:/
 check eq-root      "$(show --file=/)"             "--file=/"                 # KEPT: Git Bash its install folder
-check eq-no-drive  "$(show --file=/$nd/x)"        "--file=/$nd/x"            # KEPT: no such drive
+check eq-no-drive  "$(show --file=/$nd/x)"        "--file=${nd^^}:/x"        # 2026-12-03: by form, no drive test
+check eq-bs        "$(show '--file=/c/a\b')"      "--file=C:/a/b"            # 2026-12-03: normalized whole
+check opt-bs       "$(show '-I/c/a\b')"           "-IC:/a/b"                 # 2026-12-03: normalized whole
 # after `-` and one letter
 check opt          "$(show -I/c/x)"               "-IC:/x"
 check opt-tmp      "$(show -I/tmp/x)"             "-I$tmp/x"

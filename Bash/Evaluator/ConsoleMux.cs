@@ -453,6 +453,30 @@ public static class ChildJobs
 
 	private const int JobObjectExtendedLimitInformationClass = 9;
 	private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x800;
+	private const uint JOB_OBJECT_LIMIT_PROCESS_TIME = 0x2, JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100;
+
+	/// <summary>One job per pair of `ulimit` values in use, nested in the shell's job: a child joins it after the shell's
+	/// (a process may join a second job that becomes nested in its first, Windows 8 on).</summary>
+	private static readonly Dictionary<ChildLimits, IntPtr> _limitJobs = [];
+
+	private static IntPtr LimitJob(ChildLimits limits)
+		{
+		lock (_limitJobs)
+			{
+			if (_limitJobs.TryGetValue(limits, out var have)) return have;
+			var job = CreateJobObjectW(IntPtr.Zero, null);
+			if (job == IntPtr.Zero) return job;
+			var info = new JobObjectExtendedLimitInformation();
+			uint flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+			if (limits.MemoryKb >= 0) { flags |= JOB_OBJECT_LIMIT_PROCESS_MEMORY; info.ProcessMemoryLimit = (UIntPtr)(ulong)(limits.MemoryKb * 1024); }
+			if (limits.CpuSeconds >= 0) { flags |= JOB_OBJECT_LIMIT_PROCESS_TIME; info.BasicLimitInformation.PerProcessUserTimeLimit = limits.CpuSeconds * 10_000_000; }
+			info.BasicLimitInformation.LimitFlags = flags;
+			if (!SetInformationJobObject(job, JobObjectExtendedLimitInformationClass, ref info, Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
+				job = IntPtr.Zero;
+			_limitJobs[limits] = job;
+			return job;
+			}
+		}
 
 	private static void EnsureJob()
 		{
@@ -475,13 +499,25 @@ public static class ChildJobs
 		catch { }
 		}
 
-	/// <summary>Put a freshly started child into the shell's job (no-op when unavailable).</summary>
-	public static void Attach(System.Diagnostics.Process proc)
+	/// <summary>Put a freshly started child into the shell's job (no-op when unavailable), and into the job holding
+	/// <paramref name="limits"/> when `ulimit` set any: per process, its committed memory (-v) and its CPU time (-t).</summary>
+	public static void Attach(System.Diagnostics.Process proc, ChildLimits? limits = null)   // not `default`: (0, 0) is a limit
 		{
 		EnsureJob();
 		if (_job == IntPtr.Zero) return;
 		try { AssignProcessToJobObject(_job, proc.Handle); } catch { }
+		if (limits is not { Any: true } set) return;
+		var job = LimitJob(set);
+		if (job != IntPtr.Zero) try { AssignProcessToJobObject(job, proc.Handle); } catch { }
 		}
+	}
+
+/// <summary>`ulimit`'s two limits for the programs a shell starts: memory in KiB (-v) and CPU seconds (-t); -1 is
+/// unlimited. A value, so a subshell's copy is its own.</summary>
+public readonly record struct ChildLimits(long MemoryKb, long CpuSeconds)
+	{
+	public static readonly ChildLimits None = new(-1, -1);
+	public bool Any => MemoryKb >= 0 || CpuSeconds >= 0;
 	}
 
 /// <summary>

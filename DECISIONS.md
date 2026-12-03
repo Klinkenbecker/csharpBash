@@ -16205,3 +16205,306 @@ DEVELOPING); docs/PERFORMANCE: the run paragraph (2026-12-02, build 1102; agains
 ranges 8.4–12.5× and 2.2–2.6×, pipeline 0.094 / 0.123 / 0.294 s (3.1×, 1.3×), the caveats' run; perf-history --add
 (1102, 22 builds); KNOWN_ISSUES heading "Fixed in build 1102 (first released as hg-1104), since hg-1088 (build 1083)".
 The installer: version 3 as hg-1088's (InstallGen 0.4.0, Wombat 216); a release is due (a new Bash.exe).
+
+## 2026-12-02 -- PUBLISHED: hg-1104 (C#Bash build 1102, Wombat 216, the version-3 installer)
+**Status:** Record. publish.sh: the benchmark of 1102 found; the graph carries 1102; console suite on dist 350/0;
+MERCURIAL_HISTORY.md (1105 changesets) and mercurial-history.hg verified; GitHub main = git 5605385 = hg 1104
+(47fa485..5605385); release hg-1104 created, its installer downloaded back, SHA-256 848cb62c...f3daea matched;
+releases/latest resolves to hg-1104 (checked). This machine upgraded by it: Bash.exe 1102, Wombat 216, its own
+csharpBash.config (2026-11-24) left alone. Released in it beyond hg-1088: 1091, 1093, 1096, 1097, 1102.
+
+## 2026-12-02 -- DISCUSSION: a headless Windows Sandbox (his question; no decision asked)
+**Status:** Record of a discussion; nothing decided. His words: *"good to know the scanbox worked. Is it possible to run a
+sandbox 'headless'?"* [CLAUDE] answer: not on this machine (Windows 10 22H2, 19045: the window is the Sandbox's display,
+closing it ends the Sandbox; no wsb.exe, checked); recalled, not verified: Windows 11 24H2's `wsb.exe` (`wsb start`
+without a window, `wsb exec`, `wsb connect`). Position: keep the clear-slot run (needed rarely: an installer change or a
+publish); if guy-windows11 has `wsb` (its owner session can check `wsb --version`), a windowless install check there
+could join every publish. Not put to him as a question; not an open item until he takes it up.
+
+## 2026-12-02 -- RECORD: batten-down (his "publish, then batten down?"), audit pass 1 and its fixes
+**Status:** Record. (1) Saved: hg clean at 1105 (his two untracked files apart); ~/.claude: this session's memory commits
+pushed; settings.json and memory/feedback_git_trademark_naming.md modified there by another session, left for the owner
+(guy-7e). (2) Deliberations: each ruling and discussion of 2026-11-30 to 12-02 is entered with his words and Claude's
+conclusions (the headless-Sandbox discussion added). (3) No record-check script here; audit pass 1 by a fresh agent
+over hg 1072-1105: 1 MAJOR, 10 MINOR, none his. MAJOR: the resume note predates the hg-1104 publish (fixed by step 5's refresh, last).
+Fixed in this pass (small, factual, mine): DEVELOPING's "the one GITBASH names at the top of compare3.sh" (now
+benchmark-git-bash in tools/build.config); IMPLEMENTATION's "the name is the architect's" (a ruling cited in a user
+document, published in hg-1104: removed); USING, ARCHITECTURE and IMPLEMENTATION now say the WSL step needs a
+distribution; tests/cases/paths.sh's comment named TranslatePath (now csPath.ForFiles). Logged, not chased (MINOR):
+DEVELOPING:65 "here that PortableGit 2.28.0's" (this machine's setup in a user doc); PERFORMANCE:53's loop_big
+history stops at 2026-11-29; KNOWN_ISSUES' example `R=F:/TEMP/a-b` (this machine's TEMP); IMPLEMENTATION:350's
+release key leaves out the specification version; installer-plan.md's file list, its "delete .bash/bin" (README says
+.bash) and "beside Bash.exe" (no longer a release asset); the resume note's do-not-reopen line carries two overtaken
+items (refreshed in step 5).
+
+## 2026-12-02 -- RECORD: BATTENED DOWN (his "publish, then batten down?"): two audit passes
+**Status:** Record. (1) Saved: hg clean (his two untracked files apart); ~/.claude: this session's commits pushed
+(97fc965); its settings.json and memory/feedback_git_trademark_naming.md modified by another session, uncommitted, left
+for the owner guy-7e. (2) Deliberations: each of 2026-11-30 to 12-02 entered with his words and Claude's conclusions.
+(3) Audit pass 1 (a fresh agent, hg 1072-1105): 1 MAJOR (the resume note before the publish), 10 MINOR; four doc slips
+fixed in hg 1106, six minors logged. (4) Audit pass 2 (a new agent, hg 1106 only): no MAJOR, nothing his; 3 MINOR fixed
+here (DEVELOPING: the benchmark key names bash.exe, not a folder; tests/cases/paths.sh "normalises" -> "normalizes";
+pass 1's entry said the major was fixed with it, now "fixed by step 5's refresh"). Stopped there: no MAJOR, nothing new
+of his. A process note: a scratch shell routine replacing text by `${s#*"$old"}` on the 1.4 MB DECISIONS.md ran over an
+hour without finishing (stopped before it wrote; the file checked intact); the Edit tool made the change. (5) Resume
+note rewritten last. Not checked: the code beyond what the audits read; PROJECT_CONTEXT below the resume note;
+DECISIONS before 2026-11-30; whether GNU bash's `${s#*pat}` is as slow on such a string (not compared).
+
+## 2026-12-03 -- RECORD: `${s#*"$old"}` on a long string is quadratic in GNU bash too; C#Bash 5-9x slower (his "yes")
+**Status:** Record; found, not chased. His "yes" to Claude's proposal at the resume (bash-e5): time the batten-down's
+hour-long `${s#*"$old"}` over the 1.4 MB DECISIONS.md in both shells before calling it a bug. Measured
+(F:/TEMP/bash-e5-prefix/prefix-time.sh; `old` = the string's last 40 characters, so the shortest prefix is the whole
+string), seconds at 5 / 10 / 20 / 40 KB: C#Bash 1102 0.115 / 0.446 / 1.83 / 9.87; Git Bash 4.4.23 0.016 / 0.077 /
+0.410 / 1.70; WSL's GNU bash 5.1.16 0.013 / 0.074 / 0.367 / 1.62. All three quadratic. [CLAUDE] Extrapolated, not
+measured: at 1.4 MB one such expansion takes GNU ~33 min, C#Bash ~3.4 h. Not a bug (the answer is right; the bugs list
+holds wrong answers): a performance gap, as the open list's (c). Claude's stated test ("GNU as slow: a limitation; C#Bash
+far slower: a bug") did not fit the result (the same class, a 5-9x constant) and was re-derived from that definition.
+Cause [inferred from WordExpander.StripPrefix/StripSuffix, not measured]: each candidate prefix is copied (`val[..i]`)
+before the regex runs; a span IsMatch would drop the copies with the same results, and a `*literal` pattern could be one
+IndexOf (linear, faster than GNU). Not built: no reporter, his word not asked. Reading that code found bugs list 36.
+
+## 2026-12-03 -- FIXED (bugs list 36): a pattern's end and a regular expression's `$` match only at the very end (1108)
+**Status:** Done; deploy follows. Found by Claude reading Glob.ToRegex (no reporter). .NET's `$` (without Multiline)
+also matches before a final newline; GNU's (bash's patterns, glibc's ERE for `=~`, gawk, GNU sed, grep, expr) only at
+the end. Red on 1102 against WSL's GNU: `[[ == ]]`, `case`, `${s##*old}`, `${v%a?}`, `${v/%a?/Z}`, `=~`, awk `~` `sub`
+`match`, sed `s` after `N` (BRE and ERE), `grep -z` (-E, -P, -x, two -e), `expr`. Already equal (controls): `${s#*old}`,
+`${v%%a*}`, a `$` in a set, sed's `s///M`, grep -P's `(?m)`, lines without the newline, CRLF lines (C#Bash's ruled line
+end: grep, sed and awk `a$` still match "xa\r\n", checked on both builds). Fix: `\z` for the end in Glob.ToRegex, the
+`/%` replace regex, BreToNet/EreToNet's anchoring `$` (a `multiline` parameter keeps `$` for sed's M), grep's two `-x`
+wrappers, a new Builtins.EndAnchors for `=~` (before PosixBrackets) and grep -P (a pattern turning on `(?m)` left as
+written), and expr's last `$`. sed's M flag on an address was parsed and ignored: now Multiline, else `\z` would have
+broken `/a$/M`. Case end_anchor_newline_gnu (19 lines, expected = GNU via WSL): red on 1102; a mutant without the three
+multiline guards red on lines 14, 17, 19. Suite (JIT build) 345 passed, 0 failed, 6 AOT-only skipped. jq unchanged:
+its `$` reads as .NET's (`"a\n" | test("a$")` true in both). KNOWN_ISSUES: Open, then "Fixed after this release".
+
+## 2026-12-03 -- RECORD: DEPLOYED 1108 (bugs list 36)
+**Status:** Record. tools/deploy.sh: 1108 over 1102 in dist and ~/.bash/bin; suite (--detached, AOT) 351 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1102; PE debug directory types 13 and 20 only (dist and
+~/.bash/bin; read with a scratch PE reader, F:/TEMP/bash-e5-prefix/pe-debug-types.sh, which gave 13 20 for 1102 too).
+`bash --version` here: 1108. Found by Claude: no reporter to tell. Deployed beyond the release hg-1104: 1108.
+
+## 2026-12-03 -- GO: pattern removal (`${s#p}` `##` `%` `%%`) made fast; bugs list 37 found
+**Status:** GO (his word: *"That performance gap is significant - we should chaise it?"*, then on Claude's plan, *"go"*).
+Measured first (20,000 runs, a typical path): `${f##*/}` C#Bash 1108 0.172 s, Git Bash 0.185, GNU 0.066 (loop alone
+0.012 / 0.110 / 0.028), so the basename idiom is ~4x GNU net of the loop; `${f%.*}` and `${kv#*=}` already fast (few
+tries). [CLAUDE] the plan put to him: (1) a fast path: `${s#*LIT}` / `##*LIT` / `%LIT*` / `%%LIT*` (LIT with no live
+pattern character) is one search, the first or last occurrence: linear, exact, covers `##*/`, `%.*`, `%/*`, `#*=`,
+`%%:*` and the batten-down's case; GNU's results on the edges (a bare `*`, quoted pattern characters in LIT, an escaped
+last `*`, overlaps) in a GNU-compared case; (2) every other pattern matches spans, not copies (still quadratic, as GNU);
+(3) a case red on 1108: `${s#*/}` on a 1 MB string under `timeout`; the two timing scripts rerun against GNU and Git
+Bash. Falsifiers stated: a shape that cannot equal GNU on an edge stays on the general path; if (2) gains under ~1.5x
+on the 40 KB case, it is dropped. Found while checking the edges: bugs list 37: C#Bash applies `nocasematch` to
+`#`/`%` removal (`shopt -s nocasematch; s=ABC; echo ${s#a}` gives BC); GNU bash 5.1 does not (ABC; it does apply it to
+`${s/b/x}`, as C#Bash). No record chose it (the line dates from rev 39; no test covers it): fixed with this work.
+
+## 2026-12-03 -- BUILT (the GO above): the `*LIT` / `LIT*` fast path; bugs list 37 fixed; the span step dropped (1110)
+**Status:** Done; deploy follows. WordExpander.StripPrefix/StripSuffix: (1) BUILT: `*LIT` (prefix) and `LIT*` (suffix),
+LIT passing Glob.TryLiteral, are IndexOf / LastIndexOf, Ordinal; marks unmarked as the regex reads them; an escaped last
+`*` leaves the whole pattern literal (taken by the branch before). (2) DROPPED by its stated falsifier: spans instead of
+copies, measured in the same (JIT) build at 40 KB on the general path: spans 7.00 s, copies 7.07 / 6.86 s: the cost is
+the regex run per prefix, not the copy (Claude's inferred cause was wrong). The general path stays quadratic, as GNU's,
+~6x GNU's constant (1108 AOT 7.68 s, GNU 1.10 s at 40 KB): found, not chased. (3) bugs list 37: NoCaseMatch no longer
+reaches # ## % %%. Measured (JIT candidate; AOT figures follow the deploy): the fast shape at 40 KB 9.87 s -> under
+1 ms. Cases: param_strip_fast_gnu (16 lines of edges, GNU via WSL; equal on 1108 and the candidate, so it guards the
+results; a mutant swapping first and last occurrence fails 7 lines); strip_nocasematch_gnu (red on 1108);
+param_strip_linear (four removals over 1,000,000 characters under `timeout 30`: 1108 hit the limit, 124 after 30.0 s;
+the candidate 0.28 s; expected authored, GNU's answers checked at 1,000 characters). Suite (JIT) 348 passed, 0 failed, 6
+AOT-only skipped. Not done: `${s/pat/rep}` (its own code, WordExpander's replace) was not measured or changed.
+
+## 2026-12-03 -- RECORD: DEPLOYED 1110 (the fast path, bugs list 37); measured AOT against AOT
+**Status:** Record. tools/deploy.sh: 1110 over 1108 in dist and ~/.bash/bin; suite (--detached, AOT) 354 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1108; PE debug directory types 13 and 20 only. Measured, both
+Native AOT (1108 run from a scratch copy of the rollback), 20,000 runs: `${f##*/}` 0.186 s -> 0.018 s (GNU 0.066, Git
+Bash 0.185: now ~3.7x faster than GNU, ~10x Git Bash); `${f%.*}` 0.021 -> 0.015; `${kv#*=}` 0.026 -> 0.014; the loop
+alone 0.012 both. `${s#*"$old"}` at 40 KB 7.89 s -> under 1 ms. Found by Claude: no reporter. Deployed beyond the
+release hg-1104: 1108, 1110.
+
+## 2026-12-03 -- RULED + BUILT: a `strings` row in the benchmark, first published at the next publish
+**Status:** Ruled and built; no benchmark run (publish's). His words: *"should this be a new line item in the perf
+chart?"*, then on Claude's position, *"yes, then the timeout question?"*. [CLAUDE] the position he said yes to: no row
+touched parameter expansion (checked: the eight rows' scripts use none bar two defaults), a large share of real
+script work; a row for string expansion as a class, not for pattern removal alone (a row built around what had just
+been made 3.7x faster than GNU would flatter the table), holding the still-slow kinds too; the new line starts at the
+next publish with one point (no row has been added since build 472; backfilling would mean timing old builds outside
+the one-way benchmark); compare3 is a contract tool, so his call. BUILT: tests/bench/strings.sh, 20,000 rounds of
+fourteen expansions (## # % %% by a literal and by a pattern, / //, substring, length, ^^ ,,), lengths summed and the
+last results printed; in compare3's rows and output-agreement lists (after loop_big; compare.sh's list too). Its
+output is equal in C#Bash 1110, PortableGit's bash and WSL's bash (checked by a direct run each, not compare3; rough
+times 0.18 / 1.9 / 0.52 s warm; a first WSL run took 5.3 s, WSL's cold start [inferred]). tools/perf-history.sh: README
+gives nine rows (its --add stops on eight: the next doc review must add the `strings` row to README's table).
+tools/perf-history.awk: a row's panel draws only the builds that have it (the committed drawer died, "division by
+zero", on a history with a late row: checked on a scratch copy), panels four to a line on as many lines as needed, one
+label for a one-point line; on today's history its chart is byte-identical to docs/perf-history.svg.
+
+## 2026-12-03 -- OPEN (6), put to him with the facts: which `timeout` C#Bash follows
+**Status:** Open, his to rule (his "then the timeout question?"). Facts gathered this day: POSIX.1-2024's page read
+(pubs.opengroup.org, timeout): synopsis `timeout [-fp] [-k time] [-s signal_name] duration utility [argument...]`;
+-f "Only time out the utility itself, not its descendants."; -p "Always preserve (mimic) the wait status of the
+executed utility, even if the time limit was reached." coreutils 9.6's NEWS entry (-f, -p added) NOT verified (the page
+timed out twice). Measured: C#Bash 1110 takes -p (`sh -c 'exit 3'` 3, a timeout 143), --preserve-status and
+--foreground; `-f` is not its own, so the fallback chain runs WSL's timeout, which refuses it (125). WSL's coreutils
+8.32 refuses -p and -f (125). C#Bash's --foreground (Builtins.Sys.cs: no Ctrl+Break outside the command's own group,
+so KillTree) stops the command AND its descendants; GNU 8.32's help: "in this mode, children of COMMAND will not be
+timed out", as POSIX's -f. [CLAUDE] position: POSIX.1-2024 as a superset of 8.32: keep -p, add -f as --foreground,
+and make --foreground/-f stop the command alone, as GNU and POSIX (its descendants stay in C#Bash's job object, so
+they still end with the shell). Criteria: no script valid under 8.32 changes behavior (-p and -f only add what 8.32
+refuses); POSIX is the standard. The cal precedent (Ubuntu's in WSL as the reference) settled a case where two
+versions DISAGREE on output; here they do not conflict, so it does not decide this. Falsifier: if WSL's Ubuntu is the
+reference for every utility's option set, -p must go (refused, 125), which breaks scripts using it today.
+
+## 2026-12-03 -- RULED (6): `timeout` follows POSIX.1-2024; -f added; --foreground / -f stop the command alone
+**Status:** Ruled; building. His word: *"yes"* to Claude's question *"Do you agree: POSIX.1-2024 for `timeout`, with
+`-f` and `--foreground` stopping only the command itself?"* (the entry above has the facts, the criteria and the
+falsifier). So: -p stays; -f is --foreground; on expiry (and -k's KILL) a --foreground / -f command is stopped alone,
+its descendants left running, as GNU's and POSIX's; without it, the command's own process group (Ctrl+Break) or its
+tree (KILL), as now. Closes open item (6).
+
+## 2026-12-03 -- BUILT (6): `timeout -f`, --foreground stops the command alone; FIXED (bugs list 38): -p after a stop (1114)
+**Status:** Done; deploy follows. Builtins.Sys.cs Timeout: -f parsed as --foreground ("foreground:f"); with it, a stop
+is Process.Kill(false) on the command alone (else KillTree, as before). Found while building, measured against GNU
+8.32 (sleep for the command, the long options): bugs list 38: -p after a stop of ours gave the stopped process's 255
+(1110: `timeout -p -s KILL` 255, GNU 137); and --foreground -s KILL gave 137, GNU 124 (GNU's 137 without it is
+timeout going with the command's group). Fix: the status a stop stands for is tracked (9 for KILL and -k's KILL, 15
+for the TERM Windows had no group to send): -p gives 128 + it; without -p, 137 only when KILL stopped the command's
+group, else 124. All seven statuses now equal GNU's (KILL, -p KILL, -f KILL, -p -f KILL, -f TERM, -p -f TERM, an exit
+in time). Found by design, recorded in KNOWN_LIMITATIONS: a C#Bash command's own children end with it even under -f
+(ConsoleMux.ChildJobs: each C#Bash shell's children are in its KILL_ON_JOB_CLOSE job); with cmd as the command its
+C#Bash grandchild survives -f (measured). [CLAUDE] this keeps his ruling: timeout stops the command alone; that
+command's own shell takes its children, an existing design, not timeout's. Case timeout_posix_fp (13 lines): red on
+1110 (255s, 137, -f refused, the grandchild under --foreground stopped). Suite (JIT) 349 passed, 0 failed, 6 AOT-only.
+
+## 2026-12-03 -- RECORD: DEPLOYED 1114 (timeout: POSIX -f, --foreground alone, bugs list 38)
+**Status:** Record. tools/deploy.sh: 1114 over 1110 in dist and ~/.bash/bin; suite (--detached, AOT) 355 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1110; PE debug directory types 13 and 20 only. Found by Claude:
+no reporter (nonin-0f's and daq-fd's timeout cases run without --foreground: unchanged). Deployed beyond the release
+hg-1104: 1108, 1110, 1114.
+
+## 2026-12-03 -- RULED (8), part 1: decide, normalize, convert; a `/<letter>/` argument is a path by its form alone
+**Status:** Ruled in part; built later with the rest of (8). Open item (8) ("the six differences between the path
+rules", DECISIONS "BUILT (csPath step 1)"), taken up at his question. His principle, his words: *"any path (as
+established) must first be normalized to c#bash form and _then_ converted as needed for args"*. On (1) (`/q/x` with no
+Q: drive: `Q:/x` as a known path, left in an argument), his words: *"testing for existance can be _VERY_ slow - a
+non-existent network drive kills the system - theform is a path unless it is arg set to sed or similar?"*, then
+*"yes"* to Claude's question *"no existence test, `/<letter>/…` is a path by its form, and the opt-outs remain the
+answer for programs whose arguments are expressions?"*. [CLAUDE] facts put with it: the test was GetLogicalDrives
+(csPath.cs StartConverted), Windows' drive-letter table, recalled to do no I/O (a dead network drive not tested: that
+needs one of his mappings removed); it protected little (this machine maps A: B: J: K: L: P:, so a sed address `/a/d`
+already became `A:/d`); C#Bash's own sed/awk/grep/jq are builtins and never converted, MSYS programs are left alone,
+WSL gets Linux form; for a native Windows program taking expressions, MSYS_NO_PATHCONV and MSYS2_ARG_CONV_EXCL already
+work; Git Bash decides by form alone (`/q/x` -> `Q:/x`, measured 2026-12-03). So: the existence test goes, (1)
+disappears. Also from this discussion, [CLAUDE]: under his order (4) is no difference (one path, converted per target:
+`nul` for a Windows program); (2), (5), (6) are questions of the test that decides a path; (3) disappears, which
+reverses his 2026-10-10 "the rest of the argument is left as typed (no backslash rewriting)" and, for that case, the
+2026-11-07 reference "Git Bash decides what a Windows program receives": put to him, NOT yet answered (his "yes"
+answered (1) only). Correction to "BUILT (csPath step 1)": its "(3) has no reason found" was wrong; the 2026-10-10
+ruling is the reason. Still open: (3)'s reversal; (5), whether a backslash after `/tmp` counts as part of the form.
+
+## 2026-12-03 -- RULED (8), part 2: (3) an argument decided to be a path is normalized whole; two rulings RETIRED
+**Status:** Ruled; built later with the rest of (8). Claude asked: *"Do you agree that an argument decided to be a path
+is normalized whole, so `/c/x\y` becomes `C:/x/y`, superseding those two rulings for this case?"*, the two put as
+"2026-10-10: only the start of an argument converts, and 'the rest of the argument is left as typed (no backslash
+rewriting)'" and "2026-11-07: Git Bash decides what a Windows program receives". His words: *"yes, those two rulings
+are retired."*, then *"These were the only two rulings at issue?"* (checked: no other ruling covers backslashes in a
+Windows program's arguments). RETIRED: 2026-10-10's clause "the rest of the argument is left as typed (no backslash
+rewriting)" (DECISIONS "DECIDED AND BUILT: a Windows program's MSYS-form path arguments are converted"); 2026-11-07's
+"Git Bash decides what Claude relies on on Windows (what a Windows program receives)", entirely: what a Windows program
+receives is decided by his order (decide, normalize, convert); Git Bash's measured behavior stays evidence where that
+order does not settle a case. KEPT: GNU bash is the gold master (the other half of 2026-11-07); 2026-10-10's "only at
+the START of an argument" (it decides which arguments are paths; Claude's bullet had bundled it in as context, said so
+to him; 2026-10-30's "RULED DEFERRED: MSYS paths inside arguments" rests on it). Still open: (5).
+
+## 2026-12-03 -- RULED (8), part 3: any path csPath accepts is normalized to C#Bash's native form, END OF STORY
+**Status:** Ruled. His words, on Claude's question about (5) (`/tmp\x`, a backslash after the root): *"ok, here is a
+ruling; _any_ path accepted by csPath is normalized to c#bash native form. END OF STORY. after that, it is a matter of
+how a path is applied to 'anyhwere' it is to be used?"* [CLAUDE] So path handling is three steps and only two carry
+questions: ACCEPT (is this a path, in this context), NORMALIZE (always to native form: no exceptions, not re-opened),
+APPLY (the form each destination needs). The six differences fall into those: (1) (2) (5) (6) are acceptance, (3) is
+normalization (settled by this ruling), (4) is application. Claude's acceptance and application details for the
+build were put to him as one plan (recorded with his answer).
+
+## 2026-12-03 -- GO (8): accept, normalize, apply (his "go" on Claude's plan)
+**Status:** GO; building. The plan he said go to: ACCEPT: a known path (cd, redirections, file tools' operands, test)
+everything, as today; a Windows program's argument (at its start, after `=` or a one-letter option, as today):
+`/<letter>/...` by its form alone (no drive check), `/tmp` and `/tmp/...`, `//host/share/...`, a colon list only when
+every piece is accepted, never a bare `/c`; (5), Claude's detail, a backslash right after the root counts as `/`
+(`/tmp\x`, `/c\x` accepted). NORMALIZE: native form (`C:/...`, forward slashes throughout, `/tmp` the temp folder).
+APPLY: C#Bash itself native (its redirections take `/dev/null`); a Windows program native, `/dev/null` as `nul`, a
+list joined by `;`; WSL `/mnt/c/...`, a list by `:`; an MSYS program untouched. Code: the drive check goes; an
+accepted argument is normalized whole; a backslash after the root accepted; cases encoding the old behavior updated, a
+new case red on the old build; KNOWN_LIMITATIONS' argument-conversion section rewritten; suite; deploy.
+
+## 2026-12-03 -- BUILT (8): accept by form, normalize through FormOf, apply (1119)
+**Status:** Done; deploy follows. csPath.StartConverted: ACCEPT `/<letter>/` or `/<letter>\` (any letter: the
+GetLogicalDrives test removed), `/tmp`, `/tmp/`, `/tmp\`; NORMALIZE with FormOf, the same function a known path's
+`Form` uses (so the two rules cannot drift again); APPLY: native for a Windows program, LinuxForm for Linux. Not
+accepted, as before: a bare `/c`, a word holding `;`, a path already in Windows form (`C:\x`: normalizing it would give
+cmd's builtins `C:/x`, whose `/x` they read as a switch). Measured through `cmd //c echo` (1114 -> 1119): `/c/x\y`
+C:/x\y -> C:/x/y; `/q/x` /q/x -> Q:/x; `/tmp\x` as typed -> the temp folder's x; `/c\x` as typed -> C:/x;
+`--f=/q/x\y` -> `--f=Q:/x/y`; `/c/x:/q/y` C:/x;/q/y -> C:/x;Q:/y; `/c`, `/e`, `C:\x\y`, `//host/s/x` unchanged;
+both opt-outs still work (set in the script; set by an OUTER shell for a Bash.exe started BY PATH, the variable's own
+value `/a/` was converted to `A:/`: that child is any Windows program, while `bash` by name, this shell, gets it as
+typed, as documented: no finding, Claude's mid-turn mention withdrawn). Cases: native_args (no-drive, backslash; new
+drive-bs, tmp-bs, list-nd) and native_args_within (eq-no-drive; new eq-bs, opt-bs): the 8 lines red on 1114, green
+here. Docs: KNOWN_LIMITATIONS' argument section, ARCHITECTURE and IMPLEMENTATION's csPath text (no longer "as Git
+Bash"), csPath.cs's summaries. Suite (JIT) 349 passed, 0 failed, 6 AOT-only. Closes open item (8).
+
+## 2026-12-03 -- RECORD: DEPLOYED 1119 ((8): accept, normalize, apply)
+**Status:** Record. tools/deploy.sh: 1119 over 1114 in dist and ~/.bash/bin; suite (--detached, AOT) 355 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1114; PE debug directory types 13 and 20 only; live through
+this session's `bash`: `cmd //c echo "/c/x\y" /q/x` gives `C:/x/y Q:/x`. Every session on this machine gets it at its
+next command (~/.bash/bin). No reporter; no session messaged (KNOWN_ISSUES carries the change). Deployed beyond the
+release hg-1104: 1108, 1110, 1114, 1119.
+
+## 2026-12-03 -- RULED + GO: (9) bash's `ulimit -v`/`-t` on job limits; release.sh releases on any installed file's change; then publish
+**Status:** Ruled; building, then the publish. Asked *"what is (9)? what is release.sh item?"*, Claude explained each
+with a position; his words: *"your position doe both; go"*, then *"then publish"*. (9), Claude's position as put:
+bash's own `ulimit` (a missing standard builtin), `-v` (memory) and `-t` (CPU seconds) as Windows job limits on the
+children started while the limit is set, scoped as bash's (a subshell's limit ends with it), its other options saying
+plainly they are not available; not a `contain` command (web-3b's request, DECISIONS "REQUESTED (web-3b...)").
+release.sh, Claude's position as put: a release whenever anything the installer installs has changed, compared with
+the newest release's contents (until now only Bash.exe, Wombat's build and the specification version made one; the
+start file, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md or the default config alone did not). Closes open item (9) and
+release.sh's item. "then publish": the run's end is the go (memory publish-at-end-of-run); quiet machine checked.
+
+## 2026-12-03 -- BUILT: release.sh releases on any installed file's change; `ulimit -v`/`-t` (1121)
+**Status:** Done; deploy, then the publish. release.sh: one SHA-256 over every staged payload file (sorted by path)
+and the manifest, named in the release text ("Installed files: SHA-256 ..."); "already carried" = the newest release
+names the same one (the three old keys stay in the text as information). Checked on the last payload: a copy hashes
+the same, a one-byte change to KNOWN_LIMITATIONS.md changes it; the dry run itself needs a published rev (it refuses
+a build newer than the last publish), so its first real run is this publish. ulimit (Builtins.Sys.cs Ulimit;
+ShellEnvironment.Limits, a ChildLimits copied and restored as Umask; ConsoleMux ChildJobs.Attach puts a child into a
+cached job per limit pair, nested in the shell's, KILL_ON_JOB_CLOSE | BREAKAWAY_OK | PROCESS_MEMORY | PROCESS_TIME):
+output equals GNU 5.1's for -v, -t, -a, two queried, a subshell's scope, bad value (1), unknown option (2, its usage
+line 5.1's, no R); GNU refuses raising after `ulimit -v N` (its hard limit), C#Bash has one limit and allows it
+(KNOWN_LIMITATIONS). Enforced, measured: under -v 65536 a child's 100 M-character printf fails ("memory exhausted"), a
+small command runs; under -t 1 a busy loop is ended with 0xC0000044 (STATUS_QUOTA_EXCEEDED; read as its low byte 68),
+now mapped by ShellStatus to 137, GNU's measured status (`ulimit -t` sets the hard limit; Linux's KILL). FOUND, put to
+him as a new item, not built: a program started detached escapes the limits, and `&` in a script another C#Bash runs
+starts detached (2026-10-05's design, so it can outlive that script): under -v 65536 such a background child
+allocated the full 100 M characters (measured); a top-level shell's `&` and every foreground program are held.
+Cases: ulimit_job_limits (red on 1119); compgen_local, help_builtin (136 builtins documented) and unserviced_log
+(`suspend` now its missing builtin) updated, their ulimit lines now right. Docs: KNOWN_ISSUES (fixed; the Requested
+entry removed), KNOWN_LIMITATIONS (what differs), USING, FEATURES, IMPLEMENTATION. Suite (JIT) 349 passed, 0 failed
+before the new case's row.
+
+## 2026-12-03 -- RECORD: DEPLOYED 1121 (`ulimit`, release.sh's key)
+**Status:** Record. tools/deploy.sh: 1121 over 1119 in dist and ~/.bash/bin; suite (--detached, AOT) 356 passed, 0
+failed (ulimit_job_limits included); battery 221 of 237, baseline 216; rollback *.rev1119; PE debug directory types 13
+and 20 only; live: `bash -c 'ulimit -a'` gives the two lines. Deployed beyond the release hg-1104: 1108, 1110, 1114,
+1119, 1121. Next: the reporter told (web-3b's project, now the WEB session web-d7), then the publish.
+
+## 2026-12-03 -- RECORD: the doc review for the publish of build 1121 (his "then publish")
+**Status:** Record; tools/publish.sh follows. Benchmark (compare3 on dist 1121, hosted by C#Bash, every local session
+idle), run twice: the first (11:02) read C#Bash's `pipeline` row at 0.125 s against 0.094 s in 1102's table, more
+than the other shells moved, with the launch baseline at +17 % before the rows; a diagnostic A/B (pipeline.sh alone,
+builds 1102 and 1121 alternated nine times, the 1102 rollback copied to a scratch Bash.exe) gave best 0.099 s and
+0.100 s: no regression, the machine. Rerun (11:08), the table: every row's output equal in all three shells; sieve
++1.9 % / −1.6 %, launch +21.1 % / +2.6 % (the start of both runs read high); every shell about 5 % slower than 1102's
+table, ratios as before: interpreter 8.4–12.3× / 2.3–3.6× (strings 11.4× / 3.6×), coreutils 204× / 16.0×, pipeline
+0.119 / 0.154 / 0.370 s (3.1×, 1.3×), startup 9.0 ms against 25.7 and 102.7. README: the table with the new `strings`
+row ("20 k rounds of 25 parameter expansions"; strings.sh's header said "fourteen": corrected to 25, the 13 expansions
+and 12 lengths a round), the startup line, 356 cases (and DEVELOPING); docs/PERFORMANCE: the run paragraph (the first
+run and the A/B said), ranges, pipeline, caveats' run and loop_big history (to 2026-12-03, closing the logged minor);
+perf-history --add (1121, 23 builds; nine rows, the drawer's late row in use); KNOWN_ISSUES heading "Fixed in build 1121
+(first released as hg-1122), since hg-1104 (build 1102)". The release: by the new key (Installed files: SHA-256), due.
+The message to the reporter waits until after the publish (a busy peer during the benchmark would have disturbed it).

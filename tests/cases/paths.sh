@@ -1,8 +1,8 @@
 # The shell's path form is FORWARD SLASH in BOTH directions (ratified 2026-09-11, made symmetric
 # 2026-09-12, superseding decision 3 of 2026-09-04). Outbound: pwd/$PWD/mktemp/realpath return
 # `E:/x`, never `E:\x` — backslash is the shell's escape character, so a backslash path is a value
-# the shell's own operations misread. Inbound: TranslatePath maps MSYS `/c/x` to `C:/x` and
-# normalises any backslashes, so a path that goes out and comes back in is the same string.
+# the shell's own operations misread. Inbound: csPath.ForFiles maps MSYS `/c/x` to `C:/x` and
+# normalizes any backslashes, so a path that goes out and comes back in is the same string.
 # The conversion is a PATH boundary, not a text rewrite: backslash keeps its escape meaning in
 # every argument (installer-79's caution, made permanent below).
 cd "$(dirname "$0")/.." || exit 1

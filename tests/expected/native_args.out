@@ -8,6 +8,9 @@ middle ok
 unc ok
 no-drive ok
 backslash ok
+drive-bs ok
+tmp-bs ok
+list-nd ok
 off ok
 excl-all ok
 excl-pref ok

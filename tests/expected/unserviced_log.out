@@ -9,11 +9,11 @@ complete | complete (programmable completion) | not available |
 set | POSIX mode (set -o posix) | not available, went on without it | 
 bash | output process substitution >( ) is not supported | refused when parsed, exit 2 | 
 bash | output process substitution >( ) is not supported | refused when parsed, exit 2 | 
-ulimit | ulimit | not implemented: command not found, exit 127 | 
+suspend | suspend | not implemented: command not found, exit 127 | 
 help | bind | not implemented: answered with its page | bind
 help | zzzz | no help topic, exit 1 | zzzz
 --- whole lines, valid JSON
 lines: 10, parsed: 10, fields: time,build,tool,feature,message,args,outcome,source,line
 --- BASH_UNSERVICED_LOG: another file, or /dev/null for none
-ulimit | ulimit | not implemented: command not found, exit 127 | 
+suspend | suspend | not implemented: command not found, exit 127 | 
 unchanged: yes

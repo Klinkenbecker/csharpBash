@@ -26,7 +26,7 @@ complete -F f x 2> /dev/null                       # not currently available
 set -o posix 2> /dev/null; set +o posix            # not available, going on
 eval 'cat >(cat)' 2> /dev/null                     # refused when parsed
 "$BASH" -c 'cat >(cat)' 2> /dev/null               # ... by a shell of its own
-ulimit -n 2> /dev/null                             # a bash builtin C#Bash lacks
+suspend 2> /dev/null                               # a bash builtin C#Bash lacks
 help bind > /dev/null                              # help: not implemented
 help zzzz 2> /dev/null                             # help: no topic
 show "$log"
@@ -35,7 +35,7 @@ echo "--- whole lines, valid JSON"
 echo "lines: $(wc -l < "$log"), parsed: $(jq -c . "$log" | wc -l), fields: $(jq -r 'keys_unsorted | join(",")' "$log" | head -n 1)"
 
 echo "--- BASH_UNSERVICED_LOG: another file, or /dev/null for none"
-(export BASH_UNSERVICED_LOG="$PWD/other.jsonl"; ulimit 2> /dev/null); show other.jsonl
-n=$(wc -l < "$log"); (export BASH_UNSERVICED_LOG=/dev/null; ulimit 2> /dev/null); echo "unchanged: $([ "$(wc -l < "$log")" = "$n" ] && echo yes || echo no)"
+(export BASH_UNSERVICED_LOG="$PWD/other.jsonl"; suspend 2> /dev/null); show other.jsonl
+n=$(wc -l < "$log"); (export BASH_UNSERVICED_LOG=/dev/null; suspend 2> /dev/null); echo "unchanged: $([ "$(wc -l < "$log")" = "$n" ] && echo yes || echo no)"
 
 cd .. && rm -rf "$d"

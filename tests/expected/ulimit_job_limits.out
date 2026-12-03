@@ -1,0 +1,16 @@
+unlimited
+unlimited
+cpu time                   (seconds, -t) unlimited
+virtual memory              (kbytes, -v) unlimited
+sub: 100000
+after: unlimited
+cpu time                   (seconds, -t) 5
+virtual memory              (kbytes, -v) 1000
+unlimited
+bogus: 1
+z: 2
+n: 1
+no limit: allocated 100000000
+-v 65536: allocated 0
+-v 65536 small: small ok
+cpu: 137

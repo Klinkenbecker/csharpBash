@@ -40,13 +40,14 @@ public static class Glob
 
 	private static readonly Dictionary<(string, bool), Regex> _cache = new();
 
-	/// <summary>Translate a shell pattern to an anchored .NET regex.</summary>
+	/// <summary>Translate a shell pattern to an anchored .NET regex. Its end is `\z`: .NET's `$` also matches before a
+	/// final newline, so `$'abc\n'` matched `a*c` (bugs list 36, 2026-12-03).</summary>
 	public static Regex ToRegex(string pattern, bool ignoreCase = false)
 		{
 		lock (_cache)
 			{
 			if (_cache.TryGetValue((pattern, ignoreCase), out var cached)) return cached;
-			var re = new Regex("^" + ToRegexBody(pattern) + "$",
+			var re = new Regex("^" + ToRegexBody(pattern) + "\\z",
 				(ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None) | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 			if (_cache.Count > 512) _cache.Clear();
 			_cache[(pattern, ignoreCase)] = re;

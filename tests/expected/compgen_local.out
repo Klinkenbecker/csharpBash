@@ -16,7 +16,7 @@
 -b has no bind
 -b HAS enable
 -b HAS help
--b has no ulimit
+-b HAS ulimit
 -b has no caller
 -b has no logout
 -b has no suspend

@@ -263,6 +263,7 @@ public sealed class ShellEnvironment
 		CurrentLine = src.CurrentLine;
 		AutoExport = src.AutoExport;
 		Umask = src.Umask;
+		Limits = src.Limits;
 		Cwd = src.Cwd;              // a stage starts where the pipeline does ...
 		OwnsProcessCwd = false;     // ... and never moves the process cwd
 		_baseCwd = src.OwnsProcessCwd ? src.Cwd : src._baseCwd;
@@ -338,6 +339,10 @@ public sealed class ShellEnvironment
 	/// <summary>The `umask` builtin's file-creation mask, as permission bits (default 0022). Stored and
 	/// printed only: Windows files have no mode bits for it to clear (DECISIONS 2026-10-10, umask).</summary>
 	public int Umask { get; set; } = 0b000_010_010;
+
+	/// <summary>The `ulimit` builtin's limits for the programs this shell starts (memory, CPU time; unlimited by default),
+	/// set on each as Windows job limits (<see cref="ChildJobs.Attach"/>); a subshell's end with it, as bash's.</summary>
+	public ChildLimits Limits { get; set; } = ChildLimits.None;
 
 	/// <summary>True for a shell whose cwd IS the process cwd; false for a pipeline stage's copy.</summary>
 	public bool OwnsProcessCwd { get; private set; }
@@ -865,6 +870,7 @@ public sealed class ShellEnvironment
 		internal string Arg0 = "";
 		internal string Cwd = "";
 		internal int Umask;
+		internal ChildLimits Limits;
 		internal bool PipePending; internal int PipeCode;   // PIPESTATUS as it stood, still pending (2026-11-14)
 		}
 
@@ -892,6 +898,7 @@ public sealed class ShellEnvironment
 			Arg0      = _arg0,
 			Cwd       = this.Cwd,
 			Umask     = this.Umask,
+			Limits    = this.Limits,
 			PipePending = _pipePending, PipeCode = _pipeCode,
 			};
 		return s;
@@ -907,6 +914,7 @@ public sealed class ShellEnvironment
 		foreach (var p in s.Positionals.Reverse()) _positionals.Push(p);
 		_arg0 = s.Arg0;
 		Umask = s.Umask;        // `( umask 077 )` leaves the parent's mask alone
+		Limits = s.Limits;      // `( ulimit -v N )` too
 		_pipePending = s.PipePending; _pipeCode = s.PipeCode;   // `$(false)` leaves the caller's PIPESTATUS alone
 		Cwd = s.Cwd;            // `( cd x )` / `$( cd x )` end where they started
 		ReassertProcessCwd();   // the process cwd too, for the shell that owns it

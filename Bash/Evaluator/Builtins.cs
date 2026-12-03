@@ -24,7 +24,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		"echo", "printf", "cd", "pwd", "export", "unset", "set", "shift", "read",
 		"true", "false", ":", "exit", "return", "break", "continue", "source", ".",
 		"local", "declare", "typeset", "eval", "type", "command", "test", "[",
-		"sleep", "env", "history", "fc", "umask", "times", "trap", "jobs", "wait", "fg", "bg", "disown", "nohup", "setsid",
+		"sleep", "env", "history", "fc", "umask", "ulimit", "times", "trap", "jobs", "wait", "fg", "bg", "disown", "nohup", "setsid",
 		"shopt", "alias", "unalias", "builtin", "readonly", "exec", "let",
 		"pushd", "popd", "dirs", "mapfile", "readarray", "getopts", "yes", "compgen", "complete", "compopt",
 		"basename", "dirname", "seq", "mkdir", "cat", "head", "tail", "wc", "rev", "tac",
@@ -287,6 +287,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		["history"] = "history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]",
 		["fc"] = "fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]",
 		["umask"] = "umask [-p] [-S] [mode]",
+		["ulimit"] = "ulimit [-SHabcdefiklmnpqrstuvxPT] [limit]",
 		["times"] = "times",
 		["source"] = "source filename [arguments]",
 		["getopts"] = "getopts optstring name [arg ...]",
@@ -466,6 +467,7 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 			"ln"      => Ln(args),
 			"truncate"=> Truncate(args),
 			"timeout" => Timeout(args),
+			"ulimit"  => Ulimit(args),
 			"id"      => Id(args),
 			"whoami"  => Whoami(args),
 			"nproc"   => Nproc(args),
@@ -700,6 +702,9 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 	private static string ExprDoMatch(string s, string regex)
 		{
 		var pat = regex.Replace("\\(", "(").Replace("\\)", ")").Replace("\\{", "{").Replace("\\}", "}").Replace("\\+", "+").Replace("\\?", "?");
+		int slashes = 0;   // a last `$` not escaped is the very end: .NET's `$` also matches before a final newline (bugs list 36)
+		while (slashes < pat.Length - 1 && pat[pat.Length - 2 - slashes] == '\\') slashes++;
+		if (pat.EndsWith('$') && slashes % 2 == 0) pat = pat[..^1] + "\\z";
 		try
 			{
 			var m = System.Text.RegularExpressions.Regex.Match(s, "^(?:" + pat + ")");

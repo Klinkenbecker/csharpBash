@@ -14,8 +14,9 @@ public sealed partial class Builtins
 
 	/// <summary>Translate a POSIX Basic Regular Expression to .NET syntax: `\(` `\)` `\{` `\}`
 	/// `\+` `\?` `\|` are operators and their bare forms literals; `\&lt;` `\&gt;` → `\b`;
-	/// `[[:alpha:]]` classes are expanded. Used by grep/sed in their default mode.</summary>
-	private static string BreToNet(string pat)
+	/// `[[:alpha:]]` classes are expanded. Used by grep/sed in their default mode. An anchoring `$` is `\z` (the very end;
+	/// .NET's `$` also matches before a final newline: bugs list 36), or `$` for sed's M flag.</summary>
+	private static string BreToNet(string pat, bool multiline = false)
 		{
 		// POSIX/GNU: `^` anchors only at the start of the RE or right after `\(` / `\|`, and `$` only
 		// at the end or right before `\)` / `\|`; elsewhere both are literals. A `*` at a start (also
@@ -41,7 +42,7 @@ public sealed partial class Builtins
 				{
 				bool anchor = i == pat.Length - 1
 				              || (i + 2 < pat.Length && pat[i + 1] == '\\' && pat[i + 2] is ')' or '|');
-				sb.Append(anchor ? "$" : "\\$");
+				sb.Append(anchor ? (multiline ? "$" : "\\z") : "\\$");
 				start = false;
 				continue;
 				}
@@ -66,7 +67,7 @@ public sealed partial class Builtins
 	/// is refused loudly. `\Q...\E` is resolved first (<see cref="UnquotePcre"/>).</summary>
 	private static string PcreToNet(string pat)
 		{
-		pat = UnquotePcre(pat);
+		pat = EndAnchors(UnquotePcre(pat));
 		if (!pat.Contains("\\K")) return pat;
 		var branches = new List<(int Start, int End, List<int> Keeps)>();
 		int depth = 0, branchStart = 0;
@@ -156,8 +157,9 @@ public sealed partial class Builtins
 		}
 
 	/// <summary>ERE → .NET: mostly identity, plus POSIX classes and `\&lt;` `\&gt;`. A `*` at the start
-	/// of the RE, a group or a branch is a literal, as in GNU (.NET rejected it).</summary>
-	private static string EreToNet(string pat, bool awk = false)
+	/// of the RE, a group or a branch is a literal, as in GNU (.NET rejected it). `$` is `\z`, or `$` for sed's M flag
+	/// (see <see cref="BreToNet"/>).</summary>
+	private static string EreToNet(string pat, bool awk = false, bool multiline = false)
 		{
 		var sb = new StringBuilder(pat.Length + 8);
 		bool start = true;
@@ -174,6 +176,7 @@ public sealed partial class Builtins
 				}
 			if (c == '*' && start) { sb.Append("\\*"); start = false; continue; }
 			if (c == '[') { i = AppendBracket(pat, i, sb, awk); start = false; continue; }
+			if (c == '$') { sb.Append(multiline ? "$" : "\\z"); start = false; continue; }
 			sb.Append(c);
 			start = c is '(' or '|' or '^';
 			}
@@ -225,6 +228,26 @@ public sealed partial class Builtins
 				}
 			sb.Append(']');
 			i = close;
+			}
+		return sb.ToString();
+		}
+
+	/// <summary>Each `$` outside a set and not escaped as `\z`, the very end: .NET's `$` also matches before a final newline
+	/// (bugs list 36, 2026-12-03). For `[[ =~ ]]` (glibc's ERE, before <see cref="PosixBrackets"/>) and grep -P (GNU grep
+	/// gives 0 for `a$` over the -z record "a\n"). A pattern that turns on PCRE's multiline mode (`(?m)`, `(?im:`) is left
+	/// as written.</summary>
+	internal static string EndAnchors(string re)
+		{
+		if (re.IndexOf('$') < 0 || Regex.IsMatch(re, @"\(\?[a-zA-Z-]*m")) return re;
+		var sb = new StringBuilder(re.Length + 4);
+		for (int i = 0; i < re.Length; i++)
+			{
+			char c = re[i];
+			if (c == '\\' && i + 1 < re.Length) { sb.Append(c).Append(re[++i]); continue; }
+			int close = c == '[' ? BracketClose(re, i) : -1;
+			if (close >= 0) { sb.Append(re, i, close - i + 1); i = close; continue; }
+			if (c == '$') sb.Append("\\z");
+			else sb.Append(c);
 			}
 		return sb.ToString();
 		}
@@ -322,7 +345,7 @@ public sealed partial class Builtins
 		{
 		string pat = fixedStr ? Regex.Escape(pattern) : pcre ? PcreToNet(pattern) : ere ? EreToNet(pattern) : BreToNet(pattern);
 		if (wholeWord) pat = $@"(?<![\w])(?:{pat})(?![\w])";
-		if (wholeLine) pat = $"^(?:{pat})$";
+		if (wholeLine) pat = $"^(?:{pat})\\z";
 		var opts = RegexOptions.CultureInvariant | (icase ? RegexOptions.IgnoreCase : RegexOptions.None);
 		return new Regex(pat, opts);
 		}
@@ -465,7 +488,7 @@ public sealed partial class Builtins
 			if (patterns.Count == 1 && !zeroPatterns && !icase && !pcre)
 				must = fixedStr ? (patterns[0].Length > 0 ? patterns[0] : null) : RequiredLiteral(pat);
 			if (wordMatch) pat = $@"(?<![\w])(?:{pat})(?![\w])";
-			if (lineMatch) pat = $"^(?:{pat})$";
+			if (lineMatch) pat = $"^(?:{pat})\\z";   // -z: a record may end in a newline, which -x does not take (bugs list 36)
 			re = new Regex(pat, RegexOptions.CultureInvariant | (icase ? RegexOptions.IgnoreCase : RegexOptions.None));
 			}
 		catch (ArgumentException ex) { Console.Error.WriteLine($"grep: {ex.Message}"); return 2; }
@@ -986,8 +1009,8 @@ public sealed partial class Builtins
 				if (c == '\\') { p++; if (p >= s.Length) throw Bad("unexpected end of script"); delim = s[p]; }
 				p++;
 				var re = SedConvertEscapes(SedReadDelim(s, ref p, delim), SedText.Regex, Bad);
-				bool ic = false, modifier = false;
-				while (p < s.Length && (s[p] == 'I' || s[p] == 'M')) { if (s[p] == 'I') ic = true; modifier = true; p++; }
+				bool ic = false, ml = false, modifier = false;
+				while (p < s.Length && (s[p] == 'I' || s[p] == 'M')) { if (s[p] == 'I') ic = true; else ml = true; modifier = true; p++; }
 				// `//` is the last regex used (null here; SedShared.Use), as GNU; with none before it in the script, or
 				// with a modifier, an error. It was Regex(""), which matched every line.
 				if (re.Length == 0)
@@ -996,7 +1019,8 @@ public sealed partial class Builtins
 					return anyRe ? new SedAddr { Kind = 3, Re = null } : throw Bad("no previous regular expression");
 					}
 				anyRe = true;
-				return new SedAddr { Kind = 3, Re = new Regex(ere ? EreToNet(re) : BreToNet(re), ic ? RegexOptions.IgnoreCase : RegexOptions.None) };
+				return new SedAddr { Kind = 3, Re = new Regex(ere ? EreToNet(re, multiline: ml) : BreToNet(re, ml),
+					(ic ? RegexOptions.IgnoreCase : RegexOptions.None) | (ml ? RegexOptions.Multiline : RegexOptions.None)) };
 				}
 			return null;
 			}
@@ -1096,7 +1120,7 @@ public sealed partial class Builtins
 					else
 						{
 						pat = SedConvertEscapes(pat, SedText.Regex, Bad);   // after the flags: GNU's error position
-						cmd.SRe = new Regex(ere ? EreToNet(pat) : BreToNet(pat), opts); anyRe = true;
+						cmd.SRe = new Regex(ere ? EreToNet(pat, multiline: multiline) : BreToNet(pat, multiline), opts); anyRe = true;
 						}
 					break;
 					}

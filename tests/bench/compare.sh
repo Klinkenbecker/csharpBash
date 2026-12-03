@@ -29,7 +29,7 @@ best() {
 echo "reference : $ref"
 echo "candidate : $cs"
 printf '%-12s %10s %10s %8s\n' script reference csharpbash ratio
-for s in loop arith func loop_big coreutils pipeline find; do
+for s in loop arith func loop_big strings coreutils pipeline find; do
 	[ -f "$here/$s.sh" ] || continue
 	g=$(best "$ref" "$here/$s.sh")
 	c=$(best "$cs" "$here/$s.sh")

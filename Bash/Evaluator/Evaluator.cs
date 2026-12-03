@@ -2912,7 +2912,7 @@ public sealed class Evaluator
 			}
 
 		if (_currentJob is not null) _currentJob.ChildPid = proc.Id;
-		if (!detached) ChildJobs.Attach(proc);   // dies with us (host timeout kills) - best effort
+		if (!detached) ChildJobs.Attach(proc, _env.Limits);   // dies with us (host timeout kills), under `ulimit`'s limits - best effort
 		if (hideConsole && !detached) HiddenConsole.Adopt(proc);   // never share a detached child's console
 
 		bool brokenPipe = false;
@@ -3182,6 +3182,7 @@ public sealed class Evaluator
 		0xC000013A                             => 130,   // ended by Ctrl+C: SIGINT
 		0x80000003                             => 133,   // breakpoint: SIGTRAP
 		0xC0000409                             => 134,   // fail-fast (abort, buffer overrun): SIGABRT
+		0xC0000044                             => 137,   // quota exceeded: `ulimit -t`'s CPU time ran out; Windows ends it at once, as Linux's KILL at the hard limit `ulimit -t` sets (GNU: 137, measured)
 		_                                      => code & 0xFF,
 		};
 
@@ -3908,7 +3909,7 @@ public sealed class Evaluator
 				try
 					{
 					// glibc's bracket expressions made .NET's ([[:digit:]] was read as the set `[:digt` then `]`, 2026-11-07)
-					m = System.Text.RegularExpressions.Regex.Match(left, Builtins.PosixBrackets(pattern),
+					m = System.Text.RegularExpressions.Regex.Match(left, Builtins.PosixBrackets(Builtins.EndAnchors(pattern)),
 						Options.NoCaseMatch ? System.Text.RegularExpressions.RegexOptions.IgnoreCase : System.Text.RegularExpressions.RegexOptions.None);
 					}
 				catch (ArgumentException) { throw new CondTestError(2); }   // bash says nothing: status 2 (2026-11-07; it printed one)

@@ -1,0 +1,16 @@
+1: b/c.d/e.f e.f a/b/c.d a a/b/c.d/e a/b/c d/e.f f
+2: [a/b/c.d/e.f] [a/b/c.d/e.f] [a/b/c.d/e.f] [a/b/c.d/e.f]
+3: [x/] [] [/x] []
+4: [a] [] [a] [] [aaa] [aaa]
+5: [b?c[d]e\f] [c[d]e\f] [a*b?c] [a*b?c[d] [f] [a*b?c[d]e]
+6: [b?c[d]e\f] [a*b] [a*b?]
+7: [x] [xa] [x]
+8: [x\y] [x] [y\z] [z]
+9: [$'two/three\nfour'] [four] [$'one\ntwo'] [one]
+10: ö.txt é/ü é/ü/ö /ö.txt
+11: [] [] [] []
+12: [a/b/c.d/e.f] [] [a/b/c.d/e.f] [] [b/c.d/e.f] [a/b/c.d]
+13: r t u | p/q s u | q/r t u
+14: [/c.d/e.f] [/c.d/e.f] [a]
+15: [a*b?c[d]e\f] [b?c[d]e\f]
+16: [b,c}d] [a{b] [c}d] [a{b,c]

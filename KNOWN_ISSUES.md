@@ -26,9 +26,40 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   a full jq through the fallback chain.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
-- **`ulimit`** (asked for once, 2026-12-01): a memory or CPU-time cap on the programs a script starts, as bash's
-  `ulimit -v` and `-t` set; C#Bash has no `ulimit`. Its children already end when it does (each runs in a job object
-  that closes with the shell, unless started detached). Until then: none in C#Bash.
+
+## Fixed in build 1121 (first released as hg-1122), since hg-1104 (build 1102)
+
+- **1121:** `ulimit` (asked for 2026-12-01): `ulimit -v` (memory, KiB) and `ulimit -t` (CPU seconds) now hold the
+  programs a script starts to those limits, as bash's; a program that runs out of CPU time ends with status 137, as
+  under bash. `ulimit -a` shows the two. KNOWN_LIMITATIONS has what differs from bash.
+
+- **1119:** a path in a Windows program's argument is now taken by its form and handed over whole in Windows form:
+  `/c/x\y` reaches it as `C:/x/y` (it was `C:/x\y`), `/q/x` as `Q:/x` whether or not Q: exists (it was left as typed),
+  and `/tmp\x` and `/c\x` are converted too (they were left). `MSYS_NO_PATHCONV` and `MSYS2_ARG_CONV_EXCL` still turn it
+  off (KNOWN_LIMITATIONS has the trap: a sed address `/a/d` for a Windows build of sed).
+
+- **1114:** `timeout -p` (`--preserve-status`) gave 255 when `timeout` had to stop the command, not the status the
+  signal leaves: 137 after `-s KILL` or `-k`, 143 after TERM (found 2026-12-03). It now gives those, as GNU's.
+
+- **1114:** `timeout --foreground` stopped the command's descendants too, and gave 137 after `-s KILL`; it now stops
+  the command alone, as GNU's and POSIX's ("Only time out the utility itself, not its descendants"), with status 124.
+  `-f` is now taken as its POSIX name (it went to another `timeout`, which refused it); `-p` already was.
+
+- **1110:** with `shopt -s nocasematch`, pattern removal ignored case: `s=ABC` gave `BC` for `${s#a}`, `AB` for
+  `${s%c}`, `C` for `${s#*b}` (found 2026-12-03). As in bash, `nocasematch` now applies to `case`, `[[ ]]` and
+  `${s/p/r}` only, and `#`, `##`, `%`, `%%` give `ABC`.
+
+- **1110:** removing a `*LIT` prefix or a `LIT*` suffix (`${f##*/}`, `${f%.*}`, `${s#*=}`, `${s%%:*}`, LIT with no
+  pattern character of its own) tried a match for every prefix or suffix of the value, so its time grew with the square
+  of the value's length: `${f##*/}` took about four times bash's, and `${s#*LIT}` over a 1.4 MB value ran for hours.
+  Each is now one search for LIT. Other patterns still try each prefix or suffix, as bash does.
+
+- **1108:** a pattern's end, and a regular expression's `$`, also matched before a final newline (found 2026-12-03),
+  so a value ending in a newline matched as if the newline were not there: `[[ $'abc\n' == a*c ]]` and `case` with
+  `a?c` matched; with `s=$'aold\nb'`, `${s##*old}` gave `b` (bash: a newline, then `b`); `${v%a?}` and `${v/%a?/Z}`
+  changed `v=$'ab\n'`; `[[ $'a\n' =~ ^a$ ]]` matched; and `a$` matched `a` and a newline in awk (`~`, `sub`), sed
+  (after `N`), `grep -z` (also `-E`, `-P`, `-x`) and `expr`. Each now matches only at the very end, as bash, gawk, GNU
+  sed, grep and expr do. sed's `M` flag on an address (`/a$/M`) now works too; it was read and ignored.
 
 ## Fixed in build 1102 (first released as hg-1104), since hg-1088 (build 1083)
 

@@ -20,11 +20,11 @@
 #   2b. the INSTALLER, shipped from 2026-11-01 (the architect: "Yes, go"): tools/installer.sh builds
 #      dist.installer/csharpBash-setup.exe and its .sha256 from this same dist/Bash.exe and checks it by a sandboxed
 #      install; they are the release's two assets (until hg-657 Bash.exe and Bash.exe.sha256 were attached beside
-#      them). The installer's content follows Bash.exe: a publish whose Bash.exe the newest release already carries
-#      makes no release, so a change to the manifest, the start file or KNOWN_ISSUES.md alone ships with the next build;
-#      but a changed Wombat build (installer/wombat.build) makes one: the release text names it, and the newest release
-#      is "already carried" only when its text names this Bash.exe AND this Wombat build (the architect, 2026-11-28: yes)
-#      AND this installer specification version (the manifest's "schema"; 2026-12-01, csharpBash.config in version 3);
+#      them). A release is due whenever anything the installer installs changes (the architect, 2026-12-03, "your
+#      position doe both; go"): the release text names one SHA-256 over every staged payload file and the manifest
+#      ("Installed files: SHA-256 ..."), and the newest release "already carries" this publish only when its text names
+#      the same one. Until then only Bash.exe, the Wombat build (2026-11-28) and the specification version (2026-12-01)
+#      made a release; the start file, KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md or the default config alone did not;
 #   4. after the uploads, the installer is downloaded back from its public URL and must match its SHA-256 (one left on
 #      the release by an earlier run: the release's own .sha256), or exit 1;
 #   5. this machine's own install (~/.bash/bin) is upgraded by running the downloaded installer --silent (PATH: its
@@ -72,13 +72,19 @@ bash "$root/tools/installer.sh" > "$work/installer.log" 2>&1 || { cat "$work/ins
 setup_sum=$(sha256sum < "$setup" | cut -c1-64)
 [ "$(cut -c1-64 "$setup.sha256")" = "$setup_sum" ] || die "$setup does not match its .sha256"
 grep -q "installer: payload from $stamp;" "$work/installer.log" || die "the installer was not built from $stamp"
+# what the installer installs, as one SHA-256: each staged file's (sorted by path) and the manifest's; a release is due
+# whenever it changes (the architect, 2026-12-03: the start file, KNOWN_ISSUES.md or the default config alone made none)
+installed=$( { (cd "$root/dist.installer/payload" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do
+	printf '%s %s\n' "$(sha256sum < "$f" | cut -c1-64)" "$f"; done)
+	printf '%s manifest\n' "$(sha256sum < "$root/installer/csharpBash.json" | cut -c1-64)"; } | sha256sum | cut -c1-64)
+[[ $installed =~ ^[0-9a-f]{64}$ ]] || die "cannot hash the installed files (got '$installed')"
 body=$(printf '%s\n\ncsharpBash-setup.exe installs %s (Native AOT, win-x64: one file, no .NET runtime needed; that Bash.exe'"'"'s SHA-256: %s):\n\n- Bash.exe, with sh.exe a hard link to it, into %%USERPROFILE%%/.bash/bin\n- wombat.exe, with git.exe a hard link to it (Wombat, a git-compatible tool for Windows), into %%USERPROFILE%%/.bash/bin\n- the start file claude.cmd, into %%USERPROFILE%%/.bash/bin\n- git'"'"'s settings for Wombat (gitconfig, gitattributes), into %%USERPROFILE%%/.bash/etc\n- C#Bash'"'"'s settings, csharpBash.config (every setting commented out, showing its built-in value), into %%USERPROFILE%%/.bash/etc, only when there is none\n- Wombat'"'"'s README and documents, into %%USERPROFILE%%/.bash/wombat\n- this build'"'"'s KNOWN_ISSUES.md and KNOWN_LIMITATIONS.md, into %%USERPROFILE%%/.bash\n\nIt asks before adding %%USERPROFILE%%/.bash/bin to PATH (default no).\n\nInstaller SHA-256: %s\n\nHow to use it with Claude Code: README.md.' \
 	"$("$GIT" log -1 --format=%b HEAD | grep -v -E '^(Co-Authored-By|Claude-Session):')" "$stamp" "$sum" "$setup_sum")   # the commit's attribution lines stay in git, not in the release text (the architect, 2026-11-28)
-body+=$'\n\n'"Wombat in this installer: $wbuild."$'\n'"Installer specification: version $spec."
+body+=$'\n\n'"Wombat in this installer: $wbuild."$'\n'"Installer specification: version $spec."$'\n'"Installed files: SHA-256 $installed."
 create=$(jq -n --arg t "$tag" --arg c "$head" --arg n "C#Bash hg rev $rev" --arg b "$body" \
 	'{tag_name: $t, target_commitish: $c, name: $n, body: $b, draft: false, prerelease: false}') || die "jq failed"
 if [ -n "$dry" ]; then
-	echo "release: DRY RUN: $tag at git ${head:0:7}; csharpBash-setup.exe SHA-256 $setup_sum, installing $stamp (Bash.exe SHA-256 $sum); it would create (if absent):"
+	echo "release: DRY RUN: $tag at git ${head:0:7}; csharpBash-setup.exe SHA-256 $setup_sum, installing $stamp (Bash.exe SHA-256 $sum; installed files $installed); it would create (if absent):"
 	printf '%s\n' "$create"
 	exit 0
 fi
@@ -101,8 +107,8 @@ if [ "$code" = 404 ]; then
 	# GitHub's edge redirecting it to the PREVIOUS release's Bash.exe.sha256 for a while after hg-600 (2026-11-01).
 	# The newest release's TEXT names its Bash.exe's SHA-256 (every release's has, hg-657's and before as "SHA-256: <sum>")
 	newest=$(curl -s "https://api.github.com/repos/$REPO/releases/latest" | jq -r '.body // empty')
-	if [ -n "$newest" ] && grep -qF "$sum" <<< "$newest" && grep -qF "$wbuild" <<< "$newest" && grep -qF "Installer specification: version $spec." <<< "$newest"; then
-		echo "release: the newest release already carries this Bash.exe ($stamp, SHA-256 $sum), $wbuild and installer specification $spec: no release for $tag"
+	if [ -n "$newest" ] && grep -qF "Installed files: SHA-256 $installed." <<< "$newest"; then
+		echo "release: the newest release already installs these files (SHA-256 $installed: $stamp, $wbuild, specification $spec): no release for $tag"
 		exit 0
 	fi
 	split "$(api POST "https://api.github.com/repos/$REPO/releases" -H 'Content-Type: application/json' --data-binary "$create")"

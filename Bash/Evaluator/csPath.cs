@@ -21,7 +21,7 @@ internal enum PathTarget
 /// A path the code KNOWS is one (a builtin's operand, the cwd, a .NET result) is a csPath: <see cref="Of"/> or
 /// <see cref="FromNative"/>, then the form its user needs (<see cref="ForFiles"/>, <see cref="Form"/>). An argument or a
 /// variable's value is not a path but may hold some: <see cref="InArgument"/> and <see cref="InValue"/> find them
-/// (Git Bash's rules: a guess, so `cmd /c` and a sed address stay) and give each the target's shape.
+/// (a guess by form, so a bare `cmd /c` stays), normalize each to the native form above, and give it the target's shape.
 /// A readonly struct around the string: no allocation per path.
 /// </summary>
 internal readonly struct csPath
@@ -114,9 +114,11 @@ internal readonly struct csPath
 		target == PathTarget.Msys ? value : Found(value, PathTarget.Windows);
 
 	/// <summary>
-	/// An argument or an environment value as Git Bash hands it to a Windows program (measured against Git Bash 4.4.23):
-	/// an MSYS-form path at the START becomes Windows form, `/c/x` → `C:/x` (a drive that exists, so `/a/b` with no A:
-	/// stays), `/tmp/x` → the temp directory, a list of such paths `/c/x:/f/y` → `C:/x;F:/y`; and the same INSIDE it, after
+	/// An argument or an environment value as a Windows program gets it (first measured against Git Bash 4.4.23; since
+	/// 2026-12-03 the architect's order decides: accept, normalize to native form, apply the target's form): an MSYS-form
+	/// path at the START becomes Windows form, `/c/x` → `C:/x` and `/c/x\y` → `C:/x/y` (any letter: no test that the
+	/// drive exists, so a sed address `/a/d` becomes `A:/d`, opted out by MSYS_NO_PATHCONV or MSYS2_ARG_CONV_EXCL), `/tmp/x`
+	/// and `/tmp\x` → the temp directory, a list of such paths `/c/x:/f/y` → `C:/x;F:/y`; and the same INSIDE it, after
 	/// the first `=` (`--file=/c/x`, `a=b=/c/x`, recursively) and after `-` and one letter (`-I/c/x`), each part as a whole
 	/// argument would be. Left as typed: anything holding `;` (a Windows list already: Git Bash converts none of it), an
 	/// `=` in one holding `://` or starting with a drive (`http://h/a=/c/x`, `C:/a=/c/x`), a bare `/c` (`cmd /c`) or `/`
@@ -178,19 +180,15 @@ internal readonly struct csPath
 				: arg;
 			}
 		if (arg.Length < 3) return arg;
-		if (char.IsAsciiLetter(arg[1]) && arg[2] == '/')
-			{
-			char d = char.ToUpperInvariant(arg[1]);
-			if (!Array.Exists(Environment.GetLogicalDrives(), r => r.Length > 0 && char.ToUpperInvariant(r[0]) == d)) return arg;
-			return t == PathTarget.Linux ? "/mnt/" + char.ToLowerInvariant(d) + "/" + arg[3..] : d + ":/" + arg[3..];
-			}
-		if (arg == "/tmp" || arg.StartsWith("/tmp/", StringComparison.Ordinal))
-			{
-			var temp = csPath.FromNative(ShellEnvironment.TempFolder).Shell;
-			if (t == PathTarget.Linux && IsDriveRooted(temp)) temp = LinuxForm(temp);
-			return arg.Length == 4 ? temp : temp + arg[4..];
-			}
-		return arg;
+		// ACCEPT by form alone: `/c/...` or `/c\...` (no test that the drive exists: the architect, 2026-12-03), `/tmp`,
+		// `/tmp/...`, `/tmp\...`; then NORMALIZE whole to C#Bash's native form ("_any_ path accepted by csPath is
+		// normalized to c#bash native form. END OF STORY"), `/c/x\y` -> `C:/x/y`; then APPLY the target's form. Until
+		// then a drive had to exist and the rest stayed as typed (`C:/x\y`), as Git Bash.
+		bool drive = char.IsAsciiLetter(arg[1]) && arg[2] is '/' or '\\';
+		bool temp = arg == "/tmp" || (arg.Length > 4 && arg.StartsWith("/tmp", StringComparison.Ordinal) && arg[4] is '/' or '\\');
+		if (!drive && !temp) return arg;
+		var native = FormOf(arg);
+		return t == PathTarget.Linux && IsDriveRooted(native) ? LinuxForm(native) : native;
 		}
 
 	/// <summary>A Windows-rooted path: a drive letter, `:` and a slash (`C:/x`, `C:\x`).</summary>

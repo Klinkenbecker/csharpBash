@@ -131,7 +131,7 @@ unix-tools = C:/Tools/unix/bin;PATH;WSL
   before it. A program found is remembered (above), so later lookups take about 0.4 ms in any shell, in either
   order; a name found nowhere is searched in full each time it runs (about 4 ms there). So a folder you know holds the
   tools you use is quicker named before `PATH`.
-- **`WSL`**: the tool run in WSL (`wsl.exe`), when no folder and no PATH program has it, wherever `WSL` is written:
+- **`WSL`**: the tool run in WSL (`wsl.exe`, used only when WSL has a Linux distribution installed), when no folder and no PATH program has it, wherever `WSL` is written:
   a start costs about 0.15 s, so it is always the last resort, after every folder and PATH. The paths in its
   arguments arrive in Linux form, as for `wsl` (`F:/x` and `/f/x` as `/mnt/f/x`); a command WSL does not have either is "command not found", 127. A request
   handed on (an option one of C#Bash's own tools lacks, or a `.bash/bin` program's refusal, below) gets the answer it
@@ -181,7 +181,7 @@ takes the loop's remaining lines (measured). Give it `< /dev/null` there.
 `help NAME` and every builtin's `NAME --help` print the manual page(s) of what was
 asked (GNU's, or the manual of the program a builtin imitates), from `%USERPROFILE%/.bash/help.json`: written from
 the built-in table when it is missing; your entries win name by name, the built-in table answers for the rest. A
-bash builtin or keyword C#Bash does not implement (`ulimit`, `bind`, `select`, `coproc`...) says so beside its page.
+bash builtin or keyword C#Bash does not implement (`bind`, `select`, `coproc`...) says so beside its page.
 `help` matches as bash's does (an exact name or glob, else every name it begins). A `help.json` that is still exactly
 the table an earlier build wrote, never edited, is replaced by the current one the next time `help` reads it (and
 says so); one you have edited is never touched.

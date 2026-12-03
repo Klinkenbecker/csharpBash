@@ -12,11 +12,29 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1105 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1123 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1122 | 2026-12-03 | doc review for the publish of build 1121: README table (the new strings row) and startup line from compare3 on 1121, counts 356, docs/PERFORMANCE, perf-history (1121, nine rows), KNOWN_ISSUES heading for hg-1122 |
+| 1121 | 2026-12-03 | RULED + BUILT (his "your position doe both; go"): ulimit -v/-t as Windows job limits (CPU stop 137, as GNU); release.sh releases when any installed file changes (one SHA-256 over the payload and manifest); case ulimit_job_limits; three cases updated; found: detached programs escape the limits |
+| 1120 | 2026-12-03 | records: DEPLOYED 1119 ((8) accept/normalize/apply; suite 355/0 AOT; battery 221); anchor |
+| 1119 | 2026-12-03 | RULED + BUILT (8): accept by form (no drive test), normalize whole through FormOf, apply per target; /c/x\y -> C:/x/y, /q/x -> Q:/x, /tmp\x and /c\x accepted; cases native_args(_within) updated (8 lines red on 1114); KNOWN_LIMITATIONS, ARCHITECTURE, IMPLEMENTATION |
+| 1118 | 2026-12-03 | records: RULED (8) part 3: any path csPath accepts is normalized to native form, END OF STORY (his words); accept / normalize / apply |
+| 1117 | 2026-12-03 | records: RULED (8) part 2: an argument path normalized whole; retired 2026-10-10 "no backslash rewriting" and 2026-11-07 "Git Bash decides what a Windows program receives" (GNU stays gold master); (5) open |
+| 1116 | 2026-12-03 | records: RULED (8) part 1 (his principle: decide, normalize, convert; no drive-existence test); (3) and (5) still open |
+| 1115 | 2026-12-03 | records: DEPLOYED 1114 (timeout POSIX -f, bugs list 38; suite 355/0 AOT; battery 221); anchor |
+| 1114 | 2026-12-03 | RULED + BUILT (6, his "yes"): timeout follows POSIX.1-2024: -f added, -f/--foreground stop the command alone (124); FIXED (bugs list 38): -p after a stop gives 137/143, not 255; case timeout_posix_fp; KNOWN_LIMITATIONS: a C#Bash command's children end with it |
+| 1113 | 2026-12-03 | records: open item (6) put to him with the facts (POSIX.1-2024 read; C#Bash and 8.32 measured; --foreground stops the tree, GNU and POSIX the command alone) |
+| 1112 | 2026-12-03 | RULED + BUILT (his "yes"): a strings row in the benchmark (tests/bench/strings.sh; compare3, compare.sh; perf-history needs nine rows, its drawer takes a row that starts late); first published at the next publish |
+| 1111 | 2026-12-03 | records: DEPLOYED 1110 (fast path + bugs list 37; suite 354/0 AOT; battery 221; ${f##*/} 0.186 -> 0.018 s AOT); anchor |
+| 1110 | 2026-12-03 | BUILT (his go): ${s#*LIT} ##*LIT %LIT* %%LIT* are one search (${f##*/} was ~4x GNU; 1 MB: minutes to ms); FIXED (bugs list 37): nocasematch no longer reaches # ## % %%; the span step dropped by its falsifier (measured no faster); cases param_strip_fast_gnu, strip_nocasematch_gnu, param_strip_linear |
+| 1109 | 2026-12-03 | records: DEPLOYED 1108 (bugs list 36; suite 351/0 AOT; battery 221; PE debug types 13 20); anchor |
+| 1108 | 2026-12-03 | FIXED (bugs list 36): a pattern's end and a regular expression's $ match only at the very end, not before a final newline ([[ ==, case, ${##,%,/%}, =~, awk, sed incl. an address's M flag, grep -z/-E/-P/-x, expr); case end_anchor_newline_gnu; the ${s#*pat} timing record |
+| 1107 | 2026-12-02 | batten down: audit pass 2's three minors fixed; resume note rewritten last (BATTENED DOWN, two audit passes); DECISIONS record |
+| 1106 | 2026-12-02 | batten down: audit pass 1: four doc slips fixed (DEVELOPING's GITBASH, IMPLEMENTATION's architect citation, the WSL step's distribution condition in USING/ARCHITECTURE/IMPLEMENTATION, a test comment's retired name); minors logged; DECISIONS |
+| 1105 | 2026-12-02 | records: PUBLISHED hg-1104 (build 1102; releases/latest checked; this machine upgraded); the headless-Sandbox discussion |
 | 1104 | 2026-12-02 | doc review for the publish of build 1102: README table and startup line from compare3 on 1102, counts 350, docs/PERFORMANCE, perf-history (1102), KNOWN_ISSUES heading for hg-1104 |
 | 1103 | 2026-12-02 | records: DEPLOYED 1102 (bugs list 35; suite 350/0 AOT; battery 221), proven red-to-green in a third Sandbox run; anchor |
 | 1102 | 2026-12-02 | FIXED (bugs list 35): the WSL fallback step only when WSL has a distribution (HKCU Lxss), so a fresh Windows gives "command not found" 127, not wsl's install help; records of the second Sandbox run |

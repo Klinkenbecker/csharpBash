@@ -290,7 +290,7 @@ report() {
   fi
 
   local b s c d g w mark pair
-  for b in loop arith func loop_big coreutils pipeline find; do
+  for b in loop arith func loop_big strings coreutils pipeline find; do
     s="$here/$b.sh"
     [ -f "$s" ] || continue
     if [ -n "$deployed" ]; then pair=$(best_pair "$s"); c=${pair% *}; d=${pair#* }; else c=$(best cs "$s"); fi
@@ -330,7 +330,7 @@ report() {
   echo
   echo "output agreement:"
   local a ok
-  for b in loop arith func coreutils pipeline find; do
+  for b in loop arith func strings coreutils pipeline find; do
     s="$here/$b.sh"
     [ -f "$s" ] || continue
     a=$("$cs" "$s" 2>/dev/null)

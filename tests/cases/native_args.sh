@@ -2,8 +2,10 @@
 # Git Bash: /c/x -> C:/x (a drive that exists), /tmp/x -> the temp directory. Never a bare /c (cmd /c), never
 # inside an argument, never for an MSYS program (Git's usr/bin, which reads /c/x itself); off with
 # MSYS_NO_PATHCONV or MSYS2_ARG_CONV_EXCL. Every argument used to reach the program verbatim (`git -C /c/repo`
-# failed). Expected output: authored (Windows-specific; GNU bash has no such conversion); values are computed
-# here, so the case does not depend on this machine's drives.
+# failed). 2026-12-03 (the architect: accept by form, normalize to native form, apply): any letter is a drive (no test
+# that it exists), the whole path is normalized (`/c/a\b` -> C:/a/b), `/tmp\x` and `/c\x` are accepted. Expected
+# output: authored (Windows-specific; GNU bash has no such conversion); values are computed here, so the case does not
+# depend on this machine's drives.
 show() { cmd.exe /c echo "$@" | tr -d '\r'; }
 check() { if [ "$2" = "$3" ]; then echo "$1 ok"; else echo "$1 BAD [$2] want [$3]"; fi; }
 tmp=$(cd /tmp && pwd)
@@ -19,8 +21,11 @@ check bare-c     "$(show /c)"                    "/c"
 check inside     "$(show --file=/c/x)"           "--file=C:/x"   # 2026-11-07: after `=` as Git Bash (native_args_within)
 check middle     "$(show x/c/y)"                 "x/c/y"
 check unc        "$(show //host/share/x)"        "//host/share/x"
-check no-drive   "$(show /$nd/x)"                "/$nd/x"
-check backslash  "$(show '/c/a\b')"              'C:/a\b'
+check no-drive   "$(show /$nd/x)"                "${nd^^}:/x"
+check backslash  "$(show '/c/a\b')"              'C:/a/b'
+check drive-bs   "$(show '/c\a\b')"              'C:/a/b'
+check tmp-bs     "$(show '/tmp\x\y')"            "$tmp/x/y"
+check list-nd    "$(show /c/x:/$nd/y)"           "C:/x;${nd^^}:/y"
 check off        "$(MSYS_NO_PATHCONV=1 show /c/Windows)"              "/c/Windows"
 check excl-all   "$(MSYS2_ARG_CONV_EXCL='*' show /c/Windows)"         "/c/Windows"
 check excl-pref  "$(MSYS2_ARG_CONV_EXCL='/c/W' show /c/Windows /c/Users)" "/c/Windows C:/Users"

@@ -16,6 +16,8 @@ eq-start ok
 eq-bare ok
 eq-root ok
 eq-no-drive ok
+eq-bs ok
+opt-bs ok
 opt ok
 opt-tmp ok
 opt-dbl ok

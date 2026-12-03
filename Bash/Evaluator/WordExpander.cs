@@ -1080,7 +1080,7 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 			return at < 0 ? s : s[..at] + rep + s[(at + lit.Length)..];
 			}
 		var body = Glob.ToRegexBody(pat);
-		string rx = anchor switch { '#' => "^" + body, '%' => body + "$", _ => body };
+		string rx = anchor switch { '#' => "^" + body, '%' => body + "\\z", _ => body };   // \z: not before a final newline
 		var key = (rx, nocase);
 		if (!s_replaceRegex.TryGetValue(key, out var re))
 			{
@@ -1624,13 +1624,23 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 		}
 
 	// ── pattern helpers (for ${VAR#pat} etc.) ────────────────────────────────
+	// Case always counts: bash applies nocasematch to case, [[ ]] and ${x/p/r}, not to # and % (bugs list 37,
+	// 2026-12-03). `*LIT` and `LIT*` (LIT with no live pattern character) are one search, not a match per prefix or
+	// suffix: `${f##*/}` was ~4x GNU, and `${s#*LIT}` over 1.4 MB ran for hours (2026-12-03). Every other pattern still
+	// tries each prefix or suffix (quadratic, as GNU): matching spans instead of copies was measured no faster.
 
 	private string StripPrefix(string val, string pat, bool greedy)
 		{
-		bool nocase = _eval.Options.NoCaseMatch;
 		if (Glob.TryLiteral(pat, out var lit))   // no live pattern char (a quoted pattern arrives escaped)
-			return val.StartsWith(lit, nocase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? val[lit.Length..] : val;
-		var re = Glob.ToRegex(pat, nocase);
+			return val.StartsWith(lit, StringComparison.Ordinal) ? val[lit.Length..] : val;
+		// the shortest prefix ending in LIT ends at its first occurrence, the longest at its last
+		if (pat.Length > 1 && pat[0] == '*' && Glob.TryLiteral(pat[1..], out lit))
+			{
+			lit = Glob.Unmark(lit);   // as the regex reads a mark: its character
+			int at = greedy ? val.LastIndexOf(lit, StringComparison.Ordinal) : val.IndexOf(lit, StringComparison.Ordinal);
+			return at < 0 ? val : val[(at + lit.Length)..];
+			}
+		var re = Glob.ToRegex(pat);
 		if (greedy)
 			{
 			for (int i = val.Length; i >= 0; i--)
@@ -1646,10 +1656,17 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 
 	private string StripSuffix(string val, string pat, bool greedy)
 		{
-		bool nocase = _eval.Options.NoCaseMatch;
 		if (Glob.TryLiteral(pat, out var lit))   // no live pattern char (a quoted pattern arrives escaped)
-			return val.EndsWith(lit, nocase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? val[..^lit.Length] : val;
-		var re = Glob.ToRegex(pat, nocase);
+			return val.EndsWith(lit, StringComparison.Ordinal) ? val[..^lit.Length] : val;
+		// the shortest suffix starting with LIT starts at its last occurrence, the longest at its first (a last `*` that
+		// is escaped, `a\*`, left the pattern all literal: the branch above took it)
+		if (pat.Length > 1 && pat[^1] == '*' && Glob.TryLiteral(pat[..^1], out lit))
+			{
+			lit = Glob.Unmark(lit);
+			int at = greedy ? val.IndexOf(lit, StringComparison.Ordinal) : val.LastIndexOf(lit, StringComparison.Ordinal);
+			return at < 0 ? val : val[..at];
+			}
+		var re = Glob.ToRegex(pat);
 		if (greedy)
 			{
 			for (int i = 0; i <= val.Length; i++)
