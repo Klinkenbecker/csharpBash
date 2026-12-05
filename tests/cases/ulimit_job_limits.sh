@@ -14,3 +14,13 @@ echo "no limit: $(timeout 60 "$BASH" -c "$big" 2>/dev/null)"
 ( ulimit -v 65536; echo "-v 65536: $(timeout 60 "$BASH" -c "$big" 2>/dev/null)" )
 ( ulimit -v 65536; echo "-v 65536 small: $(timeout 60 "$BASH" -c 'echo small ok')" )
 ( ulimit -t 1; timeout 30 "$BASH" -c 'while :; do :; done'; echo "cpu: $?" )
+# 2026-12-03 (his "yes", open item 10): a nested C#Bash reads the limits it was started under from its job: it shows
+# them, cannot raise them (bash's hard-limit refusal, 1), may lower them; a detached program keeps them (`&` in a nested
+# script, nohup) and still outlives its script. A top-level shell is unlimited.
+d=$(mktemp -d) && cd "$d" || exit 1
+( ulimit -v 65536; "$BASH" -c 'echo "nested: $(ulimit -v)"; ulimit -v unlimited 2>/dev/null; echo "raise: $?"; ulimit -v 32768; echo "lower: $? $(ulimit -v)"' )
+( ulimit -v 65536; timeout 60 "$BASH" -c "\"\$BASH\" -c '$big' > bg.txt 2>/dev/null & wait"; sleep 0.5; echo "nested &: $(cat bg.txt)" )
+( ulimit -v 65536; nohup "$BASH" -c "$big" > nh.txt 2>/dev/null & wait; echo "nohup: $(cat nh.txt)" )
+( ulimit -v 65536; "$BASH" -c '"$BASH" -c "sleep 1; echo outlived > o.txt" &'; sleep 2; echo "detached: $(cat o.txt)" )
+"$BASH" -c 'echo "top: $(ulimit -v)"'
+cd / && rm -rf "$d"

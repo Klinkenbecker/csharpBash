@@ -705,6 +705,13 @@ public sealed partial class Builtins
 			else if (value is "hard" or "soft") continue;   // one limit here: it stays as it is
 			else if (!long.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n))
 				{ Console.Error.WriteLine($"{Err}ulimit: {value}: invalid number"); return 1; }
+			// above the limit this shell was started under: as bash's hard limit, refused (Windows holds its programs to it)
+			long held = c == 't' ? ChildJobs.Inherited.CpuSeconds : ChildJobs.Inherited.MemoryKb;
+			if (held >= 0 && (n < 0 || n > held))
+				{
+				Console.Error.WriteLine($"{Err}ulimit: {(c == 't' ? "cpu time" : "virtual memory")}: cannot modify limit: Operation not permitted");
+				return 1;
+				}
 			_env.Limits = c == 't' ? _env.Limits with { CpuSeconds = n } : _env.Limits with { MemoryKb = n };
 			}
 		return 0;

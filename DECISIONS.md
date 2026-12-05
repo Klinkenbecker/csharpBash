@@ -16508,3 +16508,111 @@ run and the A/B said), ranges, pipeline, caveats' run and loop_big history (to 2
 perf-history --add (1121, 23 builds; nine rows, the drawer's late row in use); KNOWN_ISSUES heading "Fixed in build 1121
 (first released as hg-1122), since hg-1104 (build 1102)". The release: by the new key (Installed files: SHA-256), due.
 The message to the reporter waits until after the publish (a busy peer during the benchmark would have disturbed it).
+
+## 2026-12-03 -- PUBLISHED: hg-1122 (C#Bash build 1121, Wombat 216, the version-3 installer)
+**Status:** Record. publish.sh: the benchmark of 1121 found; the graph carries 1121; console suite on dist 356/0;
+MERCURIAL_HISTORY.md (1123 changesets) and mercurial-history.hg verified; GitHub main = git cc2c04c = hg 1122; release
+hg-1122 created (the first keyed on the installed files: "Installed files: SHA-256 a64e2225..."), its installer
+downloaded back, SHA-256 7e833959...c2eebe matched; this machine upgraded (~/.bash/bin 1121). Checked by tag: hg-1122
+published, not a draft, both assets; first in the releases list; releases/latest still answered hg-1104 right after
+(GitHub's lag, as after hg-686). Released beyond hg-1104: 1108, 1110, 1114, 1119, 1121. The reporter told: one message
+to web-01 (the WEB session now; web-3b's request), a report, no action asked.
+
+## 2026-12-03 -- RULED (10): a nested C#Bash reads its limits from its job; detached programs stay capped
+**Status:** Ruled; building (spike first, by the plan). Claude's question: *"Do you agree with having nested shells read
+and pass on their limits that way?"*; his word: *"yes"*. The position put: a nested C#Bash reads its own limits at
+start from the job it was placed in (Windows lets a process query its own job: no environment variable), so its
+`ulimit` shows them, it holds its own children to them, and a detached program goes into a limit job that does not
+end with the shell (it still outlives the script, as 2026-10-05's design intends, but stays capped); unmeasured, to be
+spiked before building. Falsifier stated: he prefers detached programs left uncapped (documented), or the spike fails.
+[CLAUDE] a consequence, as bash's hard limit: a nested shell cannot raise a limit it inherited (bash: "cannot modify
+limit: Operation not permitted", 1), since Windows holds its children to the inherited job anyway.
+
+## 2026-12-03 -- BUILT (10): inherited limits read from the job; detached programs capped (1124)
+**Status:** Done; deploy follows. ConsoleMux ChildJobs: `Inherited` = QueryInformationJobObject(NULL) (the process's
+innermost job) read once at the first need, its PROCESS_MEMORY / PROCESS_TIME limits; `AttachDetached` puts a detached
+program into a limit job without KILL_ON_JOB_CLOSE (cached per limits and kind); `Attach` skips the extra job when the
+limits are the inherited ones (the OS holds the child already). ShellEnvironment.Limits: unset falls back to
+`Inherited` (copies and snapshots keep "unset", so no job query until a limit is needed: no start-up cost). ulimit:
+above the inherited limit refused with bash's hard-limit message (1). SPIKE answered by the build (both assumptions
+were unmeasured): a nested shell reads 65536 from its job; a broken-away detached process accepts a new job. Measured
+on the candidate: nested shows 65536, raise refused (1), lower allowed; `&` in a nested script and `nohup` allocate 0
+under -v 65536 (1121: 100,000,000); a detached program still outlives its script; a top-level shell unlimited. Case
+ulimit_job_limits gains 7 lines (red on 1121 on the 4 that changed). KNOWN_LIMITATIONS and IMPLEMENTATION updated;
+KNOWN_ISSUES "Fixed after this release (hg-1122, build 1121)". Suite (JIT) 350 passed, 0 failed, 6 AOT-only. Closes (10).
+
+## 2026-12-03 -- RECORD: DEPLOYED 1124 ((10): inherited and detached limits)
+**Status:** Record. tools/deploy.sh: 1124 over 1121 in dist and ~/.bash/bin; suite (--detached, AOT) 356 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1121; PE debug directory types 13 and 20 only; live: `( ulimit
+-v 65536; bash -c "ulimit -v" )` gives 65536. web-01 told in one line (its earlier message called the gap open).
+Deployed beyond the release hg-1122: 1124. Not published (not asked).
+
+## 2026-12-04 -- GO: a measurement-led review of the interpreter's hot path (his "go")
+**Status:** GO; in progress. His words: *"some perf graphs are showing a steady, slight, downward trend - we should do a
+code review to see if there are any hot paths we can regain some cycles?"*, then *"go"* on Claude's plan. [CLAUDE] the
+data put to him (docs/perf-history.tsv, C#Bash seconds, build 472 -> 1102): loop 0.153 -> 0.170 (+11 %), loop_big
+1.418 -> 1.537 (+8 %), func 0.211 -> 0.223 (+6 %), arith 0.242 -> 0.250 (+3 %), pipeline 0.081 -> 0.094 (+16 %, partly the
+per-stage subshell, deliberate); PortableGit's bash flat (+1 %) over the same builds, so mostly C#Bash's own code; not
+one step (754, 798, 1060 up; 806 back). The plan: (1) bisect: the loop/func/arith scripts on kept builds (472, 806,
+885, 999, 1083, 1102, 1124; rollback copies copied to scratch Bash.exe), alternated in one quiet sitting (a diagnostic
+the benchmark rule allows, not the benchmark); (2) read the hot path's changes in the ranges found (simple command,
+`[ ]`, `$(( ))`, assignment, function call, loop body); (3) each fix proven by an in-process A/B, suite unchanged; the
+published numbers move only at a publish. Falsifier stated: the alternated bisect shows the builds within noise.
+
+## 2026-12-04 -- RECORD: the hot-path bisect: no interpreter regression; per-stage pipeline cost +21 % at .NET 10 (847)
+**Status:** Record of step (1) of the GO above; step (2) put to him. Alternated in one sitting (rollback copies copied to
+scratch Bash.exe; best of 5-7, build order rotated each round; c-parser-9b and web-01 busy, alternation spreads it):
+loop 472 0.155 / 1102 0.160 / 1124 0.155; func 0.217 / 0.227 / 0.216; arith 0.241 / 0.259 / 0.248; middle builds
+wander 2-5 % with no trend: NO interpreter regression (the stated falsifier fired for these rows: the chart's drift
+there was run-to-run and machine variance). loop_big 472 1.458, 1102 1.568, 1124 1.520 (+4 %, neighbors differ by 3 %:
+at noise). FOUND: a 5-stage builtin pipeline (`: | : | : | : | :` x2000): 472 0.477 s, 806 0.494, 844 0.510, 847 0.618,
+then flat to 1124 0.596-0.609: one step of +21 % at build 847, the switch from .NET 8 to .NET 10 (PERFORMANCE recorded
+then "every row within run-to-run spread"; the per-stage cost was not measured alone). A stage today: a new Thread, a
+new LfReader and a 4 KB StreamWriter, ConsoleMux's thread state set (Evaluator.cs RunPipeline, `threads[idx] = new
+Thread`). Which of these .NET 10 made dearer is not yet measured. Scratch: F:/TEMP/bash-e5-prefix/bisect (b844, b847,
+b1124 kept; stages.sh, run.sh).
+
+## 2026-12-04 -- RECORD: step (2) measured: starting a stage's thread is ~80 % of a pipeline's cost
+**Status:** Record; the fix (a parked-thread pool for stages) follows under the same GO. A local diagnostic build
+(timestamps in ExecPipelineThreaded, printed at exit under CSBASH_STAGE_PROBE; Native AOT to scratch; never committed,
+removed with `hg revert --no-backup`), on `: | : | : | : | :` x2000, three runs: per pipeline ~305 us total: building
+the 5 stage Evaluators 35-39 us, between them and the starts ~1.5 us; per stage, Thread.Start() to the stage's first
+line 49-51 us (Start waits for the thread, and the stages start one after another), the stage's own work 1.4-1.6 us.
+So the threads' start is ~250 us of ~305 (Claude's stated threshold was a gain over 10 % of a stage's time). A second
+probe with a 256 KB stack: 55-61 us a start, no better: the stack size is not it, creating the thread is. Next: stages
+run on parked threads reused across pipelines; each reuse must reset the thread-local state a stage sets (22
+[ThreadStatic] fields in the code: inventoried before building); proven by the side-by-side loop, suite unchanged.
+
+## 2026-12-04 -- BUILT (step 2): a pipeline's last stage on the shell's thread; FIXED (bugs list 39): `cat >&2` (1129)
+**Status:** Done; deploy follows. Claude chose, under the GO, the smaller fix over a parked-thread pool: a pool must reset
+22 [ThreadStatic] fields at every reuse (inventoried: console streams and pipe ends, job, detach, active shell, set at
+each stage's start; per-command scratch; caches) and stay right as fields are added; the shell's own thread already
+runs every other command, so a stage left there leaves only what any command leaves, and Capture/Apply restore every
+pipe-related console field (ShellEnvironment.Active put back too). Evaluator.ExecPipelineThreaded: stage bodies as
+actions; threads for stages 0..n-2; the last runs inline, then Apply(parent) and Active restored. Native AOT,
+alternated, best of 7: 5-stage x2000 844 0.549 / 1124 0.647 / 1129 0.535; `: | :` x5000 0.576 / 0.720 / 0.440;
+pipeline.sh 0.095 / 0.096 / 0.096 (its time is the tools' work). A pool for the other stages stays possible later.
+Found while writing the guard case, bugs list 39: `cat ... >&2` wrote to stdout (not inside `$( )`, where a capture
+takes text): CopyErrToOut moved Out to stderr but left ConsoleMux.Raw on stdout, and cat writes Raw; now Raw follows:
+TextWriter.Null -> Stream.Null, a StreamWriter's BaseStream, else the process stderr. 1102 had it too. Cases:
+pipeline_last_stage_state_gnu (12 lines, GNU; equal on 1124: a guard) and cat_dup_stderr_gnu (7 lines, GNU, stdout
+and stderr to files; red on 1124; a first version inside `$( )` passed on 1124 and was rewritten). Suite (JIT) 352
+passed, 0 failed, 6 AOT-only.
+
+## 2026-12-04 -- RECORD: DEPLOYED 1129 (the last stage on the shell's thread; bugs list 39)
+**Status:** Record. tools/deploy.sh: 1129 over 1124 in dist and ~/.bash/bin; suite (--detached, AOT) 358 passed, 0
+failed; battery 221 of 237, baseline 216; rollback *.rev1124; PE debug directory types 13 and 20 only; live: `bash -c
+'cat <<<x >&2' 2>/dev/null` prints nothing. Found by Claude: no reporter. Deployed beyond the release hg-1122: 1124,
+1129. Not published (not asked). The hot-path review's GO is complete: the interpreter rows had no regression; the
+.NET 10 stage cost is won back for the last stage; a pool for the other stages is a possible later step, not started.
+
+## 2026-12-04 -- RECORD: the doc review for the publish of build 1129 (his "publish, then batten down")
+**Status:** Record; tools/publish.sh follows, then the batten-down. Quiet slot asked of the two busy sessions
+(c-parser-9b, web-01: both "go", both told done after). Benchmark (compare3 on dist 1129, hosted by C#Bash): every
+row's output equal in all three shells; sieve +0.3 % / -6.1 %, launch +7.9 % / -18.4 %; every shell faster than 1121's
+table (PortableGit's loop_big 15.2 s against 20.0 s): interpreter 8.5-11.7x / 2.3-3.6x (strings 11.7x / 3.6x),
+coreutils 244x / 19.3x, pipeline 0.093 / 0.140 / 0.317 s (3.4x, 1.5x), startup 7.1 ms against 21.0 and 91.0. README:
+the table, the startup line, 358 cases (and DEVELOPING); docs/PERFORMANCE: the run paragraph (the 1121-day first-run
+note replaced by the alternated-builds note), ranges, pipeline, caveats' run and loop_big history; perf-history --add
+(1129, 24 builds); KNOWN_ISSUES heading "Fixed in build 1129 (first released as hg-1131), since hg-1122 (build 1121)".
+The release: due by the installed-files key (Bash.exe and KNOWN_ISSUES/LIMITATIONS changed).

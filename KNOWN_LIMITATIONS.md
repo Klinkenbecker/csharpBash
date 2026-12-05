@@ -32,12 +32,12 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   has no space (`cmd //c 'type C:\x\y.json'`).
 - **`ulimit` has `-v` and `-t` only**, set as Windows job limits on each program the shell starts while they are set:
   `-v` caps a program's committed memory (an allocation past it fails), `-t` its CPU time (it is ended, status 137).
-  They do not apply to C#Bash's own builtins (`sed`, `awk`, `grep`... run inside the shell), nor to a program started
-  detached, which leaves the shell's jobs: `setsid`, `nohup`, and `&` in a script that another C#Bash runs (`bash x.sh`,
-  where `&` starts its program detached so it can outlive the script). There is one limit, not bash's soft
-  and hard pair: a later `ulimit` can raise it again, for the programs started after. A nested C#Bash is held to the
-  limits it was started under, but its own `ulimit` shows `unlimited`. bash's other limits (`-n`, `-c`, `-f`...) say
-  they are not available.
+  A program started detached (`setsid`, `nohup`, `&` in a script another C#Bash runs) keeps them and still outlives the
+  shell; a nested C#Bash shows the limits it was started under and holds its own programs to them. They do not apply
+  to C#Bash's own builtins (`sed`, `awk`, `grep`... run inside the shell). There is one limit, not bash's soft and hard
+  pair: the shell that set it may raise it again (for the programs started after), while a shell started under a limit
+  cannot go above it ("cannot modify limit", as bash says of a hard limit). bash's other limits (`-n`, `-c`, `-f`...)
+  say they are not available.
 - **`timeout` sends Ctrl+Break for every signal but KILL**: it is the one signal Windows delivers to a program alone,
   and only to one started in its own process group, as `timeout` starts its command. A .NET program sees it in
   `Console.CancelKeyPress`; a C program sees it as `SIGBREAK`, not `SIGINT`. Some programs treat it as their own

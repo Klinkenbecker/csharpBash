@@ -27,6 +27,20 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
 
+## Fixed in build 1129 (first released as hg-1131), since hg-1122 (build 1121)
+
+- **1129:** `cat ... >&2` (also `1>&2`, `cat >&2 <<EOF`, `>&3` after `exec 3>&2`) wrote to stdout, not stderr, unless
+  stdout was being captured by `$( )` (found 2026-12-04): a usage message sent to stderr came out on stdout. It now
+  goes to stderr, as in bash.
+
+- **1129:** a pipeline costs one thread start fewer: its last stage runs on the shell's own thread (still in a
+  subshell of its own, as bash's). `a | b` of builtins is about 40 % faster; a five-stage pipeline about 17 %.
+
+- **1124:** under `ulimit`, a program started detached (`setsid`, `nohup`, or `&` in a script that another C#Bash
+  runs) escaped the limits, and a nested C#Bash's `ulimit` showed `unlimited` though its programs were held. A nested
+  shell now reads the limits it was started under: it shows them, cannot raise them (as bash's hard limit), and holds
+  its own programs to them; a detached program keeps them and still outlives the shell.
+
 ## Fixed in build 1121 (first released as hg-1122), since hg-1104 (build 1102)
 
 - **1121:** `ulimit` (asked for 2026-12-01): `ulimit -v` (memory, KiB) and `ulimit -t` (CPU seconds) now hold the

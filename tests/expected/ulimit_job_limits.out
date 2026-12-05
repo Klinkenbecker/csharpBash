@@ -14,3 +14,10 @@ no limit: allocated 100000000
 -v 65536: allocated 0
 -v 65536 small: small ok
 cpu: 137
+nested: 65536
+raise: 1
+lower: 0 32768
+nested &: allocated 0
+nohup: allocated 0
+detached: outlived
+top: unlimited

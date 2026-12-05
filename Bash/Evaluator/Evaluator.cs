@@ -1439,7 +1439,8 @@ public sealed class Evaluator
 			}
 
 		var exitCodes = new int[n];
-		var threads   = new Thread[n];
+		var bodies    = new Action[n];
+		var threads   = new Thread[n - 1];
 		var parent    = ConsoleMux.Capture();
 		var utf8      = ShellEncoding.Utf8;
 		var job       = _currentJob;   // `a | b &`, `nohup f` (f runs a pipeline): every stage's children outlive the shell
@@ -1449,7 +1450,7 @@ public sealed class Evaluator
 			{
 			int idx = i;
 			var (stageNode, stderrToo) = stages[idx];
-			threads[idx] = new Thread(() =>
+			bodies[idx] = () =>
 				{
 				ConsoleMux.Apply(parent);
 				ShellEnvironment.Active = shells[idx]._env;   // the stage's own cwd for every relative path it resolves
@@ -1494,10 +1495,21 @@ public sealed class Evaluator
 					if (idx < n - 1) pipes[idx].CloseWrite();          // EOF downstream
 					if (idx > 0)     pipes[idx - 1].CloseRead();       // SIGPIPE upstream
 					}
-				}) { IsBackground = true, Name = $"pipe-stage-{idx}" };
+				};
 			}
 
-		foreach (var t in threads) t.Start();
+		// Every stage but the last on a thread of its own; the last on this thread, idle until the stages end anyway: a
+		// thread's start is most of a pipeline of builtins (~50 us a stage since .NET 10, measured 2026-12-04), so this
+		// is one fewer per pipeline (half of `a | b`'s). The last stage still runs in its own shell (shells[n - 1]); this
+		// thread's console state and active shell are put back after it (Capture/Apply hold every pipe-related field).
+		for (int k = 0; k < n - 1; k++)
+			{
+			threads[k] = new Thread(new ThreadStart(bodies[k])) { IsBackground = true, Name = $"pipe-stage-{k}" };
+			threads[k].Start();
+			}
+		var active = ShellEnvironment.Active;
+		try { bodies[n - 1](); }
+		finally { ConsoleMux.Apply(parent); ShellEnvironment.Active = active; }
 		foreach (var t in threads) t.Join();
 
 		_env.SetPipeStatusList(exitCodes.Select(c => c.ToString()).ToList());
@@ -2913,6 +2925,7 @@ public sealed class Evaluator
 
 		if (_currentJob is not null) _currentJob.ChildPid = proc.Id;
 		if (!detached) ChildJobs.Attach(proc, _env.Limits);   // dies with us (host timeout kills), under `ulimit`'s limits - best effort
+		else ChildJobs.AttachDetached(proc, _env.Limits);      // outlives us, still under them (2026-12-03)
 		if (hideConsole && !detached) HiddenConsole.Adopt(proc);   // never share a detached child's console
 
 		bool brokenPipe = false;
@@ -3522,7 +3535,18 @@ public sealed class Evaluator
 		scope.SaveOut();
 		if (ConsoleMux.Err is BadDescriptorWriter)
 			{ scope.SaveRaw(); ConsoleMux.SetOut(new BadDescriptorWriter()); ConsoleMux.Raw = new BadDescriptorStream(forWrite: true); }
-		else ConsoleMux.SetOut(ConsoleMux.Err);
+		else
+			{
+			// the raw byte view moves with it: byte builtins (cat, head -c...) write ConsoleMux.Raw, which stayed on stdout,
+			// so `cat f >&2` and `cat >&2 <<EOF` wrote to stdout (bugs list 39, 2026-12-04)
+			var err = ConsoleMux.Err;
+			ConsoleMux.SetOut(err);
+			scope.SaveRaw();
+			try { err.Flush(); } catch { }
+			ConsoleMux.Raw = err == System.IO.TextWriter.Null ? System.IO.Stream.Null
+			               : err is System.IO.StreamWriter sw ? sw.BaseStream
+			               : Console.OpenStandardError();
+			}
 		}
 
 	/// <summary>`2>&1`, `2>/dev/stdout`: stderr onto where stdout points; a closed stdout's copy loses a message.</summary>

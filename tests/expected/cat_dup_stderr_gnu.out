@@ -1,0 +1,7 @@
+1: out [] err [f]
+2: out [] err [f]
+3: out [] err [heredoc]
+4: out [] err [f]
+5: out [] err []
+6: out [] err [p]
+7: out [] err [f]

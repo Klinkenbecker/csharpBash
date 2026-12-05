@@ -12,11 +12,20 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1123 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1132 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1131 | 2026-12-04 | doc review for the publish of build 1129: README table and startup line from compare3 on 1129, counts 358, docs/PERFORMANCE, perf-history (1129), KNOWN_ISSUES heading for hg-1131 |
+| 1130 | 2026-12-04 | records: DEPLOYED 1129 (the last stage on the shell's thread; bugs list 39; suite 358/0 AOT); the hot-path review done; resume note |
+| 1129 | 2026-12-04 | BUILT (his "go", step 2): a pipeline's last stage runs on the shell's own thread (a \| b ~40 % faster); FIXED (bugs list 39): cat >&2 wrote to stdout (1>&2 now moves the raw stream); two cases |
+| 1128 | 2026-12-04 | records: step (2) measured: starting a stage thread is ~80 % of a pipeline (the stack size is not it); the parked-thread fix next |
+| 1127 | 2026-12-04 | records: the hot-path bisect: no interpreter regression; per-stage pipeline cost +21 % at the .NET 10 switch (847) |
+| 1126 | 2026-12-04 | records: GO, the hot-path review (his "go"): the plan and its data; resume note |
+| 1125 | 2026-12-03 | records: DEPLOYED 1124 ((10) inherited and detached limits; suite 356/0 AOT; battery 221); web-01 told; resume note |
+| 1124 | 2026-12-03 | RULED + BUILT (10, his "yes"): a nested C#Bash reads the limits it was started under from its job (shows them, cannot raise them); detached programs keep them and still outlive the shell; case ulimit_job_limits extended |
+| 1123 | 2026-12-03 | records: PUBLISHED hg-1122 (build 1121; release keyed on the installed files; this machine upgraded); web-01 told; resume note |
 | 1122 | 2026-12-03 | doc review for the publish of build 1121: README table (the new strings row) and startup line from compare3 on 1121, counts 356, docs/PERFORMANCE, perf-history (1121, nine rows), KNOWN_ISSUES heading for hg-1122 |
 | 1121 | 2026-12-03 | RULED + BUILT (his "your position doe both; go"): ulimit -v/-t as Windows job limits (CPU stop 137, as GNU); release.sh releases when any installed file changes (one SHA-256 over the payload and manifest); case ulimit_job_limits; three cases updated; found: detached programs escape the limits |
 | 1120 | 2026-12-03 | records: DEPLOYED 1119 ((8) accept/normalize/apply; suite 355/0 AOT; battery 221); anchor |

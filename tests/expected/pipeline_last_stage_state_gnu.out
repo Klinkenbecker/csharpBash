@@ -1,0 +1,16 @@
+1: [] [] same-dir
+p
+2: after
+in-f
+3: 0
+4: 3
+5: 1 0 1
+y
+6: ok
+7: r
+8: s
+9: stderr ok
+inner 2
+10: nested done
+1 2 3 11: loop
+12: a

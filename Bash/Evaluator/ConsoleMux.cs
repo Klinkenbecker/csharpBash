@@ -455,27 +455,63 @@ public static class ChildJobs
 	private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x800;
 	private const uint JOB_OBJECT_LIMIT_PROCESS_TIME = 0x2, JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100;
 
-	/// <summary>One job per pair of `ulimit` values in use, nested in the shell's job: a child joins it after the shell's
-	/// (a process may join a second job that becomes nested in its first, Windows 8 on).</summary>
-	private static readonly Dictionary<ChildLimits, IntPtr> _limitJobs = [];
+	[DllImport("kernel32.dll", SetLastError = true)]
+	private static extern bool QueryInformationJobObject(IntPtr hJob, int jobObjectInformationClass, out JobObjectExtendedLimitInformation lpJobObjectInformation, int cbJobObjectInformationLength, IntPtr lpReturnLength);
 
-	private static IntPtr LimitJob(ChildLimits limits)
+	/// <summary>One job per pair of `ulimit` values in use, nested in the shell's job: a child joins it after the shell's
+	/// (a process may join a second job that becomes nested in its first, Windows 8 on). A detached program's job
+	/// (<paramref name="ends"/> false) does not end with the shell, so the program outlives it and keeps its limits.</summary>
+	private static readonly Dictionary<(ChildLimits, bool), IntPtr> _limitJobs = [];
+
+	private static IntPtr LimitJob(ChildLimits limits, bool ends = true)
 		{
 		lock (_limitJobs)
 			{
-			if (_limitJobs.TryGetValue(limits, out var have)) return have;
+			if (_limitJobs.TryGetValue((limits, ends), out var have)) return have;
 			var job = CreateJobObjectW(IntPtr.Zero, null);
 			if (job == IntPtr.Zero) return job;
 			var info = new JobObjectExtendedLimitInformation();
-			uint flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+			uint flags = (ends ? JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0) | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
 			if (limits.MemoryKb >= 0) { flags |= JOB_OBJECT_LIMIT_PROCESS_MEMORY; info.ProcessMemoryLimit = (UIntPtr)(ulong)(limits.MemoryKb * 1024); }
 			if (limits.CpuSeconds >= 0) { flags |= JOB_OBJECT_LIMIT_PROCESS_TIME; info.BasicLimitInformation.PerProcessUserTimeLimit = limits.CpuSeconds * 10_000_000; }
 			info.BasicLimitInformation.LimitFlags = flags;
 			if (!SetInformationJobObject(job, JobObjectExtendedLimitInformationClass, ref info, Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
 				job = IntPtr.Zero;
-			_limitJobs[limits] = job;
+			_limitJobs[(limits, ends)] = job;
 			return job;
 			}
+		}
+
+	/// <summary>The limits this process was started under: the per-process memory and CPU time of its own innermost job,
+	/// as a C#Bash that ran `ulimit` set them. A nested C#Bash reads them so its `ulimit` shows them, it cannot raise
+	/// them, and its detached programs keep them (the architect, 2026-12-03). Read once, at the first need.</summary>
+	public static ChildLimits Inherited => s_inherited ??= ReadInherited();
+	private static ChildLimits? s_inherited;
+
+	private static ChildLimits ReadInherited()
+		{
+		if (!OperatingSystem.IsWindows()) return ChildLimits.None;
+		try
+			{
+			// a null handle: the calling process's job, the innermost one when jobs are nested; false when it has none
+			if (!QueryInformationJobObject(IntPtr.Zero, JobObjectExtendedLimitInformationClass, out var info,
+			                               Marshal.SizeOf<JobObjectExtendedLimitInformation>(), IntPtr.Zero))
+				return ChildLimits.None;
+			uint f = info.BasicLimitInformation.LimitFlags;
+			return new ChildLimits(
+				(f & JOB_OBJECT_LIMIT_PROCESS_MEMORY) != 0 ? (long)(info.ProcessMemoryLimit.ToUInt64() / 1024) : -1,
+				(f & JOB_OBJECT_LIMIT_PROCESS_TIME) != 0 ? info.BasicLimitInformation.PerProcessUserTimeLimit / 10_000_000 : -1);
+			}
+		catch { return ChildLimits.None; }
+		}
+
+	/// <summary>A detached program (it outlives the shell, so it joins none of the shell's jobs) under `ulimit`: into a
+	/// limit job that does not end with the shell, so it keeps the limits, as bash's descendants do.</summary>
+	public static void AttachDetached(System.Diagnostics.Process proc, ChildLimits limits)
+		{
+		if (!limits.Any || !OperatingSystem.IsWindows()) return;
+		var job = LimitJob(limits, ends: false);
+		if (job != IntPtr.Zero) try { AssignProcessToJobObject(job, proc.Handle); } catch { }
 		}
 
 	private static void EnsureJob()
@@ -506,7 +542,7 @@ public static class ChildJobs
 		EnsureJob();
 		if (_job == IntPtr.Zero) return;
 		try { AssignProcessToJobObject(_job, proc.Handle); } catch { }
-		if (limits is not { Any: true } set) return;
+		if (limits is not { Any: true } set || set == Inherited) return;   // the inherited ones: held by its job already
 		var job = LimitJob(set);
 		if (job != IntPtr.Zero) try { AssignProcessToJobObject(job, proc.Handle); } catch { }
 		}
