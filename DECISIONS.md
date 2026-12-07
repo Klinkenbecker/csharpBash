@@ -16713,3 +16713,24 @@ on but changes nothing and says nothing; measured: `shopt -s lastpipe; echo a | 
 GNU; the ways given (`read v < <(echo a)`, `v=$(echo a)`) checked in C#Bash. [CLAUDE] with the last stage now on the
 shell's own thread, lastpipe would be nearly free (run that stage in the shell itself rather than its copy): not built,
 a feature for his word.
+
+## 2026-12-06 -- PUBLISHED: hg-1140 (build 1129 again; the installed documents changed)
+**Status:** Record. His word: *"publish"*. No new build: dist is 1129, released in hg-1131; its benchmark (2026-12-04)
+is the table, so no new run. publish.sh: the benchmark of 1129 found; the graph carries 1129; console suite on dist
+358/0; MERCURIAL_HISTORY.md (1141 changesets) and mercurial-history.hg verified; GitHub main = git 50af8b3 = hg 1140;
+release hg-1140 created: the first release made by the installed-files key alone (KNOWN_ISSUES.md and
+KNOWN_LIMITATIONS.md changed, Bash.exe and Wombat did not), "Installed files: SHA-256 8aed929b...", its installer
+downloaded back, SHA-256 d067b2bf...786027782 matched; checked by tag (published, both assets); this machine's
+~/.bash/KNOWN_LIMITATIONS.md now carries the lastpipe entry.
+
+## 2026-12-06 -- RULED: source comments name no sessions; a ruled choice points to its DECISIONS entry
+**Status:** Ruled; applied to this week's comments. The question (a batten-down HIS item): whether the no-internal-
+information rule (user documents) reaches the published source, whose comments name "the architect" (41 lines, 15
+files) and sessions (69 lines). Claude's position as put: no session names in source (meaningless outside, stale on a
+restart, DECISIONS records who reported what); a ruled choice marked neutrally by pointing to its DECISIONS entry, e.g.
+`(ruled: DECISIONS 2026-11-03 "<title>")`, a standing project rule as `(the project's rule: ...)`; no sweep: older
+comments change only when their file is touched anyway. His words, after examples: *"as proposed, neutral reading,
+go"*. Applied to the four comments this week added: Builtins.Sys.cs's ulimit summary (also dropped "web-3b's
+request"), ConsoleMux.cs's ChildJobs.Inherited, csPath.cs's Found summary and StartConverted (a quote of his words
+dropped; the summary points to "RULED (8)"). DECISIONS.md and PROJECT_CONTEXT.md, process records, keep names and his
+words as they are. Not for user documents (which cite no DECISIONS at all).

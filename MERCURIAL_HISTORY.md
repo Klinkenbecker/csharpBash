@@ -12,11 +12,13 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1141 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1143 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1142 | 2026-12-06 | RULED (his "as proposed, neutral reading, go"): source comments name no sessions; a ruled choice points to its DECISIONS entry; this week's four comments rewritten |
+| 1141 | 2026-12-06 | records: PUBLISHED hg-1140 (build 1129; the installed documents changed: the first docs-only release); resume note |
 | 1140 | 2026-12-06 | docs (his "redraw this? document this?"): docs/pipeline-exec.svg redrawn for today's pipeline (last stage on the shell's thread, each stage a subshell), back in ARCHITECTURE 9.1; KNOWN_LIMITATIONS: lastpipe accepted but changes nothing |
 | 1139 | 2026-12-04 | batten down: resume note rewritten last (BATTENED DOWN, seven audit passes); pass 7 found no major |
 | 1138 | 2026-12-04 | batten down: audit pass 6: the timeout comment points to the code instead of restating the status; KNOWN_ISSUES 40 covers functions; a lead logged |

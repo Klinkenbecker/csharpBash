@@ -115,7 +115,7 @@ internal readonly struct csPath
 
 	/// <summary>
 	/// An argument or an environment value as a Windows program gets it (first measured against Git Bash 4.4.23; since
-	/// 2026-12-03 the architect's order decides: accept, normalize to native form, apply the target's form): an MSYS-form
+	/// 2026-12-03 this order decides (ruled: DECISIONS "RULED (8)"): accept, normalize to native form, apply the target's form): an MSYS-form
 	/// path at the START becomes Windows form, `/c/x` → `C:/x` and `/c/x\y` → `C:/x/y` (any letter: no test that the
 	/// drive exists, so a sed address `/a/d` becomes `A:/d`, opted out by MSYS_NO_PATHCONV or MSYS2_ARG_CONV_EXCL), `/tmp/x`
 	/// and `/tmp\x` → the temp directory, a list of such paths `/c/x:/f/y` → `C:/x;F:/y`; and the same INSIDE it, after
@@ -180,9 +180,9 @@ internal readonly struct csPath
 				: arg;
 			}
 		if (arg.Length < 3) return arg;
-		// ACCEPT by form alone: `/c/...` or `/c\...` (no test that the drive exists: the architect, 2026-12-03), `/tmp`,
-		// `/tmp/...`, `/tmp\...`; then NORMALIZE whole to C#Bash's native form ("_any_ path accepted by csPath is
-		// normalized to c#bash native form. END OF STORY"), `/c/x\y` -> `C:/x/y`; then APPLY the target's form. Until
+		// ACCEPT by form alone: `/c/...` or `/c\...` (no test that the drive exists), `/tmp`,
+		// `/tmp/...`, `/tmp\...`; then NORMALIZE whole to C#Bash's native form,
+		// `/c/x\y` -> `C:/x/y`; then APPLY the target's form. Until
 		// then a drive had to exist and the rest stayed as typed (`C:/x\y`), as Git Bash.
 		bool drive = char.IsAsciiLetter(arg[1]) && arg[2] is '/' or '\\';
 		bool temp = arg == "/tmp" || (arg.Length > 4 && arg.StartsWith("/tmp", StringComparison.Ordinal) && arg[4] is '/' or '\\');

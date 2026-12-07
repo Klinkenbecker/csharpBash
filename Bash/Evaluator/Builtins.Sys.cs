@@ -661,8 +661,8 @@ public sealed partial class Builtins
 	/// <summary>bash's `ulimit` option letters (5.1); any other is an invalid option.</summary>
 	private const string UlimitOptions = "abcdefiklmnpqrstuvxPT";
 
-	/// <summary>`ulimit [-SH] [-a] [-tv [limit]]`: bash's builtin, for the two limits Windows can hold a program to (the
-	/// architect, 2026-12-03, on web-3b's request): -v its committed memory in KiB, -t its CPU seconds, set as job limits
+	/// <summary>`ulimit [-SH] [-a] [-tv [limit]]`: bash's builtin, for the two limits Windows can hold a program to (ruled:
+	/// DECISIONS 2026-12-03 "RULED + GO: (9)"): -v its committed memory in KiB, -t its CPU seconds, set as job limits
 	/// on every program this shell starts while they are set (<see cref="ChildJobs.Attach"/>), not on C#Bash's own
 	/// builtins, which run inside the shell. A subshell's limits end with it. -S and -H are one limit here. bash's other
 	/// limits say they are not available (status 1).</summary>

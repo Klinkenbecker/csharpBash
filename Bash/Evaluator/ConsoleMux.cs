@@ -484,7 +484,7 @@ public static class ChildJobs
 
 	/// <summary>The limits this process was started under: the per-process memory and CPU time of its own innermost job,
 	/// as a C#Bash that ran `ulimit` set them. A nested C#Bash reads them so its `ulimit` shows them, it cannot raise
-	/// them, and its detached programs keep them (the architect, 2026-12-03). Read once, at the first need.</summary>
+	/// them, and its detached programs keep them (ruled: DECISIONS 2026-12-03 "RULED (10)"). Read once, at the first need.</summary>
 	public static ChildLimits Inherited => s_inherited ??= ReadInherited();
 	private static ChildLimits? s_inherited;
 
