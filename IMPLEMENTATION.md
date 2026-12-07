@@ -165,7 +165,7 @@ looping.
 
 | Method | Role |
 |--------|------|
-| `ExecPipeline` → `ExecPipelineThreaded` | Thread per stage over `PipeBuffer`s; stage stdio via `ConsoleMux` slots; last stage inherits the caller's stdout; reader-close → `BrokenPipeException` (141) upstream; `PIPESTATUS`/`pipefail`/`!`. |
+| `ExecPipeline` → `ExecPipelineThreaded` | A thread per stage but the last, which runs on the caller's thread (its console state and active shell put back after), over `PipeBuffer`s; stage stdio via `ConsoleMux` slots; last stage inherits the caller's stdout; reader-close → `BrokenPipeException` (141) upstream; `PIPESTATUS`/`pipefail`/`!`. |
 | `ExecSimpleCommand` | Expand args (aliases, `+=`, `$( )` status); `exec` special case; gate on `Builtins.Has(name)\|\|_functions` → `ApplyRedirects`+`ApplyTempAssignments`+run, else `ExecExternal`. |
 | `ApplyRedirects` → `RedirectScope` | Sets the thread's `ConsoleMux` slots (and fd 3+ via `TrackFd`) for in-process commands; RAII restore + dispose. |
 | `CurrentRawStdout` (+ `ConsoleMux.Raw`, `ConsoleMux.Capturing`) | Byte-faithful sink for builtins. |
@@ -305,19 +305,19 @@ Tracing `echo $x | grep a > out` (assume `x=cat`):
    `new Parser(tokens).Parse()` yields `Script[ List[ Pipeline[ SimpleCommand(echo,[$x]),
    SimpleCommand(grep,[a], redirects:[Output→out]) ] ] ]`.
 2. `Execute(Script)` → `ExecScript` → `RunStatement(List)` → `ExecList` → `ExecPipeline`.
-3. `ExecPipelineThreaded` creates one `PipeBuffer` and two stage threads, each starting
+3. `ExecPipelineThreaded` creates one `PipeBuffer` and one stage thread; each stage starts
    with a copy of the caller's `ConsoleMux` state.
 4. **Stage 0** (thread A): its `ConsoleMux` Out slot is a writer over the pipe's write end;
    `ExecSimpleCommand`: `WordExpander.ExpandToFields($x)` → `["cat"]`; `echo` writes `cat\n`
    to `Console.Out` → the multiplexer → the pipe. The thread's `finally` closes the write end
    (EOF downstream).
-5. **Stage 1 (last)** (thread B): its In slot is a reader over the pipe's read end; the Out
+5. **Stage 1 (last)** (the caller's own thread): its In slot is a reader over the pipe's read end; the Out
    slot is the caller's (the terminal). `ExecSimpleCommand` sees `grep` is a builtin →
    `ApplyRedirects([Output→out])` sets the thread's Out slot to the file `out` under a
    `RedirectScope`; `Builtins.TryExecute("grep", ["a"])` reads `Console.In` (the pipe), keeps
    lines matching `a`, writes to `Console.Out` (the file). `RedirectScope.Dispose` restores the
-   slot and closes the file; the thread's `finally` closes the pipe's read end.
-6. Both threads are joined; `PIPESTATUS` is set; the pipeline's exit code (last stage, or
+   slot and closes the file; the stage's `finally` closes the pipe's read end.
+6. Stage 1 returns, the caller's `ConsoleMux` state is put back and stage 0's thread is joined; `PIPESTATUS` is set; the pipeline's exit code (last stage, or
    worst under `pipefail`) becomes `$?`.
 
 Touches: lexer/parser front-end, parameter expansion (§7), threaded pipeline (§9.1), the

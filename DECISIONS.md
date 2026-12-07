@@ -16616,3 +16616,100 @@ the table, the startup line, 358 cases (and DEVELOPING); docs/PERFORMANCE: the r
 note replaced by the alternated-builds note), ranges, pipeline, caveats' run and loop_big history; perf-history --add
 (1129, 24 builds); KNOWN_ISSUES heading "Fixed in build 1129 (first released as hg-1131), since hg-1122 (build 1121)".
 The release: due by the installed-files key (Bash.exe and KNOWN_ISSUES/LIMITATIONS changed).
+
+## 2026-12-04 -- PUBLISHED: hg-1131 (C#Bash build 1129, Wombat 216, the version-3 installer)
+**Status:** Record. publish.sh: the benchmark of 1129 found; the graph carries 1129; console suite on dist 358/0;
+MERCURIAL_HISTORY.md (1132 changesets) and mercurial-history.hg verified; GitHub main = git 522e63d = hg 1131; release
+hg-1131 created ("Installed files: SHA-256 ac846710..."), its installer downloaded back, SHA-256 d81bb8a6...63fdb7
+matched; this machine upgraded (~/.bash/bin 1129). Checked by tag: published, both assets. Released beyond hg-1122:
+1124, 1129. Then the batten-down (his "publish, then batten down").
+
+## 2026-12-04 -- RECORD: batten-down (his "publish, then batten down"), audit pass 1 and its fixes
+**Status:** Record. (1) Saved: hg clean at 1132 (his two untracked files apart); ~/.claude: settings.json,
+memory/feedback_git_trademark_naming.md and skills/.trash/ changed by other sessions, left for the owner; this
+session's one memory change (project memory gnu-comparison-pitfalls: `$( )` hides raw-stream bugs) is outside git by
+design. (2) Deliberations: each ruling of 2026-12-03/04 is entered with his words. (3) No record-check script here;
+audit pass 1 by a fresh agent over hg 1107-1132: 3 MAJOR, 9 MINOR, 1 HIS. MAJORS: the resume note before the hg-1131
+publish and (10) still "not yet put" (both fixed by step 5's refresh, last); ARCHITECTURE and IMPLEMENTATION still said
+a thread per stage (1129 changed neither): fixed, and with it ARCHITECTURE's older "Divergence from bash: stages share
+the shell's variables and cwd", false before 1129 too (case pipeline_last_stage_state_gnu: a stage's `read`, `cd` and
+assignment stay in it, on 1124 as well): now "each stage runs in a subshell of its own, as in bash". MINORS fixed:
+KNOWN_LIMITATIONS' "a C#Bash shell's children always end when it does" (detached ones do not); ulimit_job_limits'
+header and cases.tsv row name the 7 lines of 1124; the timeout summary comment's statuses. Corrections (appended, the
+entries stand): "BUILT: release.sh ... `ulimit`" and the RECORD before it call the WEB session "web-d7": it is web-01
+(web-d7 had restarted); "RECORD: the hot-path bisect" says "step (2) put to him": his answer was *"go"* (to "Go on step
+2?"), and step (2) became the stage-thread probe and fix, not the GO plan's "read the ranges". MINORS logged, not
+chased: docs/USING.md:71 describes argument conversion only in outline (true, but without 1119's rules); PROJECT_CONTEXT's
+DONE line is headed 2026-11-30..12-02 (refreshed in step 5); three found-not-chased items live only in DECISIONS and the
+note (other removal patterns quadratic ~6x GNU, `${s/pat/rep}` unmeasured, a stage-thread pool); rev 1107 reworded an
+existing DECISIONS entry (the 12-02 audit pass 1's minors, a meaning-neutral fix under the global rule); a superseded
+block (PROJECT_CONTEXT:85) still states the retired Git Bash reference (history). HIS: new source comments name "the
+architect" (csPath.cs, Builtins.Sys.cs's ulimit summary, about 40 such mentions in the source already): whether the
+no-internal-information ruling (user documents) reaches published source is his to say; put to him in the report.
+
+## 2026-12-04 -- RECORD: batten-down audit pass 2 (hg 1133's fixes) and its fixes
+**Status:** Record. A new fresh agent over hg 1133 only: 1 MAJOR, 7 MINOR, nothing his. MAJOR: ARCHITECTURE 9.1 showed
+docs/pipeline-exec.svg, unchanged since rev 36 (a sequential path, "one thread per stage"), against the corrected text:
+the image line removed from 9.1 until it is redrawn (logged: redraw it; the file stays in docs/). MINORS fixed:
+ExecPipelineThreaded's doc comment (the last stage on the caller's thread); IMPLEMENTATION's walk-through "the stage's
+`finally`"; ulimit_job_limits' header dates 1124 2026-12-03; timeout's summary: with -p, 128 + the signal when timeout
+stopped the command, else its own status. Corrections to the pass-1 entry (appended): only "RECORD: DEPLOYED 1121"
+calls the WEB session web-d7 (not "BUILT: release.sh ... `ulimit`" nor the entry before it); the GO plan's step (2)
+read "read the hot path's changes in the ranges found". HIS item addition: ConsoleMux.cs (ChildJobs.Inherited, 1124)
+also names "the architect" in a comment. LEADS logged, not chased (the next session's first checks): `timeout -p` with
+TERM may give 130 where GNU gives 143 (a program ended by the default Ctrl+Break handler exits 0xC000013A, which
+ShellStatus maps to 130; not measured); `shopt -s lastpipe` is accepted but ignored and KNOWN_LIMITATIONS does not
+say so.
+
+## 2026-12-04 -- RECORD: batten-down audit pass 3 (hg 1134's fixes) and its fix
+**Status:** Record. A new fresh agent over hg 1134 only: 1 MAJOR, nothing else. MAJOR: timeout's summary comment
+(Builtins.Sys.cs) said "with -p, 128 + the signal when timeout stopped it", read as covering the default TERM; the
+Ctrl+Break path leaves stopSig 0, so -p then gives the command's own status. Now: "with -p, 128 + the signal when
+timeout killed it (KILL, or TERM with no group to send it to); after a Ctrl+Break, the command's own status".
+Correction to the pass-2 entry (appended): its "timeout's summary: with -p, 128 + the signal when timeout stopped the
+command, else its own status" is superseded by this wording. Everything else in hg 1134 verified true by the agent.
+
+## 2026-12-04 -- RECORD: batten-down audit pass 4 (hg 1135's fix) and its fix
+**Status:** Record. A new fresh agent over hg 1135: 2 MAJOR, 1 MINOR, all in timeout's summary comment: the clause "after
+a Ctrl+Break, the command's own status" read as holding without -p too (it is 124 then); an in-process command under
+-p gets 143, not the 124 the older text said; any non-KILL signal with no group (not only TERM) gives 143 under -p;
+Ctrl+Break then -k's KILL gives 137. The status part is rewritten case by case: without -p, 124, or 137 when KILL (-s
+KILL or -k's) stopped the command's group; with -p, 137 after a KILL, 143 when another signal had no group to go to,
+143 for an in-process command, else (a Ctrl+Break it ended on or carried on past) the command's own status. Corrects
+the pass-3 entry's quoted wording (appended; that entry stands). [CLAUDE] compressing this logic into one clause failed
+three passes running; the case list is checked against the Timeout method's code (stopSig, Break(), rc = 143, the
+return).
+
+## 2026-12-04 -- RECORD: batten-down audit pass 5 (hg 1136's fix); bugs list 40 found, OPEN
+**Status:** Record. A new fresh agent over hg 1136: 1 MAJOR, 4 MINOR. MAJOR: "with -p: 137 after a KILL" is false for an
+in-process command (stopSig stays 0; rc = 143). Measured then: `timeout -s KILL 0.5 sleep 3` (sleep a builtin) gives
+124 in C#Bash 1129, 137 in GNU 8.32; with -p 143 (POSIX: 137). That is a wrong answer: bugs list 40, entered in
+KNOWN_ISSUES "Open". Not fixed in the batten-down (a code change needs a case, the suite and a deploy; context at 73 %):
+[CLAUDE] the next session's FIRST item: in Timeout's in-process branch set stopSig = sigKill ? 9 : 15 (then -p gives
+137/143 and, without -p, 137 when KILL stopped the group, 124 under -f), a GNU-compared case, red on 1129. The comment
+now states today's behavior with the bug named. MINORS fixed: "the status reported" (not "its"); the stray line break;
+Ctrl+C while waiting stated. Correction (appended) to the pass-4 entry: it lists four findings under "2 MAJOR, 1 MINOR"
+and does not name the reworded in-process clause; both stand as read here.
+
+## 2026-12-04 -- RECORD: batten-down audit pass 6 (hg 1137's fixes) and its fix
+**Status:** Record. A new fresh agent over hg 1137: 1 MAJOR, 3 MINOR, the MAJOR again in the timeout comment's status
+sentences ("Ctrl+C while waiting: the command's own status" is false for an in-process command: 143). [CLAUDE] five
+passes running each found the prose restatement of the status logic wrong somewhere; the comment no longer restates it:
+it points to the code (the Ctrl+C path, the in-process branch, stopSig, the final return) and names bugs list 40 as
+known wrong. MINOR fixed: KNOWN_ISSUES' entry says "a builtin or function" (a function's in-process part too). MINORS
+logged with bugs list 40 for the next session: `-f` exempts the 137-without--p case; a function running an external
+child at expiry takes the external path. LEAD logged, not chased: Ctrl+C while timeout waits on an in-process command
+gives 143; bash would likely give 130 (not measured). The proposed fix for 40 was checked by the agent against the
+final return: 137 and 143 with -p, 137 without -p, 124 under -f.
+
+## 2026-12-06 -- DONE: the pipeline diagram redrawn; `lastpipe` documented (his question-form go)
+**Status:** Done. His words: *"'The pipeline diagram needs redrawing' redraw this? 'shopt -s lastpipe is accepted but
+ignored, and that isn't documented' document this?"* (question form on two logged items: a go). docs/pipeline-exec.svg
+redrawn (unchanged since rev 36: it drew a sequential path and one thread per stage): a | b | c, each stage its own
+subshell (an Evaluator copy), stages 0 and 1 on threads pipe-stage-N, the last on the shell's own thread (green), the
+PipeBuffers, an external stage's OS pipes and copy threads, the join; checked well-formed (tags balanced; rendering not
+viewed: no SVG viewer here). Back in ARCHITECTURE 9.1. KNOWN_LIMITATIONS "Not available": lastpipe is accepted and shown
+on but changes nothing and says nothing; measured: `shopt -s lastpipe; echo a | read v` leaves v empty in C#Bash, `a` in
+GNU; the ways given (`read v < <(echo a)`, `v=$(echo a)`) checked in C#Bash. [CLAUDE] with the last stage now on the
+shell's own thread, lastpipe would be nearly free (run that stage in the shell itself rather than its copy): not built,
+a feature for his word.

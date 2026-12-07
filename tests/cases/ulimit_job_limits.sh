@@ -2,7 +2,7 @@
 # programs the shell starts to Windows job limits; a subshell's limits end with it; bash's other limits say they are not
 # available (1); a bad value 1, an unknown option 2. Expected: authored; the -a lines as GNU bash 5.1 prints them
 # (measured), the CPU stop's status as GNU's (137: `ulimit -t` sets the hard limit too, Linux's KILL). Contained: every
-# child under `timeout`, the memory child capped by the limit under test (its control allocates 200 MB once).
+# child under `timeout`, the memory child capped by the limit under test (its control allocates 200 MB once). The last 7 lines (2026-12-03, build 1124): inherited and detached limits.
 ulimit -v; ulimit -t; ulimit -a
 ( ulimit -v 100000; echo "sub: $(ulimit -v)" ); echo "after: $(ulimit -v)"
 ( ulimit -t 5 -v 1000; ulimit -t -v; ulimit -v unlimited -t unlimited; ulimit -v )

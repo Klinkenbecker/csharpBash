@@ -12,11 +12,20 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1132 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1141 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1140 | 2026-12-06 | docs (his "redraw this? document this?"): docs/pipeline-exec.svg redrawn for today's pipeline (last stage on the shell's thread, each stage a subshell), back in ARCHITECTURE 9.1; KNOWN_LIMITATIONS: lastpipe accepted but changes nothing |
+| 1139 | 2026-12-04 | batten down: resume note rewritten last (BATTENED DOWN, seven audit passes); pass 7 found no major |
+| 1138 | 2026-12-04 | batten down: audit pass 6: the timeout comment points to the code instead of restating the status; KNOWN_ISSUES 40 covers functions; a lead logged |
+| 1137 | 2026-12-04 | batten down: audit pass 5: timeout comment true to today's behavior; bugs list 40 (timeout -s KILL on a builtin: 124/143, bash 137) entered OPEN in KNOWN_ISSUES |
+| 1136 | 2026-12-04 | batten down: audit pass 4: timeout's status comment written case by case (with and without -p, in-process, Ctrl+Break, KILL) |
+| 1135 | 2026-12-04 | batten down: audit pass 3: timeout comment, -p after a Ctrl+Break gives the command's own status |
+| 1134 | 2026-12-04 | batten down: audit pass 2: ARCHITECTURE 9.1 drops the pre-thread diagram (to redraw), four comment/doc slips; corrections; two leads logged |
+| 1133 | 2026-12-04 | batten down: audit pass 1: ARCHITECTURE/IMPLEMENTATION stage threads and subshells, KNOWN_LIMITATIONS detached children, ulimit case notes, timeout comment; corrections; minors logged |
+| 1132 | 2026-12-04 | records: PUBLISHED hg-1131 (build 1129); batten-down next |
 | 1131 | 2026-12-04 | doc review for the publish of build 1129: README table and startup line from compare3 on 1129, counts 358, docs/PERFORMANCE, perf-history (1129), KNOWN_ISSUES heading for hg-1131 |
 | 1130 | 2026-12-04 | records: DEPLOYED 1129 (the last stage on the shell's thread; bugs list 39; suite 358/0 AOT); the hot-path review done; resume note |
 | 1129 | 2026-12-04 | BUILT (his "go", step 2): a pipeline's last stage runs on the shell's own thread (a \| b ~40 % faster); FIXED (bugs list 39): cat >&2 wrote to stdout (1>&2 now moves the raw stream); two cases |

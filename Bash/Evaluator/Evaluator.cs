@@ -1408,7 +1408,7 @@ public sealed class Evaluator
 		}
 
 	/// <summary>
-	/// Every stage runs on its own thread — builtins, compound commands and externals
+	/// Every stage but the last runs on its own thread, the last on this (the caller's) thread — builtins, compound commands and externals
 	/// alike — joined by <see cref="PipeBuffer"/>s. A stage's Console.In/Out are its pipe
 	/// ends (per-thread, via <see cref="ConsoleMux"/>); the last stage inherits the caller's
 	/// stdout (so `x=$(a | b)` captures and `{ a | b; } >f` writes the file). When a stage

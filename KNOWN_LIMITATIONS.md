@@ -43,7 +43,7 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   `Console.CancelKeyPress`; a C program sees it as `SIGBREAK`, not `SIGINT`. Some programs treat it as their own
   (`ping` shows its statistics and carries on): add `-k` to stop them. `timeout -f` (`--foreground`) keeps the command
   in the console's group, so it is stopped at once, and alone, as POSIX's `-f`: its own children carry on. A C#Bash
-  command (`bash`, `sh`) is the exception: a C#Bash shell's children always end when it does. Handle Ctrl+Break to
+  command (`bash`, `sh`) is the exception: a C#Bash shell's children, all but those started detached, end when it does. Handle Ctrl+Break to
   finish cleanly.
 
 ## By design
@@ -125,6 +125,9 @@ Each says so when asked for, with a link to ask for it; every request is counted
 - **extglob** (`shopt -s extglob` is refused, so `@( )`, `*( )`, `+( )`, `?( )`, `!( )` patterns are not available in
   `case`, `${x#…}` or file names): `[[ $x == @(a|b) ]]` takes them, as bash does with the option off; or use `case`
   with `|`.
+- **lastpipe**: `shopt -s lastpipe` is accepted, and `shopt` shows it on, but it changes nothing and says nothing: a
+  pipeline's last stage still runs in a subshell of its own, so `echo a | read v` leaves `v` unset (bash, in a script,
+  runs that stage in the shell itself). Use `read v < <(echo a)` or `v=$(echo a)`.
 - **`>( )`**: write to a temporary file, or pipe through `tee`.
 - **jq's `def` and `foreach`** (the in-process jq is a jq 1.6 subset): for `def`, write the helper out where it is used;
   for either, run a full jq, which the fallback chain reaches in WSL.

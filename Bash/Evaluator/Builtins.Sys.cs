@@ -730,10 +730,12 @@ public sealed partial class Builtins
 
 	/// <summary>`timeout [-fp] [-s SIG] [-k N] DURATION COMMAND…` (POSIX.1-2024's options, ruled 2026-12-03; -f is
 	/// --foreground, -p --preserve-status): the command runs (builtin, function or external) on a worker; on expiry an
-	/// external child is stopped (its group, or its tree; with -f the command alone) and the status is 124; an
-	/// in-process command is stopped at its next interrupt check (the
-	/// shell's between commands, `sleep`'s wait, awk's loops and records since 2026-12-01), and 124 reported once it has
-	/// stopped; one with no check runs to its end.</summary>
+	/// external child is stopped (its group, or its tree; with -f the command alone); an in-process command is stopped at
+	/// its next interrupt check (the shell's between commands, `sleep`'s wait, awk's loops and records since 2026-12-01),
+	/// the status reported once it has stopped; one with no check runs to its end. The status is decided in the code below
+	/// (the Ctrl+C path, the in-process branch, `stopSig` and the final return), not restated here: five audit passes
+	/// found each prose summary of it wrong somewhere. Known wrong: a KILL that stops an in-process command gives 124, or
+	/// 143 with -p, where bash gives 137 (bugs list 40, open).</summary>
 	private int Timeout(List<string> args)
 		{
 		var o = Opts.Parse("timeout", args, "s:k:vpf", ["signal=:s", "kill-after=:k", "preserve-status:p", "foreground:f", "verbose:v"], stopAtFirstOperand: true);

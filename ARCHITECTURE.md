@@ -231,7 +231,7 @@ byte sink (§9.3), the capture flag, and the pipe ends an external child is give
 
 ![Pipeline execution](docs/pipeline-exec.svg)
 
-`ExecPipeline` runs **every stage on its own thread** — builtins, compound commands and
+`ExecPipeline` runs **every stage but the last on its own thread, the last on the shell's own thread** — builtins, compound commands and
 externals alike — joined by `PipeBuffer`s: in-memory bounded byte queues with blocking
 writes (back-pressure), blocking reads, EOF when the writer closes, and a
 `BrokenPipeException` to the writer once the **reader** has closed. That last rule is bash's
@@ -242,8 +242,8 @@ ends (per-thread, §9.0); the last stage inherits the caller's stdout, so `x=$(a
 and `{ a | b; } >f` writes the file. External stages get the pipe ends directly
 (`ConsoleMux.PipeIn/PipeOut`) with copy threads on either side.
 
-Divergence from bash: stages share the shell's variables and cwd (bash isolates each in a
-subshell); `PIPESTATUS`, `pipefail` and `!` are honored.
+Each stage runs in a subshell of its own, as in bash: the variables and cwd a stage sets stay in
+it; `PIPESTATUS`, `pipefail` and `!` are honored.
 
 ### 9.2 Redirects
 

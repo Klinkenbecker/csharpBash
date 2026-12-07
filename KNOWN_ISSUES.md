@@ -11,7 +11,8 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-None.
+- **`timeout -s KILL` on a builtin or function** (found 2026-12-04): `timeout -s KILL 1 sleep 5` (`sleep` is built in) gives 124,
+  and 143 with `-p`; bash gives 137, as C#Bash already does for an external program.
 
 ## Requested, not built yet
 
