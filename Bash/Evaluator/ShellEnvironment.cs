@@ -142,6 +142,8 @@ public sealed class ShellEnvironment
 	/// <summary>`$BASH_COMMAND` — the command running or about to run (in a trap: the one the trap
 	/// is for), rendered when read. Empty until 2026-10-11.</summary>
 	public Func<string>? CommandTextProvider { get; set; }
+	/// <summary>`$BASH_SUBSHELL`: how many subshells deep this is (bugs list 47: it was unset).</summary>
+	public Func<int>? SubshellLevelProvider { get; set; }
 	/// <summary>Arithmetic evaluator used for `declare -i` assignments.</summary>
 	public Func<string, long>? ArithEval { get; set; }
 	/// <summary>`set -a`: export every variable on assignment.</summary>
@@ -423,6 +425,7 @@ public sealed class ShellEnvironment
 			case "SECONDS": return ((long)(DateTime.UtcNow - _start).TotalSeconds).ToString();
 			case "LINENO":  return CurrentLine.ToString();
 			case "BASH_COMMAND": return CommandTextProvider?.Invoke() ?? "";
+			case "BASH_SUBSHELL": return (SubshellLevelProvider?.Invoke() ?? 0).ToString();
 			case "BASHPID": return Environment.ProcessId.ToString();
 			case "EPOCHSECONDS":  return DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
 			case "EPOCHREALTIME":   // microseconds, as bash (it was milliseconds / 1000.0: the last three digits 000, 2026-10-17)
@@ -490,7 +493,7 @@ public sealed class ShellEnvironment
 	public bool IsSet(string name)
 		{
 		if (name.Length == 1 && "?$!-#@*0".IndexOf(name[0]) >= 0) return true;
-		if (name is "RANDOM" or "SECONDS" or "LINENO" or "BASHPID" or "EPOCHSECONDS" or "EPOCHREALTIME" or "SRANDOM" or "BASH_COMMAND") return true;
+		if (name is "RANDOM" or "SECONDS" or "LINENO" or "BASHPID" or "EPOCHSECONDS" or "EPOCHREALTIME" or "SRANDOM" or "BASH_COMMAND" or "BASH_SUBSHELL") return true;
 		if (TryPositional(name, out int idx))
 			{
 			var pos = _positionals.TryPeek(out var pp) ? pp : [];

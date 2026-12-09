@@ -211,7 +211,7 @@ if (cFlagCmd is not null)
 	// bash ends a -c shell on an expansion error (set -u, ${x:?}) with 127, or 1 where set -e is in
 	// force (on, and not suspended by && / || / if, as inside Claude Code's `eval '…' && pwd`); a
 	// script file ends with 1 (measured against bash 5.1, 2026-10-08)
-	catch (ExitException ex) { evaluator.RunExitTrap(); return ex.ExpansionError && !ex.ErrexitInForce ? 127 : ex.Code; }
+	catch (ExitException ex) { int code = ex.ExpansionError && !ex.ErrexitInForce ? 127 : ex.Code; ExitTrap(code); return code; }
 	// an interrupt nothing handled ends the shell as SIGINT ends bash: 130, no .NET stack trace (2026-11-05)
 	catch (InterruptException) { evaluator.RunExitTrap(); return 130; }
 	}
@@ -233,7 +233,7 @@ if (scriptPath is not null)
 	try { var code = evaluator.RunString(ShellEncoding.ReadAllText(resolved), origin: scriptPath, mainLoop: true); evaluator.RunExitTrap(); Timing.Mark("done"); return code; }
 	catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
 		{ Console.Error.WriteLine($"bash: {scriptPath}: {ex.Message}"); return 126; }
-	catch (ExitException ex) { evaluator.RunExitTrap(); return ex.Code; }
+	catch (ExitException ex) { ExitTrap(ex.Code); return ex.Code; }
 	catch (InterruptException) { evaluator.RunExitTrap(); return 130; }   // as SIGINT ends bash (2026-11-05)
 	}
 
@@ -245,7 +245,7 @@ if (!interactive)
 	else SourceBashEnv(evaluator);
 	var src = Console.In.ReadToEnd();
 	try { var code = evaluator.RunString(src, origin: evaluator.Env.Get("0"), mainLoop: true); evaluator.RunExitTrap(); return code; }   // its input name is $0 (bash: `/bin/bash: line 2: ...`)
-	catch (ExitException ex) { evaluator.RunExitTrap(); return ex.Code; }
+	catch (ExitException ex) { ExitTrap(ex.Code); return ex.Code; }
 	catch (InterruptException) { evaluator.RunExitTrap(); return 130; }   // as SIGINT ends bash (2026-11-05)
 	}
 
@@ -327,7 +327,7 @@ while (true)
 	commandCount++;
 	evaluator.ClearInterrupt();
 	try { evaluator.Execute(ast); }
-	catch (ExitException ex) { evaluator.RunExitTrap(); return ex.Code; }
+	catch (ExitException ex) { ExitTrap(ex.Code); return ex.Code; }
 	catch (InterruptException) { Console.WriteLine(); evaluator.Env.LastExitCode = 130; }
 	catch (CommandAbortException) { evaluator.Env.LastExitCode = 1; }   // a bad `$( )`: this line is abandoned
 	catch (EvalException ex) { Console.Error.WriteLine($"bash: {ex.Message}"); }
@@ -339,6 +339,9 @@ while (true)
 	}
 
 return 0;
+
+// `exit N`: the EXIT trap reads N in $?, as bash's (it read the status before `exit`: bugs list 45)
+void ExitTrap(int code) { evaluator.Env.LastExitCode = code; evaluator.RunExitTrap(); }
 
 // ── startup-file sourcing ────────────────────────────────────────────────────────
 

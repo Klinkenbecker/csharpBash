@@ -12,11 +12,22 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1143 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1154 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1153 | 2026-12-09 | doc review for the publish of build 1151 (his "publish"): README table and startup line from compare3 on 1151, counts 368, docs/PERFORMANCE, perf-history (1151), KNOWN_ISSUES heading for hg-1153 |
+| 1152 | 2026-12-08 | records: DEPLOYED 1151 (bugs list 41-47, lastpipe); a timeout lead measured (not a bug: KNOWN_LIMITATIONS says -p gives the command's own status after Ctrl+Break); resume note |
+| 1151 | 2026-12-08 | BUILT (his "1 go"): shopt -s lastpipe runs a pipeline's last stage in the shell itself in a script, as bash's |
+| 1150 | 2026-12-08 | FIXED (bugs list 45, 46, 47): the EXIT trap's $? is the leaving status; subshells run the ERR trap they were handed only under -E (trap -p lists it, one set inside runs); BASH_SUBSHELL |
+| 1149 | 2026-12-08 | FIXED (bugs list 42, 43, 44): set -e stops a pipeline stage; goes on after an ignored failure (!, compound commands); off inside $( ); stages and jobs have ERR only with -E |
+| 1148 | 2026-12-08 | FIXED (bugs list 41): timeout refuses a signal GNU's does not know (125, its words); takes GNU's names and numbers |
+| 1147 | 2026-12-08 | FIXED (bugs list 40): timeout's status stands for the signal named (KILL 137, -p 128 + the signal), in-process and outright stops; bugs list 41-43 entered Open |
+| 1146 | 2026-12-07 | batten down: BATTENED DOWN (three passes over hg 1140-1145, the last clean); resume note refreshed last |
+| 1145 | 2026-12-07 | batten down: audit pass 2: lastpipe entry says only that it says nothing (extglob is not counted either); diagram title shortened; corrections |
+| 1144 | 2026-12-07 | batten down: audit pass 1 (hg 1140-1143): lastpipe entry says it is not counted; diagram: FeedChildGivingBack, the last stage's read-end close, the external box widened; csPath pointers dated; KNOWN_LIMITATIONS wording |
+| 1143 | 2026-12-07 | records: PUBLISHED hg 1142 to main (no release: the installed files unchanged); resume note |
 | 1142 | 2026-12-06 | RULED (his "as proposed, neutral reading, go"): source comments name no sessions; a ruled choice points to its DECISIONS entry; this week's four comments rewritten |
 | 1141 | 2026-12-06 | records: PUBLISHED hg-1140 (build 1129; the installed documents changed: the first docs-only release); resume note |
 | 1140 | 2026-12-06 | docs (his "redraw this? document this?"): docs/pipeline-exec.svg redrawn for today's pipeline (last stage on the shell's thread, each stage a subshell), back in ARCHITECTURE 9.1; KNOWN_LIMITATIONS: lastpipe accepted but changes nothing |

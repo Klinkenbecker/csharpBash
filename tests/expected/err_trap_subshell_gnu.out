@@ -1,0 +1,24 @@
+1: [trap -- 'echo "err-outer"' ERR]
+2: [trap -- 'echo "err-outer"' ERR]
+2b: trap -- 'echo "err-outer"' ERR
+3: trap -- 'echo "err-outer"' ERR
+err-inner4
+err-inner5
+6: [err-inner6]
+7 done
+8: [hi]
+9 done
+err-outer
+10 done
+11: [err-outer
+hi]
+err-outer
+12 done
+13 done
+14
+err-outer
+15
+err-outer
+16
+err-outer
+err-outer

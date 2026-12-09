@@ -12,7 +12,7 @@ The pipeline and the two design documents: [the README's Architecture section](.
 ```sh
 dotnet build -c Release            # builds Bash.sln (.NET 10 SDK)
 Bash/bin/Release/net10.0/Bash.exe   # run it (or: Bash.exe -c '<command>')
-bash tests/run-tests.sh                    # 358 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
+bash tests/run-tests.sh                    # 368 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
 bash tests/compat/run-compat.sh            # 237-probe differential battery against WSL's GNU bash
 ```
 

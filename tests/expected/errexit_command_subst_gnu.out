@@ -1,0 +1,20 @@
+[hi] after
+[x=$(false; echo hi); echo "[$x] after"] 0
+[hi] after
+[x=`false; echo hi`; echo "[$x] after"] 0
+hi after
+[echo "$(false; echo hi) after"] 0
+[hi] after
+[x=$(echo a | { false; echo hi; }); echo "[$x] after"] 0
+[errexit        	off]
+[x=$(set -o | grep errexit); echo "[$x]"] 0
+[x=$(false); echo "not here"] 1
+[x=$(set -e; false; echo hi); echo "not here"] 1
+in f
+after
+[f() { echo "$(false; echo in f)"; }; f; echo after] 0
+[shopt -s inherit_errexit; x=$(false; echo hi); echo "not here"] 1
+[errexit        	on]
+[shopt -s inherit_errexit; x=$(set -o | grep errexit); echo "[$x]"] 0
+errexit        	on
+[x=$(false; echo hi); set -o | grep errexit] 0

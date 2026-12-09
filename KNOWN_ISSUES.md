@@ -11,8 +11,7 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-- **`timeout -s KILL` on a builtin or function** (found 2026-12-04): `timeout -s KILL 1 sleep 5` (`sleep` is built in) gives 124,
-  and 143 with `-p`; bash gives 137, as C#Bash already does for an external program.
+None.
 
 ## Requested, not built yet
 
@@ -27,6 +26,48 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   a full jq through the fallback chain.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
+
+## Fixed in build 1151 (first released as hg-1153), since hg-1140 (build 1129)
+
+- **1151:** `shopt -s lastpipe` was accepted and changed nothing. In a script it now runs a pipeline's last stage in
+  the shell itself, as bash's: `echo a | read v` sets `v`, a `while read` loop's variables and a `cd` stay, and `exit`,
+  `return`, `break` and `continue` there act on the shell. At the interactive prompt it does not apply (job control is
+  on there: KNOWN_LIMITATIONS).
+
+- **1150:** `$?` in an EXIT trap after `exit N` was the status before `exit` (found 2026-12-08): `trap 'echo $?' EXIT;
+  exit 5` printed 0, in a script, `bash -c`, `( )` and `$( )`. It now prints 5, as bash's.
+
+- **1150:** `( )` and `$( )` ran the ERR trap they were handed without `set -E` (found 2026-12-08): `trap 'echo err'
+  ERR; ( false; true )` printed `err`, and `x=$(false; echo hi)` put it into `x`. As in bash, a subshell, pipeline stage
+  or background job now runs it only under `set -E` (`trap -p` still lists it there, and one set inside runs), and a
+  failing `( )` runs it in the shell around it.
+
+- **1150:** `$BASH_SUBSHELL` was not set (found 2026-12-08). It is now 0 at the top and one more inside each `( )`,
+  `$( )`, `<( )`, background job, and pipeline stage that is not one simple command, as bash's (a function called as a
+  stage is 1 in bash, 0 here).
+
+- **1149:** `set -e` did not stop a pipeline's stage (found 2026-12-08): `set -e; echo a | { false; echo inner; }; echo
+  after` printed `inner` and `after`. A failing command now stops the stage it is in, as in bash, unless `set -e` is
+  ignored where the pipeline stands (an `if` or `while` condition, before `&&` or `||`, under `!`, inside `$( )`). A
+  stage, or a background job, now has the ERR trap only under `set -E`, as in bash.
+
+- **1149:** `set -e` ended the script after a failure it ignores (found 2026-12-08): `! true` (also `! true | true`),
+  and a brace group, `if`, `for`, `case` or `&&` list whose status came from one (`{ false && true; }`, `if true; then
+  ! true; fi`, `[[ x ]] && ! true`). It now goes on from each, as bash does; it still exits after a failing subshell or
+  function call, and when a brace group's own redirection fails.
+
+- **1149:** `$( )` and backquotes kept `set -e` (found 2026-12-08): `x=$(false; echo hi)` ended the substitution at
+  `false`, and then the script. Inside them `set -e` is now off, as in bash, unless `shopt -s inherit_errexit`.
+
+- **1148:** `timeout -s` took a signal it does not know (found 2026-12-08): `timeout -s BOGUS 1 sleep 5` ran the
+  command and stopped it as TERM would, 124. It now refuses it as GNU's does (`timeout: 'BOGUS': invalid signal`, 125)
+  and runs nothing; it takes what GNU's takes: 0-64 but 32 and 33, a name in any case with or without `SIG`, `EXIT`,
+  `IOT`, `CLD`, `POLL`, and `RTMIN+N` or `RTMAX-N` within the real-time range.
+
+- **1147:** the status `timeout` gives when it stops the command itself now stands for the signal named, as GNU's
+  (found 2026-12-04): `timeout -s KILL 1 sleep 5` (`sleep` is built in; a function the same) gave 124, now 137 (124
+  with `-f`, as GNU's); with `-p` every signal gave 143, now 128 + the signal (KILL 137, INT 130, HUP 129), also for a
+  program stopped under `-f`.
 
 ## Fixed in build 1129 (first released as hg-1131), since hg-1122 (build 1121)
 

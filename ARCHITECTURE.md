@@ -243,7 +243,10 @@ and `{ a | b; } >f` writes the file. External stages get the pipe ends directly
 (`ConsoleMux.PipeIn/PipeOut`) with copy threads on either side.
 
 Each stage runs in a subshell of its own, as in bash: the variables and cwd a stage sets stay in
-it; `PIPESTATUS`, `pipefail` and `!` are honored.
+it, and it keeps the shell's `set -e` as the pipeline's place has it; `PIPESTATUS`, `pipefail` and `!` are honored.
+With `shopt -s lastpipe` and no job control (a script), the last stage runs in the shell itself instead, as in bash:
+what it sets stays, and `exit`, `return`, `break` and `continue` there act on the shell, which then leaves without
+waiting for the other stages.
 
 ### 9.2 Redirects
 

@@ -165,7 +165,7 @@ looping.
 
 | Method | Role |
 |--------|------|
-| `ExecPipeline` → `ExecPipelineThreaded` | A thread per stage but the last, which runs on the caller's thread (its console state and active shell put back after), over `PipeBuffer`s; stage stdio via `ConsoleMux` slots; last stage inherits the caller's stdout; reader-close → `BrokenPipeException` (141) upstream; `PIPESTATUS`/`pipefail`/`!`. |
+| `ExecPipeline` → `ExecPipelineThreaded` | A thread per stage but the last, which runs on the caller's thread (its console state and active shell put back after; with lastpipe in a script, in the caller's own shell, its exceptions passed on), over `PipeBuffer`s; stage stdio via `ConsoleMux` slots; last stage inherits the caller's stdout; reader-close → `BrokenPipeException` (141) upstream; `PIPESTATUS`/`pipefail`/`!`. |
 | `ExecSimpleCommand` | Expand args (aliases, `+=`, `$( )` status); `exec` special case; gate on `Builtins.Has(name)\|\|_functions` → `ApplyRedirects`+`ApplyTempAssignments`+run, else `ExecExternal`. |
 | `ApplyRedirects` → `RedirectScope` | Sets the thread's `ConsoleMux` slots (and fd 3+ via `TrackFd`) for in-process commands; RAII restore + dispose. |
 | `CurrentRawStdout` (+ `ConsoleMux.Raw`, `ConsoleMux.Capturing`) | Byte-faithful sink for builtins. |

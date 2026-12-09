@@ -16734,3 +16734,177 @@ go"*. Applied to the four comments this week added: Builtins.Sys.cs's ulimit sum
 request"), ConsoleMux.cs's ChildJobs.Inherited, csPath.cs's Found summary and StartConverted (a quote of his words
 dropped; the summary points to "RULED (8)"). DECISIONS.md and PROJECT_CONTEXT.md, process records, keep names and his
 words as they are. Not for user documents (which cite no DECISIONS at all).
+
+## 2026-12-07 -- PUBLISHED: hg 1142 to GitHub main; no release (the installed files unchanged)
+**Status:** Record. His word: *"publish"*. publish.sh: the benchmark of 1129 found; the graph carries 1129; console suite
+on dist 358/0; MERCURIAL_HISTORY.md (1143 changesets) and mercurial-history.hg verified; GitHub main = git 881139f = hg
+1142. release.sh: "the newest release already installs these files" (SHA-256 8aed929b..., hg-1140's): no release, as
+the installed-files key intends (only source comments and records changed since hg-1140). releases/latest stays hg-1140.
+
+## 2026-12-07 -- RECORD: batten-down (his "batten down"), audit pass 1 over hg 1140-1143 and its fixes
+**Status:** Record. (1) Saved: hg clean at 1143; ~/.claude as before (others' changes left for the owner); this
+session's project memory source_comments_neutral is outside git by design. (2) Deliberations: the 2026-12-06/07
+rulings and publishes are entered with his words. (3) A fresh agent over hg 1140-1143: 3 MAJOR, 8 MINOR, 1 HIS.
+MAJORS: the lastpipe entry sat under "Not available", whose preamble says each entry says so and is counted, while
+lastpipe is silent and uncounted (ShellOptions' LastPipe is read nowhere): the entry now says "unlike the others here,
+is not counted"; the diagram named FeedChild for a stage's input, which is FeedChildGivingBack when a stage reads a
+PipeBuffer: now "FeedChildGivingBack in, DrainChild out"; the resume note's "ruled this week" lacks the source-comment
+ruling (fixed by step 5's refresh, last). MINORS fixed: the external-program box widened (its title and lines ran past
+its edge at 6.3 px a character), the last stage's box says it closes buffer 1's read end (what stops `yes | head -1`),
+KNOWN_LIMITATIONS "does not set `v`" (not "unset"), csPath.cs's pointers dated and named (2026-12-03 "RULED (8)",
+parts 1-3; the older "(the architect, 2026-11-30)" in the same summary now points to DECISIONS 2026-11-30 "every path
+in the target's form", the convention applied to a file touched). MINORS for step 5: the note's heading date, its "pass
+7" pointer (that pass is only in hg 1139's message; the DECISIONS entries end at pass 6), "the pipeline diagram" listed
+among installed documents (only KNOWN_ISSUES and KNOWN_LIMITATIONS are installed). Logged, not chased: PROJECT_CONTEXT
+:929 (below the note) still describes ExecPipelineSequential. HIS: Claude's view that lastpipe is now nearly free to
+build (DECISIONS 2026-12-06), and whether it should say so and be counted as extglob is: put to him in the report.
+
+## 2026-12-07 -- RECORD: batten-down audit pass 2 (hg 1144's fixes) and its fixes
+**Status:** Record. A new fresh agent over hg 1144: 1 MAJOR, 3 MINOR. MAJOR: the lastpipe entry's "unlike the others
+here, is not counted" was false: extglob is not counted either (it prints "not supported", no link, no log); lastpipe's
+difference is that it says nothing: the entry now says "unlike the others here, says nothing". Correction (appended) to
+the pass-1 entry: its HIS item asked whether lastpipe should "say so and be counted as extglob is": extglob says so but
+is not counted; the question stands as: should lastpipe say so (refuse, as extglob does)? Logged, not chased: the
+section's preamble ("Each says so... every request is counted") is not true of extglob (older). MINORS: the diagram's
+external-program title shortened to fit; corrections (appended): pass 1's "the convention applied to a file touched"
+changed one summary only (csPath.cs still names "the architect" in six older comments, logged for the next touch);
+"only KNOWN_ISSUES and KNOWN_LIMITATIONS are installed" means of C#Bash's documents (the installer also installs
+Wombat's).
+
+## 2026-12-07 -- RECORD: BATTENED DOWN (his "batten down"): three audit passes over hg 1140-1145
+**Status:** Record. Pass 3 (a new fresh agent over hg 1145): no MAJOR, nothing his: stopped there. Its MINORS, logged:
+two other silent cases beside lastpipe (jq def/foreach served quietly by the fallback chain; POSIXLY_CORRECT in the
+environment ignored, where bash enters POSIX mode); the "Not available" preamble is untrue of extglob, `>( )` and
+restricted_shell (no link or count) as well; pass 2's "shortened to fit" is "reworded, ~9 px narrower" (both titles
+fit by font widths); KNOWN_LIMITATIONS' lastpipe line runs past the 120-column wrap. (5) Resume note refreshed last.
+Also this sitting, at his request: the project's line counts (hg 1144: code 36,435, tests 21,663, documentation
+20,452, total 78,550; generated files apart) sent to him as a PNG drawn by a throwaway .NET program in Claude's
+scratch folder (no browser or converter on this machine).
+
+## 2026-12-08 -- FIXED (bugs list 40): timeout's status stands for the signal named; bugs list 41 found
+**Status:** Fixed (1147). His word on the briefing: *"1 go"* (item 1 there was lastpipe; bugs list 40 went first by
+the bugs-first rule, the resume note's NEXT). Measured on 1129 against GNU's timeout 8.32 under WSL (`sleep`, a builtin
+here, external there): `-s KILL` 124 (GNU 137); `--preserve-status` with KILL, INT, HUP or `-s 2` 143 (GNU 137, 130,
+129, 130); `--foreground --preserve-status -s KILL` 143 (GNU 137). [CLAUDE] found while fixing: the same rule broke for
+an external program stopped outright (`--foreground`, no group to send Ctrl+Break to): `--foreground --preserve-status
+-s INT` on ping 143 (GNU 130 with sleep). The fix widens the record's proposal (`stopSig = sigKill ? 9 : 15`, DECISIONS
+2026-12-04 "audit pass 5") to the rule GNU follows: a stop of ours stands for the signal named. Timeout computes its
+number (Linux's, LinuxSignals) once; the in-process branch and the outright stop both set stopSig to it (-k's KILL stays
+9). So: -p gives 128 + the signal; without -p 137 after KILL (124 under -f), else 124. Case
+timeout_signal_status_gnu (16 lines), red on 1129 (10 lines); mutations: the in-process half off 8 red, the outright
+stop's 2 red. The Timeout summary's "Known wrong" sentence removed. KNOWN_ISSUES: 40 to "Fixed after this release".
+Suite on the Release build: console 353/0, detached 353/0 (6 AOT-only skipped).
+BUGS LIST 41, entered Open: `timeout -s BOGUS` runs the command and stops it as TERM (124); GNU's refuses: "timeout:
+'BOGUS': invalid signal" (curly quotes in a UTF-8 locale), 125, nothing run. GNU 8.32 accepts (measured): digits 0-64
+(leading zeros too) but 32 and 33; names in any case with or without SIG; EXIT (0), IOT, CLD, POLL, STKFLT;
+RTMIN+N and RTMAX-N within 34-64. Refuses: an empty name, `SIG`, `-2`, `+2`, `0x2`, a space either side, 65, 99.
+BUGS LIST 42 and 43, found grounding lastpipe (his go), entered Open, measured against GNU bash 5.1 under WSL: (42)
+under `set -e` a failing command in any pipeline stage does not stop the stage (`echo a | { false; echo inner; }`
+prints inner, the script goes on, 0; GNU: nothing, the script exits 1; a first stage likewise, PIPESTATUS 0 0 for GNU's
+1 0). Cause [verified, Evaluator.cs]: ExecPipeline raises _errexitSuppress around ExecPipelineThreaded (rev 39) and each
+stage's shell copies the raised level (the copy constructor, rev 91). GNU keeps the stages' errexit as the context's:
+ignored in a condition, left of `||`, or under `!` (measured), and reset inside `$( )` (already so here). (43) `set -e;
+! true` (or `! true | true`) ends the script, 1, as does a brace group, if, for, case or and-or list whose status came
+from a failure errexit ignores (`{ false && true; }`, `if true; then ! true; fi`, `[[ x ]] && ! true`); GNU goes on in
+each, and exits for `( ! true )` and `f() { ! true; }; f` (as C#Bash does). Cause [verified, Evaluator.cs]: errexit is
+checked after compound nodes too (Execute's check exempts only if/while/for/arith-for/script/list; ExecList re-checks
+its final code), and no check exempts a negated pipeline (the ERR trap's does). [CLAUDE, inferred from these
+measurements, as POSIX words it] bash's exits follow a failing simple command, pipeline, subshell or function call
+only, never a compound command's status. [CLAUDE] order: 41, 42, 43, then lastpipe, whose last stage in the shell
+itself would carry 42's errexit level.
+Logged, not chased: GNU's own `timeout -s CHLD 0.3 sleep 1` never ended (killed by hand after two minutes; GNU's, not
+ours); in C#Bash a pipeline stage's `$BASHPID` equals `$$` (bash: the subshell's own).
+
+## 2026-12-08 -- FIXED (bugs list 41): timeout refuses a signal GNU's does not know
+**Status:** Fixed (1148). DEPLOYED 1147 first (bugs list 40): suite 359/0 on the AOT build, battery 221 of 237
+(baseline 216); no reporter to tell (found in an audit). 41 (entry above): `Builtins.SignalNumber`, beside LinuxSignals,
+takes what GNU's timeout 8.32 takes (measured, 2026-12-08 entry above) and gives -1 for the rest; Timeout refuses -1
+before anything else, as GNU's option parsing does, in its words (`timeout: 'X': invalid signal`, `Try 'timeout --help'
+for more information.`, 125, straight quotes as C#Bash's other messages and GNU's in the C locale); sigKill is now
+`sigNum == 9`. Case timeout_signal_names_gnu (expected GNU's, LC_ALL=C), red on 1147 (17 lines); mutations: the refusal
+off 17 red, the RTMIN+N/RTMAX-N arithmetic off 6. Suite on its build (a copy, so work on 42 could go on): console
+354/0, detached 354/0. [CLAUDE] `kill -s` keeps its own table (not touched: no report).
+
+## 2026-12-08 -- FIXED (bugs list 42, 43, 44): set -e in pipeline stages, after ignored failures, inside $( )
+**Status:** Fixed (1149). Bugs first (the ruled order), ahead of lastpipe (his "1 go"). One commit: all three touch
+Evaluator.cs, and 42 alone made 44 worse (`x=$(a | b)` with a failing stage then ended the script). (42) ExecPipeline
+raises _errexitSuppress only for a `!` pipeline; each stage's shell copies the level the pipeline's place has. (44,
+found fixing 42, measured: `set -o` inside `$( )` shows errexit off in GNU, on here) RunSubstitution turns ExitOnError
+off unless `shopt -s inherit_errexit` (options come back when it leaves). (43) Execute's errexit check exempts a `!`
+pipeline and every compound command (brace group and case added to if/while/for/arith-for/script/list), except when the
+node's own redirection failed (GNU exits for `{ echo; } > /nonexistent/x`, measured); ExecList's own check removed (it
+could only fire on an ignored failure). The procsub case caught the fix's regression: stages inherited the ERR trap and,
+no longer suppressed, fired it for their own command (`true | false` twice). GNU measured: a stage or background job has
+ERR only with -E; a stage that is one simple command leaves it to the parent (one firing), while a `[[ ]]` or `(( ))`
+stage fires its own too under -E. Built as _errOff (beside _debugOff, +1 per copy without -E) and _errSkip (a stage's
+own simple command). Cases (expected GNU bash 5.1 via WSL): errexit_pipeline_stages_gnu (red on 1147: 15 lines),
+errexit_ignored_failure_gnu (10; the `!` stage line moved here from 42's case), errexit_command_subst_gnu (6),
+err_trap_stages_gnu (5 differing; 6 on the first 42 build). Mutations, each caught: 42's raise back 15 red; 44's line
+off 7; 43's negation 8, compound 3, list check 5, redirect 2; ERR inherit 2, skip 3.
+FOUND, entered Open: (45) `$?` in an EXIT trap after `exit N` is the status before exit (0), in a script, `bash -c`,
+`( )` and `$( )` (GNU: N, even 44 for `exit 300`); found building lastpipe. (46) the ERR trap fires in `( )` without -E
+(GNU: not inherited). (47) BASH_SUBSHELL unset (GNU: 0; 1 in `( )` and `$( )`; 0 in a simple-command stage). Logged,
+not chased: a stage's `$BASHPID` equals `$$` here (GNU without lastpipe not measured).
+
+## 2026-12-08 -- FIXED (bugs list 45, 46, 47): the EXIT trap's $?, the ERR trap in subshells, BASH_SUBSHELL
+**Status:** Fixed (1150). One commit (all touch Evaluator.cs). (45) Program.cs's exit paths set $? to the leaving status
+before RunExitTrap (a local ExitTrap); ExecSubshell sets it on an ExitException before its finally runs the trap;
+RunSubstitution's SubshellExitTrap sets it from the status (`$( )` and `<( )`). (46) GNU measured: `trap -p` in a
+subshell still lists the parent's ERR trap; an ERR trap set inside runs; `set -E` inside does not revive the inherited
+one; a failing `( )` runs ERR in the shell around it (with -E inside too: twice). So 1149's _errOff counter (which also
+silenced a trap set inside a stage: `true | { trap ... ERR; false; }` ran nothing, GNU runs it) became _errDormant: set
+in a copy or EnterSubshell without -E, kept by the mark, cleared by SetTrap("ERR"); and Subshell joined the ERR check's
+node types (procsub's `(false)` line needed it once the inner run went dormant). (47) BASH_SUBSHELL: a provider on
+ShellEnvironment (beside BASH_COMMAND), _subshellBase + _subshellDepth; a background job's copy adds one, a stage's
+one unless it is one simple command or a `( )` (GNU measured: `true | echo` 0, `true | { }` 1, `true | ( )` 1, a job
+1, nested `( ( ) )` 2). Cases (expected GNU bash 5.1 via WSL): exit_trap_status_gnu (12 lines differ on 1147),
+err_trap_subshell_gnu (8), bash_subshell_gnu (28). Mutations, each caught: 45's subshell site 6, `$( )` 2, Program
+4; 46's subshell entry 8 (procsub 1), wake 4, Subshell node 3 (procsub 1); 47's stage 6, job 4. [CLAUDE] two bash
+quirks left unmatched and documented in the cases: `( (false) )` under -E runs ERR twice in bash, three times here; a
+function called as a stage has BASH_SUBSHELL 1 in bash, 0 here.
+
+## 2026-12-08 -- BUILT: `shopt -s lastpipe` (his "1 go")
+**Status:** Built (1151). His word: *"1 go"* on the briefing's item 1, "`shopt -s lastpipe`: build it, or make it refuse
+as extglob does?", where Claude's position (provisional) was build it, with the falsifier stated: if it needed code on
+the path every pipeline takes with lastpipe off, refuse now instead. Reading given: *"'1 go' answers item 1 ... lastpipe
+is a go to build ... Bugs list 40 comes first under the standing bugs-first rule"*; not contested. Built after bugs
+40-47 (each found on the way; DECISIONS entries above). GNU bash 5.1 measured (a script): the last stage runs in the
+shell; read, loop variables and cd stay; exit, return, break, continue act on the shell, which does not wait for the
+other stages (`sleep 2 | exit 3` ends in 2 ms); `set -e` there ends the shell; the ERR trap runs for its own command
+too (`true | false` twice); DEBUG once a stage, as before; off, inside `$( )`, `( )` or another stage, as before; not
+with `set -m`. Built: ExecPipelineThreaded's `inShell = Options.LastPipe && !Options.Interactive` (this shell's
+monitor option is its interactivity: `set -m`/`+m` are accepted and ignored, KNOWN_LIMITATIONS "By design" now says
+what that means for lastpipe); shells[n - 1] is this shell; the stage's exceptions pass through (`catch (Exception)
+when (own) { throw; }`) and the caller does not join then; _debugSkip set for it as a stage's own shell has it.
+Falsifier checked: with lastpipe off the path adds one shopt lookup and two field moves per multi-stage pipeline;
+3,000 `true | true` (Release builds, alternating, four runs): 1150 391-426 ms, this build 374-409 ms: no cost seen.
+Case lastpipe_gnu (expected GNU's; 35 lines differ on 1147); mutations: the switch off 31, the pass-through off 13,
+a join before passing on 2. KNOWN_LIMITATIONS: the "Not available" lastpipe entry removed; ARCHITECTURE 9.1 and
+IMPLEMENTATION's ExecPipeline row say it. [CLAUDE] the lastpipe case's first `cd /` line was the test's fault, not
+lastpipe's: `/` is the drive root here (`F:/`), by design; it uses a relative folder.
+
+## 2026-12-08 -- RECORD: DEPLOYED 1151 (bugs list 41-47, lastpipe); a timeout lead measured
+**Status:** Record. tools/deploy.sh: suite on the AOT build 368/0 (362 + 6 AOT-only), battery 221 of 237 (baseline
+216); dist and ~/.bash/bin run 1151 (rollback *.rev1147); `shopt -s lastpipe; echo hi | read v` sets v on the deployed
+shell. No reporter to tell (every item found here). Deployed beyond the release (hg-1140, build 1129): 1147-1151; a
+publish is his word. The batten-down's first timeout lead, measured on 1151: `timeout -p` with TERM (Ctrl+Break) on a
+nested C#Bash gives 130 (the child's own status, as on Ctrl+C), GNU's TERM 143; ping gives 0 (it carries on). [CLAUDE]
+not a bug: -p reporting the command's own status after a Ctrl+Break it handled is the ruled design (bugs list 29;
+DECISIONS 2026-12-04 batten-down pass 3); KNOWN_LIMITATIONS' timeout entry now says so. The second lead (Ctrl+C while
+timeout waits on an in-process command: 143, bash likely 130) needs a console Ctrl+C: not measured, still logged.
+
+## 2026-12-09 -- RECORD: the doc review for the publish of build 1151 (his "publish")
+**Status:** Record; tools/publish.sh follows. His word: *"publish"* (to Claude's question whether to publish 1147-1151).
+Quiet slot asked of the one busy session (c-parser-a2: "go", told done after). Benchmark (compare3 on dist 1151, hosted
+by C#Bash, 2026-12-09 14:17): every row's output equal in all three shells; baseline sieve -2.6 % / -2.3 %, launch
+-1.3 % / -13.2 %. Against 1129's table (2026-12-04): loop -1 %, arith +2 %, func +4 % (Git Bash flat), loop_big +3 %
+(Git Bash flat), strings -3 %, coreutils +2 %; pipeline +9 %, find +12 %, startup 7.6 ms against 7.1 with PortableGit's
+bash slower on the same rows (+9 %, +22 %, +5 %): the machine. [CLAUDE] all under the ~10 % line the record sets for a
+consult (DECISIONS 2026-11-14); the func and loop_big drift (+3-4 %, Git Bash flat) is within run-to-run spread on this
+machine and none of 1147-1151's changes touches a function call or a loop (lastpipe's off-path cost measured nil,
+DECISIONS "BUILT: `shopt -s lastpipe`"); watch it at the next publish. Defender's real-time scanning checked off
+(registry DisableRealtimeMonitoring = 1, policy and local) before PERFORMANCE repeats it. README: the table, the
+startup line, 368 cases (and DEVELOPING); docs/PERFORMANCE: the run paragraph, ranges (8.4-11.8x / 2.2-3.7x), startup,
+pipeline, the caveats' run and loop_big history; perf-history --add (1151, 25 builds); KNOWN_ISSUES heading "Fixed in
+build 1151 (first released as hg-1153), since hg-1140 (build 1129)". The release: due by the installed-files key
+(Bash.exe and KNOWN_ISSUES/LIMITATIONS changed).

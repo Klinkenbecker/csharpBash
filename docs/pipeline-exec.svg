@@ -50,21 +50,21 @@
   <text class="sub" x="732" y="132">the shell's own thread</text>
   <text class="sub" x="732" y="150">In  = LfReader over buffer 1</text>
   <text class="sub" x="732" y="168">Out = the shell's stdout</text>
-  <text class="sub" x="732" y="186">then: the shell's ConsoleMux</text>
-  <text class="sub" x="732" y="200">  state and active shell back</text>
+  <text class="sub" x="732" y="186">finally: close 1's read end;</text>
+  <text class="sub" x="732" y="200">  then the shell's state back</text>
 
   <path class="flow" d="M250,150 L266,150"/>
   <path class="flow" d="M352,150 L368,150"/>
   <path class="flow" d="M600,150 L616,150"/>
   <path class="flow" d="M702,150 L718,150"/>
 
-  <rect class="ext" x="370" y="250" width="230" height="78" rx="6"/>
-  <text class="lbl" x="382" y="272">when a stage is an external program</text>
+  <rect class="ext" x="370" y="250" width="275" height="78" rx="6"/>
+  <text class="lbl" x="382" y="272">a stage that is an external program</text>
   <text class="sub" x="382" y="292">its stdin/stdout are OS pipes;</text>
-  <text class="sub" x="382" y="308">copy threads (FeedChild, DrainChild)</text>
-  <text class="sub" x="382" y="322">move bytes to and from the buffers</text>
+  <text class="sub" x="382" y="308">copy threads: FeedChildGivingBack in,</text>
+  <text class="sub" x="382" y="322">DrainChild out, to and from the buffers</text>
   <path class="pipe" d="M310,172 L310,289 L368,289"/>
-  <path class="pipe" d="M600,289 L660,289 L660,174"/>
+  <path class="pipe" d="M645,289 L660,289 L660,174"/>
 
   <text class="note" x="20" y="364">The shell starts the threads of stages 0 and 1, runs stage 2 itself, puts its own console state back, then joins the</text>
   <text class="note" x="20" y="380">threads. Builtins write through ConsoleMux, the per-thread stdin/stdout/stderr slots; byte builtins (cat, head -c)</text>

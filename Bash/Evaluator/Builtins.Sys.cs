@@ -734,11 +734,21 @@ public sealed partial class Builtins
 	/// its next interrupt check (the shell's between commands, `sleep`'s wait, awk's loops and records since 2026-12-01),
 	/// the status reported once it has stopped; one with no check runs to its end. The status is decided in the code below
 	/// (the Ctrl+C path, the in-process branch, `stopSig` and the final return), not restated here: five audit passes
-	/// found each prose summary of it wrong somewhere. Known wrong: a KILL that stops an in-process command gives 124, or
-	/// 143 with -p, where bash gives 137 (bugs list 40, open).</summary>
+	/// found each prose summary of it wrong somewhere.</summary>
 	private int Timeout(List<string> args)
 		{
 		var o = Opts.Parse("timeout", args, "s:k:vpf", ["signal=:s", "kill-after=:k", "preserve-status:p", "foreground:f", "verbose:v"], stopAtFirstOperand: true);
+		// the signal's number (Linux's), for the status a stop of ours leaves: what the signal would have left. A name
+		// GNU's does not know is refused as its option parsing does, before anything else (bugs list 41: it was taken
+		// and the command stopped as TERM would)
+		var sigText = o.Get('s') ?? "TERM";
+		int sigNum = SignalNumber(sigText);
+		if (sigNum < 0)
+			{
+			Console.Error.WriteLine($"timeout: '{sigText}': invalid signal");
+			Console.Error.WriteLine("Try 'timeout --help' for more information.");
+			return 125;
+			}
 		if (o.Operands.Count < 2) { Console.Error.WriteLine("Usage: timeout [OPTION] DURATION COMMAND [ARG]..."); return 125; }
 		var durSpec = o.Operands[0];
 		double mult = 1;
@@ -756,9 +766,9 @@ public sealed partial class Builtins
 		// command's own process group, the one console event Windows delivers to a group alone (a .NET program sees it
 		// in CancelKeyPress and may finish cleanly); then -k's KILL after that long, or a wait for it to end, as GNU's.
 		// It stopped the tree for every signal (nonin-0f, 2026-11-29, bugs list 29).
-		var sig = (o.Get('s') ?? "TERM").ToUpperInvariant();
+		var sig = sigText.ToUpperInvariant();
 		if (sig.StartsWith("SIG")) sig = sig[3..];
-		bool sigKill = sig is "KILL" or "9";
+		bool sigKill = sigNum == 9;
 		double killAfter = -1;
 		if (o.Get('k') is string kSpec)
 			{
@@ -814,11 +824,11 @@ public sealed partial class Builtins
 			return rc;
 			}
 		// expired
-		int stopSig = 0;   // the signal a stop of ours stands for: 9 (KILL), or 15 (a TERM Windows had no group to send to)
+		int stopSig = 0;   // the signal a stop of ours stands for: the one named, or 9 for -k's KILL
 		if (o.Has('v')) Console.Error.WriteLine($"timeout: sending signal {sig} to command '{cmd}'");
 		if (child > 0)
 			{
-			if (sigKill || !Break()) { Kill(); stopSig = sigKill ? 9 : 15; worker.Join(5000); }   // no group to signal: stopped, still a timeout (124)
+			if (sigKill || !Break()) { Kill(); stopSig = sigNum; worker.Join(5000); }   // no group to signal: stopped, still a timeout (124)
 			else if (killAfter < 0) worker.Join();   // no -k: wait for it, as GNU's
 			else if (!finished.Wait((int)Math.Min(int.MaxValue, killAfter * 1000)))
 				{
@@ -837,7 +847,7 @@ public sealed partial class Builtins
 			_eval.RequestInterrupt();
 			worker.Join();
 			if (!pending) _eval.ClearInterrupt();
-			rc = 128 + 15;   // what --preserve-status reports: TERM stopped it, as GNU's (it gave the builtin's own 141 or 1)
+			stopSig = sigNum;   // the signal named stopped it, as GNU's (it gave the builtin's own 141 or 1, then 143 for any signal and 124 for KILL: bugs list 40)
 			}
 		// -p: the status the signal leaves (128 + it), as GNU's and POSIX's, not a stopped process's own 255 (bugs list 38,
 		// 2026-12-03); else 124, or 137 when KILL stopped the command's group, as GNU's timeout (which goes with that group);

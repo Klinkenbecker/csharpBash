@@ -41,7 +41,8 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
 - **`timeout` sends Ctrl+Break for every signal but KILL**: it is the one signal Windows delivers to a program alone,
   and only to one started in its own process group, as `timeout` starts its command. A .NET program sees it in
   `Console.CancelKeyPress`; a C program sees it as `SIGBREAK`, not `SIGINT`. Some programs treat it as their own
-  (`ping` shows its statistics and carries on): add `-k` to stop them. `timeout -f` (`--foreground`) keeps the command
+  (`ping` shows its statistics and carries on): add `-k` to stop them. With `-p` the status is then the command's own,
+  not bash's 143: a C#Bash command stopped so gives 130, as on Ctrl+C; `ping` 0. `timeout -f` (`--foreground`) keeps the command
   in the console's group, so it is stopped at once, and alone, as POSIX's `-f`: its own children carry on. A C#Bash
   command (`bash`, `sh`) is the exception: a C#Bash shell's children, all but those started detached, end when it does. Handle Ctrl+Break to
   finish cleanly.
@@ -100,6 +101,10 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
   instead of hanging. Give it its input on stdin, or its non-interactive flags.
 - **Lookups are remembered across shells**, so a program installed later in a folder earlier on PATH stays hidden
   behind the remembered one. Run `hash -r` after installing a tool.
+- **Job control is on exactly when the shell is interactive**: `set -m` and `set +m` are accepted and change nothing
+  (`set -o` shows `monitor` as the shell's interactivity). So `shopt -s lastpipe` runs a pipeline's last stage in the
+  shell itself in every script, even after `set -m` (bash: not then), and never at the interactive prompt (bash: after
+  `set +m`). At the prompt, use `read v < <(cmd)` or `v=$(cmd)`.
 
 ## Error wording
 
@@ -125,9 +130,6 @@ Each says so when asked for, with a link to ask for it; every request is counted
 - **extglob** (`shopt -s extglob` is refused, so `@( )`, `*( )`, `+( )`, `?( )`, `!( )` patterns are not available in
   `case`, `${x#…}` or file names): `[[ $x == @(a|b) ]]` takes them, as bash does with the option off; or use `case`
   with `|`.
-- **lastpipe**: `shopt -s lastpipe` is accepted, and `shopt` shows it on, but it changes nothing and says nothing: a
-  pipeline's last stage still runs in a subshell of its own, so `echo a | read v` leaves `v` unset (bash, in a script,
-  runs that stage in the shell itself). Use `read v < <(echo a)` or `v=$(echo a)`.
 - **`>( )`**: write to a temporary file, or pipe through `tee`.
 - **jq's `def` and `foreach`** (the in-process jq is a jq 1.6 subset): for `def`, write the helper out where it is used;
   for either, run a full jq, which the fallback chain reaches in WSL.

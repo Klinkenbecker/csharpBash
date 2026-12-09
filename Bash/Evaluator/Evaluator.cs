@@ -100,6 +100,10 @@ public sealed class Evaluator
 	// Options are saved by value on entry (a few field reads). The tables are copy-on-write: saved
 	// only on the first change inside a level, so a `$( )` that changes none allocates nothing.
 	private int _subshellDepth;
+	// $BASH_SUBSHELL is this plus the copies' levels: a background job's copy adds one, a pipeline stage's adds one unless
+	// the stage is one simple command or a `( )`, which adds its own (bash's: `true | echo $BASH_SUBSHELL` is 0,
+	// `true | { echo ...; }` and `true | ( echo ... )` 1; a function called as a stage is 1 there, 0 here)
+	private int _subshellBase;
 
 	private sealed class SavedTables
 		{
@@ -117,7 +121,8 @@ public sealed class Evaluator
 		internal readonly int PermanentScopes;   // `exec` redirects that were in place when it started
 		internal readonly object Token;          // the enclosing shell's ShellToken, back when it ends
 		internal readonly string[] Exported;     // its exported functions: `( export -f f )` must not export f outside
-		internal SubshellMark(int depth, ShellOptions.State options, int permanentScopes, object token, string[] exported) { Depth = depth; Options = options; PermanentScopes = permanentScopes; Token = token; Exported = exported; }
+		internal readonly bool ErrDormant;       // the enclosing shell's _errDormant, back when it ends
+		internal SubshellMark(int depth, ShellOptions.State options, int permanentScopes, object token, string[] exported, bool errDormant) { Depth = depth; Options = options; PermanentScopes = permanentScopes; Token = token; Exported = exported; ErrDormant = errDormant; }
 		}
 
 	/// <summary>This shell instance: the evaluator, or the in-process subshell it is running (a new token each
@@ -130,8 +135,9 @@ public sealed class Evaluator
 	internal SubshellMark EnterSubshell()
 		{
 		var mark = new SubshellMark(++_subshellDepth, Options.Save(), _permanentScopes.Count, ShellToken,
-		                            _exportedFunctions.Count == 0 ? [] : [.. _exportedFunctions]);
+		                            _exportedFunctions.Count == 0 ? [] : [.. _exportedFunctions], _errDormant);
 		ShellToken = new object();
+		if (!Options.ErrTrace) _errDormant = true;   // `( )`, `$( )`, `<( )` keep ERR only with -E (bugs list 46)
 		return mark;
 		}
 
@@ -171,6 +177,7 @@ public sealed class Evaluator
 			if (top.Aliases is not null)   Refill(Aliases, top.Aliases);
 			}
 		Options.Restore(mark.Options);
+		_errDormant = mark.ErrDormant;
 		_subshellDepth = mark.Depth - 1;
 		ShellToken = mark.Token;
 		if (_exportedFunctions.Count > 0 || mark.Exported.Length > 0) { _exportedFunctions.Clear(); _exportedFunctions.UnionWith(mark.Exported); }
@@ -398,6 +405,7 @@ public sealed class Evaluator
 		SaveTrapsForSubshell(sig);
 		_traps[sig] = command;
 		if (sig == "RETURN") _returnTrapCall = _callId;   // a function that sets it has it fire at its own return
+		if (sig == "ERR") _errDormant = false;            // one set here runs, in any subshell
 		}
 
 	// ── DEBUG and RETURN traps, $BASH_COMMAND (DECISIONS 2026-10-11; all three were silent before) ──
@@ -411,6 +419,10 @@ public sealed class Evaluator
 	private string? _commandText;   // ... or a head bash renders itself (`for i in a b`, `((i<2))`)
 	private int _debugOff;          // > 0 inside a function, `( )`, `$( )` or a stage that does not inherit DEBUG
 	private Node? _debugSkip;       // a pipeline stage's own command, already traced by the parent shell
+	private bool _errDormant;       // a subshell, stage or job started without -E: the ERR trap it was handed is listed by
+	                                // `trap -p` but does not run, as bash's; `trap ... ERR` set in it runs
+	private Node? _errSkip;         // a stage's own simple command: the parent's ERR covers the pipeline's status (bash's: a
+	                                // stage of `[[ ]]` or `(( ))` alone fires its own too, under -E)
 	private int _callSeq, _callId;  // the function call running (0: none), for RETURN
 	private int _returnTrapCall = -1;
 
@@ -490,6 +502,7 @@ public sealed class Evaluator
 		_expander = new WordExpander(_env, this);
 		_env.FlagsProvider = () => Options.FlagString();
 		_env.CommandTextProvider = CommandText;
+		_env.SubshellLevelProvider = () => _subshellBase + _subshellDepth;
 		_env.PathChanged = HashClear;
 		_env.ArithEval     = e => _expander.EvalArithmetic(e);
 		_env.RefreshCallStack = PublishFrames;
@@ -519,6 +532,7 @@ public sealed class Evaluator
 		_expander = new WordExpander(_env, this);
 		_env.FlagsProvider = () => Options.FlagString();
 		_env.CommandTextProvider = CommandText;
+		_env.SubshellLevelProvider = () => _subshellBase + _subshellDepth;
 		_env.PathChanged = HashClear;
 		_env.ArithEval     = e => _expander.EvalArithmetic(e);
 		_env.RefreshCallStack = PublishFrames;
@@ -526,6 +540,10 @@ public sealed class Evaluator
 		_env.FdStream = n => n switch { 1 => ConsoleMux.Raw ?? Console.OpenStandardOutput(), 2 => Console.OpenStandardError(), _ => FdForOtherUse(n) };
 		// a subshell (a pipeline stage, a background job) inherits DEBUG and RETURN only with -T
 		_debugOff = parent._debugOff + (parent.Options.FuncTrace ? 0 : 1);
+		// and ERR only with -E (errtrace), as bash's subshells: a stage that inherited it fired it for its own `false`
+		// once stages kept errexit (bugs list 42)
+		_errDormant = parent._errDormant || !parent.Options.ErrTrace;
+		_subshellBase = parent._subshellBase + parent._subshellDepth;
 		_callSeq = parent._callSeq; _callId = parent._callId; _returnTrapCall = parent._returnTrapCall;
 		_commandNode = parent._commandNode; _commandText = parent._commandText;
 		_builtins.InheritFrom(parent._builtins);
@@ -576,6 +594,7 @@ public sealed class Evaluator
 			}
 
 		int code;
+		bool ownRedirectFailed = false;
 		try
 			{
 			code = node switch
@@ -607,6 +626,7 @@ public sealed class Evaluator
 			// encloses it carries on (it used to abandon the whole statement)
 			if (!ex.Reported) Console.Error.WriteLine($"{ex.Prefix ?? ErrorPrefix}{ex.Message}");
 			code = 1;
+			ownRedirectFailed = true;
 			}
 
 		_env.LastExitCode = code;
@@ -619,9 +639,10 @@ public sealed class Evaluator
 		// trap ERR: after a failing command/pipeline, under the same exemptions as errexit
 		// (not inside && / || / ! / if-while conditions), never re-entrantly
 		if (code != 0 && _errexitSuppress == 0 && !_inErrTrap
-		    && node is SimpleCommand or Pipeline or ConditionalExpression or ArithmeticCommand
+		    && node is SimpleCommand or Pipeline or ConditionalExpression or ArithmeticCommand or Subshell   // a failing `( )` here too, as bash's
 		    && node is not Pipeline { Negated: true }          // `! cmd` is exempt, as for errexit
 		    && (_functionDepth == 0 || Options.ErrTrace)   // not inherited by functions unless -E
+		    && !_errDormant && !ReferenceEquals(node, _errSkip)   // nor by a subshell, stage or job; a stage's own command is the parent's
 		    && _traps.TryGetValue("ERR", out var errCmd) && errCmd.Length > 0)
 			{
 			_inErrTrap = true;
@@ -629,9 +650,13 @@ public sealed class Evaluator
 			finally { _inErrTrap = false; _env.LastExitCode = code; }
 			}
 
+		// errexit: after a failing simple command, pipeline, subshell, [[ ]] or (( )), or a command whose own redirection
+		// failed; never after `!`, nor after a compound command's status, which only a failure errexit ignored inside it can
+		// leave (bash's: `{ false && true; }`, `if true; then ! true; fi` go on). Every `!`, brace group and case, and a
+		// list ending in an ignored failure, ended the script (bugs list 43).
 		if (Options.ExitOnError && code != 0 && _errexitSuppress == 0
-		    && node is not IfCommand and not WhileCommand and not ForCommand and not ArithForCommand
-		    and not Script and not List)
+		    && (ownRedirectFailed || node is not (IfCommand or WhileCommand or ForCommand or ArithForCommand or CaseCommand
+		                                          or BraceGroup or Script or List or Pipeline { Negated: true })))
 			throw new ExitException(code);
 
 		return code;
@@ -862,7 +887,8 @@ public sealed class Evaluator
 				}
 			prev = op;
 			}
-		if (Options.ExitOnError && code != 0 && _errexitSuppress == 0) throw new ExitException(code);
+		// no errexit check here: each item had its own in Execute, so a failing code left now is one errexit ignored
+		// (`false && true`), which bash goes on from (bugs list 43)
 		return code;
 		}
 
@@ -881,7 +907,7 @@ public sealed class Evaluator
 		// Its own copy of the shell, taken NOW, as bash forks one at `&`. Jobs ran on this shell's own
 		// state: `for f in *; do gzip "$f" & done` read $f after the loop had moved on (the last file,
 		// every time), and a job's `cd` or assignment changed the parent (DECISIONS 2026-10-05).
-		var shell = new Evaluator(this, sharesInterrupts: false);
+		var shell = new Evaluator(this, sharesInterrupts: false) { _subshellBase = _subshellBase + _subshellDepth + 1 };
 		shell._env.Detach();   // this shell goes on and may `cd`: the job resolves its paths itself (2026-10-17)
 		job.Shell = shell;
 		job.Thread = new Thread(() =>
@@ -1402,6 +1428,10 @@ public sealed class Evaluator
 			_env.SetPipeStatus(c);
 			return p.Negated ? (c == 0 ? 1 : 0) : c;
 			}
+		// each stage's shell copies this shell's errexit level, as bash's stages (subshells) keep -e as the pipeline's place
+		// has it: a failing command stops its stage. Only `!` ignores it throughout. It was raised for every pipeline, so
+		// no stage ever stopped (bugs list 42).
+		if (!p.Negated) return ExecPipelineThreaded(p);
 		_errexitSuppress++;
 		try { return ExecPipelineThreaded(p); }
 		finally { _errexitSuppress--; }
@@ -1423,6 +1453,9 @@ public sealed class Evaluator
 		int n = stages.Count;
 		var pipes = new PipeBuffer[n - 1];
 		for (int i = 0; i < n - 1; i++) pipes[i] = new PipeBuffer();
+		// `shopt -s lastpipe` with job control off (a script; this shell's monitor option is its interactivity): the last
+		// stage runs in this shell itself, as bash's, so what it sets stays and exit, return, break and continue act here
+		bool inShell = Options.LastPipe && !Options.Interactive;
 		var shells = new Evaluator[n];   // built here, before any stage runs: the parent is idle
 		for (int i = 0; i < n; i++)
 			{
@@ -1435,7 +1468,9 @@ public sealed class Evaluator
 				if (top.Line > 0) _env.CurrentLine = top.Line + _lineBase;
 				if (_traps.Count != 0) DebugTrap(top);
 				}
-			shells[i] = new Evaluator(this) { _debugSkip = top };
+			shells[i] = inShell && i == n - 1 ? this
+			          : new Evaluator(this) { _debugSkip = top, _errSkip = top as SimpleCommand,
+			                                  _subshellBase = _subshellBase + _subshellDepth + (top is SimpleCommand or Subshell ? 0 : 1) };
 			}
 
 		var exitCodes = new int[n];
@@ -1449,6 +1484,7 @@ public sealed class Evaluator
 		for (int i = 0; i < n; i++)
 			{
 			int idx = i;
+			bool own = inShell && idx == n - 1;
 			var (stageNode, stderrToo) = stages[idx];
 			bodies[idx] = () =>
 				{
@@ -1481,6 +1517,7 @@ public sealed class Evaluator
 				else ConsoleMux.PipeOut = null;
 
 				try { exitCodes[idx] = shells[idx].Execute(stageNode); }
+				catch (Exception) when (own)  { throw; }   // in this shell itself: whatever ends it acts here, as a plain command's
 				catch (ExitException ex)      { exitCodes[idx] = ex.Code; }
 				catch (CommandAbortException) { exitCodes[idx] = 1; }   // a bad `$( )` ends this stage only (phase 3)
 				catch (BrokenPipeException)   { exitCodes[idx] = 141; }
@@ -1500,16 +1537,22 @@ public sealed class Evaluator
 
 		// Every stage but the last on a thread of its own; the last on this thread, idle until the stages end anyway: a
 		// thread's start is most of a pipeline of builtins (~50 us a stage since .NET 10, measured 2026-12-04), so this
-		// is one fewer per pipeline (half of `a | b`'s). The last stage still runs in its own shell (shells[n - 1]); this
-		// thread's console state and active shell are put back after it (Capture/Apply hold every pipe-related field).
+		// is one fewer per pipeline (half of `a | b`'s). The last stage runs in its own shell (shells[n - 1]), or with
+		// lastpipe in this one; this thread's console state and active shell are put back after it (Capture/Apply hold
+		// every pipe-related field).
 		for (int k = 0; k < n - 1; k++)
 			{
 			threads[k] = new Thread(new ThreadStart(bodies[k])) { IsBackground = true, Name = $"pipe-stage-{k}" };
 			threads[k].Start();
 			}
 		var active = ShellEnvironment.Active;
+		var debugSkip = _debugSkip;
+		// its DEBUG trap ran above, as every stage's; its ERR trap runs here too, as bash's (`true | false` runs it twice)
+		if (inShell) _debugSkip = stages[n - 1].Item1;
+		// an exit, return, break or continue (or an error) in the stage run here leaves without waiting for the others,
+		// as bash's: they end on the read end closed under them, or on their own
 		try { bodies[n - 1](); }
-		finally { ConsoleMux.Apply(parent); ShellEnvironment.Active = active; }
+		finally { ConsoleMux.Apply(parent); ShellEnvironment.Active = active; _debugSkip = debugSkip; }
 		foreach (var t in threads) t.Join();
 
 		_env.SetPipeStatusList(exitCodes.Select(c => c.ToString()).ToList());
@@ -3617,6 +3660,8 @@ public sealed class Evaluator
 			// fatal to the subshell only, and reported inside its own redirects: `( r=2 ) 2>/dev/null` with r
 			// readonly is silent in bash (C#Bash printed it after the redirects were gone, until 2026-10-12)
 			catch (FatalShellException ex) { Console.Error.WriteLine($"{ex.Prefix ?? ErrorPrefix}{ex.Message}"); return ex.Code; }
+			// its EXIT trap reads the status it leaves with in $?, as bash's (it read the one before `exit`: bugs list 45)
+			catch (ExitException ex) { _env.LastExitCode = ex.Code; throw; }
 			finally { SubshellExitTrap(mark); DropSubshellRedirects(mark); ResumeDebug(debugOff); }
 			}
 		catch (ExitException ex) { return ex.Code; }

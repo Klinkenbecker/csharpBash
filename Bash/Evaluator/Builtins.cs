@@ -916,6 +916,30 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 		 "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS", "32", "33", "RTMIN",
 		 .. Enumerable.Range(1, 15).Select(k => $"RTMIN+{k}"), .. Enumerable.Range(1, 14).Select(k => $"RTMAX-{15 - k}"), "RTMAX"];
 
+	/// <summary>A signal's number as GNU's tools take it (`timeout -s`): 0-64 but 32 and 33 (glibc's own), or a name in
+	/// any case, with or without SIG: those above, EXIT (0), IOT, CLD, POLL, and RTMIN+N or RTMAX-N within 34-64.
+	/// -1 when it names none.</summary>
+	private static int SignalNumber(string s)
+		{
+		const System.Globalization.NumberStyles digits = System.Globalization.NumberStyles.None;
+		var inv = System.Globalization.CultureInfo.InvariantCulture;
+		if (s.Length > 0 && s.All(char.IsAsciiDigit))
+			return int.TryParse(s, digits, inv, out var n) && n <= 64 && n is not (32 or 33) ? n : -1;
+		var u = s.ToUpperInvariant();
+		if (u.StartsWith("SIG", StringComparison.Ordinal)) u = u[3..];
+		if (u.Length > 6 && (u.StartsWith("RTMIN+", StringComparison.Ordinal) || u.StartsWith("RTMAX-", StringComparison.Ordinal)))
+			{
+			if (!int.TryParse(u.AsSpan(6), digits, inv, out var k)) return -1;
+			long v = u[3] == 'I' ? 34L + k : 64L - k;
+			return v is >= 34 and <= 64 ? (int)v : -1;
+			}
+		return u switch
+			{
+			"EXIT" => 0, "IOT" => 6, "CLD" => 17, "POLL" => 29,
+			_ => Array.IndexOf(LinuxSignals, u) is var i and > 0 and not (32 or 33) ? i : -1,
+			};
+		}
+
 	/// <summary>A trap's place in `trap -p` (bash: EXIT, the signals by number, DEBUG, ERR, RETURN).</summary>
 	private static int TrapOrder(string canon) => canon switch
 		{

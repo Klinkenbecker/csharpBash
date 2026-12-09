@@ -1,0 +1,35 @@
+after
+[! true] 0
+after
+[! true | true] 0
+after
+[{ ! true; }] 0
+after
+[{ false && true; }] 0
+after
+[if true; then ! true; fi] 0
+after
+[[[ x ]] && ! true] 0
+after
+[for i in 1; do ! true; done] 0
+after
+[for i in 1 2; do false && true; done] 0
+after
+[case x in x) ! true;; esac] 0
+after
+[while ! true; do :; done] 0
+[( ! true )] 1
+[f() { ! true; }; f] 1
+[f() { false && true; }; f] 1
+[{ false; }] 1
+[if true; then false; fi] 1
+after
+[false && true] 0
+[! false; false] 1
+[x=$(! true)] 1
+after
+[{ ! true; } | cat] 0
+[a brace group's redirection fails] 1
+negated
+after
+[! echo | { false; echo negated; }] 0

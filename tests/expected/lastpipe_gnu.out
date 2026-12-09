@@ -1,0 +1,25 @@
+1: v=a
+2: n=b
+3: cd stayed
+4: 1 0
+5: 1 w=c
+6: f=4
+7: i=1
+8: i=3
+9: u=d
+10: s=e
+11: k2=
+12: x=6
+13: read in a group
+13: p=y
+14 (off): o=
+15: exit 3
+16: set -e 1
+17: exit trap 5
+17: 5
+18: exit at once, 2
+err 1
+err 1
+err 1
+end
+19: 0

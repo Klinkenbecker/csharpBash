@@ -1,0 +1,64 @@
+timeout: 'BOGUS': invalid signal
+Try 'timeout --help' for more information.
+[BOGUS] 125
+timeout: '99': invalid signal
+Try 'timeout --help' for more information.
+[99] 125
+timeout: '65': invalid signal
+Try 'timeout --help' for more information.
+[65] 125
+[64] 0
+[0] 0
+timeout: '32': invalid signal
+Try 'timeout --help' for more information.
+[32] 125
+timeout: '33': invalid signal
+Try 'timeout --help' for more information.
+[33] 125
+[int] 0
+[sigint] 0
+[SIGINT] 0
+[Int] 0
+[RTMIN] 0
+[RTMIN+2] 0
+[RTMIN+30] 0
+timeout: 'RTMIN+31': invalid signal
+Try 'timeout --help' for more information.
+[RTMIN+31] 125
+[RTMAX-1] 0
+[RTMAX-30] 0
+timeout: 'RTMAX-31': invalid signal
+Try 'timeout --help' for more information.
+[RTMAX-31] 125
+[STKFLT] 0
+[IOT] 0
+[CLD] 0
+[POLL] 0
+[EXIT] 0
+[exit] 0
+[02] 0
+timeout: '': invalid signal
+Try 'timeout --help' for more information.
+[] 125
+timeout: '-2': invalid signal
+Try 'timeout --help' for more information.
+[-2] 125
+timeout: '+2': invalid signal
+Try 'timeout --help' for more information.
+[+2] 125
+timeout: '0x2': invalid signal
+Try 'timeout --help' for more information.
+[0x2] 125
+timeout: ' 2': invalid signal
+Try 'timeout --help' for more information.
+[ 2] 125
+timeout: 'SIG': invalid signal
+Try 'timeout --help' for more information.
+[SIG] 125
+timeout: 'UNUSED': invalid signal
+Try 'timeout --help' for more information.
+[UNUSED] 125
+BOGUS ran nothing: 125
+timeout: 'nope': invalid signal
+Try 'timeout --help' for more information.
+--signal=nope: 125

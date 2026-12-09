@@ -1255,6 +1255,9 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 		using var sw = new System.IO.StringWriter(captured, System.Globalization.CultureInfo.InvariantCulture) { NewLine = "\n" };   // invariant: the current culture loads ICU in every $( )
 		var snap = _env.TakeSnapshot();
 		var mark = _eval.EnterSubshell();   // functions, options, traps, aliases it sets vanish with it
+		// -e is off inside unless `shopt -s inherit_errexit`, as bash's: `x=$(false; echo hi)` is hi. It was kept, and ended
+		// the substitution (bugs list 44)
+		if (!_eval.Options.Shopt("inherit_errexit")) _eval.Options.ExitOnError = false;
 		bool debugOff = _eval.SuspendDebug();   // DEBUG and RETURN stay outside unless -T
 		int callerLine = _env.CurrentLine;
 		int lineBase = _eval.EnterLineBase();   // its lines count from the line of the command it is in
@@ -1302,6 +1305,7 @@ public sealed class WordExpander(ShellEnvironment env, Evaluator eval)
 	/// trap sets the substitution's status rather than ending the parent.</summary>
 	private int SubshellExitTrap(Evaluator.SubshellMark mark, int status)
 		{
+		_env.LastExitCode = status;   // the trap's $? is the status it leaves with, as bash's (bugs list 45)
 		try { _eval.SubshellExitTrap(mark); }
 		catch (ExitException ex) { return ex.Code; }
 		catch (BrokenPipeException) { return 141; }

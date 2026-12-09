@@ -115,7 +115,7 @@ internal readonly struct csPath
 
 	/// <summary>
 	/// An argument or an environment value as a Windows program gets it (first measured against Git Bash 4.4.23; since
-	/// 2026-12-03 this order decides (ruled: DECISIONS "RULED (8)"): accept, normalize to native form, apply the target's form): an MSYS-form
+	/// 2026-12-03 this order decides (ruled: DECISIONS 2026-12-03 "RULED (8)", parts 1-3): accept, normalize to native form, apply the target's form): an MSYS-form
 	/// path at the START becomes Windows form, `/c/x` → `C:/x` and `/c/x\y` → `C:/x/y` (any letter: no test that the
 	/// drive exists, so a sed address `/a/d` becomes `A:/d`, opted out by MSYS_NO_PATHCONV or MSYS2_ARG_CONV_EXCL), `/tmp/x`
 	/// and `/tmp\x` → the temp directory, a list of such paths `/c/x:/f/y` → `C:/x;F:/y`; and the same INSIDE it, after
@@ -126,7 +126,7 @@ internal readonly struct csPath
 	/// (<see cref="DoubleSlash"/>): `cmd //c` runs `cmd /c`. `~` the shell expands before. Until 2026-11-07 only the start
 	/// was converted (`--file=/c/x` reached the program as typed) and `/c/x;/f/y` had its first item converted alone.
 	/// For a Linux program (<see cref="PathTarget.Linux"/>) the same paths are found, and C#Bash's own `C:/x` too, each in
-	/// Linux form (the architect, 2026-11-30): `/c/x` and `C:/x` as `/mnt/c/x`, `/tmp/x` as the one temp folder's
+	/// Linux form (ruled: DECISIONS 2026-11-30 "every path in the target's form"): `/c/x` and `C:/x` as `/mnt/c/x`, `/tmp/x` as the one temp folder's
 	/// `/mnt/...` form, `/c/x:/f/y` as `/mnt/c/x:/mnt/f/y`; `/dev/null` and `//x` stay (Linux has the one; the other is a
 	/// Windows switch's escape). Until then the WSL step gave only `C:/x` Linux form and wsl.exe got Windows form.
 	/// </summary>

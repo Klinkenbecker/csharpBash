@@ -1,0 +1,29 @@
+[set -e; echo a | { false; echo inner; }; echo after] 1
+after 1 0
+[set -e; { false; echo first; } | cat; echo "after ${PIPESTATUS[*]}"] 0
+mid2
+after 1 0 0
+[set -e; { false; echo mid; } | { cat; echo mid2; } | cat; echo "after ${PIPESTATUS[*]}"] 0
+cond
+then
+after
+[set -e; if echo | { false; echo cond; }; then echo then; fi; echo after] 0
+left
+after
+[set -e; echo | { false; echo left; } || echo "or $?"; echo after] 0
+andleft
+and
+after
+[set -e; echo | { false; echo andleft; } && echo and; echo after] 0
+[subst] after
+[set -e; r=$(echo | { false; echo subst; }); echo "[$r] after"] 0
+[set -e; echo x | ( false; echo paren ); echo after] 1
+after 1 0
+[set -e; f() { false; echo infunc; }; f | cat; echo "after ${PIPESTATUS[*]}"] 0
+whilecond
+after
+[set -e; while echo | { false; echo whilecond; }; do break; done; echo after] 0
+[set -eo pipefail; { false; echo pf; } | cat; echo after] 1
+ortrue
+after
+[set -e; echo | { false || true; echo ortrue; }; echo after] 0
