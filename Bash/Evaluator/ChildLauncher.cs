@@ -399,7 +399,7 @@ public static class ChildLauncher
 		if (w.IsInvalid || !SetFilePointerEx(w, 0, IntPtr.Zero, FILE_END)) { w.Dispose(); return null; }
 		return w;
 		}
-	private const uint FILE_BEGIN = 0, FILE_CURRENT = 1, FILE_END = 2, FILE_TYPE_DISK = 1;
+	private const uint FILE_BEGIN = 0, FILE_CURRENT = 1, FILE_END = 2, FILE_TYPE_DISK = 1, FILE_TYPE_PIPE = 3;
 
 	/// <summary>The file a handle is open on (its volume and file index), or null: not a disk file, or no
 	/// FILE_READ_ATTRIBUTES access. Two handles on one file have the same id, whatever path opened them.</summary>
@@ -462,6 +462,15 @@ public static class ChildLauncher
 	private static extern bool PeekNamedPipe(SafeFileHandle hNamedPipe, IntPtr lpBuffer, int nBufferSize, IntPtr lpBytesRead, out int lpTotalBytesAvail, IntPtr lpBytesLeftThisMessage);
 	[DllImport("kernel32.dll", SetLastError = true)]
 	private static extern bool ReadFile(SafeFileHandle hFile, byte[] lpBuffer, int nNumberOfBytesToRead, out int lpNumberOfBytesRead, IntPtr lpOverlapped);
+
+	/// <summary>For `read -t 0`: whether a read of the pipe <paramref name="h"/> would return without waiting (bytes are in it,
+	/// or its writer has gone: the end of input); null when the handle is not a pipe.</summary>
+	public static bool? PipeReadable(IntPtr h)
+		{
+		if (h == IntPtr.Zero || h == InvalidHandle || GetFileType(h) != FILE_TYPE_PIPE) return null;
+		using var sh = new SafeFileHandle(h, ownsHandle: false);
+		return !PeekNamedPipe(sh, IntPtr.Zero, 0, IntPtr.Zero, out int avail, IntPtr.Zero) || avail > 0;
+		}
 
 	/// <summary>Read what is in the pipe now, without waiting (PeekNamedPipe says how much), into <paramref name="into"/>.</summary>
 	public static void ReadAvailable(SafeFileHandle readEnd, MemoryStream into)

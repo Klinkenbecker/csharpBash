@@ -16908,3 +16908,661 @@ startup line, 368 cases (and DEVELOPING); docs/PERFORMANCE: the run paragraph, r
 pipeline, the caveats' run and loop_big history; perf-history --add (1151, 25 builds); KNOWN_ISSUES heading "Fixed in
 build 1151 (first released as hg-1153), since hg-1140 (build 1129)". The release: due by the installed-files key
 (Bash.exe and KNOWN_ISSUES/LIMITATIONS changed).
+
+## 2026-12-09 -- PUBLISHED: hg-1153 (C#Bash build 1151, Wombat 216, the version-3 installer)
+**Status:** Record. His word: *"publish"*. publish.sh: the benchmark of 1151 found; the graph carries 1151; console
+suite on dist 368/0; MERCURIAL_HISTORY.md (1154 changesets) and mercurial-history.hg verified; GitHub main = git cd4f2aa
+= hg 1153; release hg-1153 created, its installer downloaded back, SHA-256 5eba4dde...fee52448 matched; this machine's
+install upgraded (~/.bash/bin 1151, as deployed). Checked by tag: published, not a draft, both assets. releases/latest
+answered hg-1140 right after and hg-1153 a minute later (it lagged once before, after hg-686). Released beyond hg-1140:
+1147-1151 (bugs list 40-47, lastpipe).
+
+## 2026-12-10 -- GO: a general hunt for optimizations on every hot path (his "go")
+**Status:** GO; in progress. His words: *"lets have another optimising session to see where we can save some clock
+cycles?"*, then, on Claude's plan (0 repair claudecall.sh's cygpath use; 1 a Claude Code call's split on 1151; 2 a
+profile of the interpreter rows by a local diagnostic build; 3 the stage-thread pool): *"This is a general hunt for
+optimisations - everything on the 'hot path' should be scrutinized? go."* Reading given: a broad hunt, every hot path
+scrutinized (the Claude Code call, the interpreter's commands and expansions, builtins, pipelines), measured first;
+the four steps a start, not the boundary; not contested. [CLAUDE] data put to him: startup 7.6 ms against the machine's
+launch floor (HOSTNAME.EXE 7.5 / 6.6 ms, same run): nothing to gain in a bare start; a Claude Code call ~11 ms at rev
+324 (~7 process creation, 0.9 own start, 0.6 snapshot, 0.6 the cwd write-back), not measured since: claudecall.sh dies
+on `cygpath` (open item (g) since ~2026-10-20); a stage's thread start ~50 us (2026-12-04); the interpreter rows flat
+across builds (2026-12-04 bisect), never profiled inside. Method: candidates come back with their measured share and
+expected gain before building; a change counts only when an in-process A/B shows it beyond noise; suite unchanged;
+the published numbers move only at a publish. Falsifier stated: if C#Bash's own part of a call is under ~1.5 ms of
+~11, per-call savings are not worth chasing and the work goes to the interpreter and pipelines.
+
+## 2026-12-10 -- RECORD: step 0 (claudecall.sh runs again) and step 1 (a Claude Code call on 1151)
+**Status:** Record, under the GO above. (0) claudecall.sh lost cygpath on 2026-10-19 (Git off PATH; open item (g)):
+it now runs in C#Bash only (its paths are Windows form, as deploy.sh's), converting them itself (msys(): `F:/x` ->
+`/f/x`; TEMP backslashed, as Claude Code exports it; cmd.exe given `F:/...` as deploy.sh gives it). Measured on the way:
+today's snapshots carry PATH in MSYS colon form (`/c/x:/f/y`, a live one read 2026-12-10), not October's Windows form,
+so the fixture's PATH is now filled that way: the call stays the call Claude Code makes. (1) claudecall.sh on 1151
+(claudecall-results.md 2026-12-10 06:53): true 9.7 ms, bare 9.0, ls 11.6, grep-rn 24.3, git-status 39.5; anatomy
+(switch on): runtime start 5.3, console 0.55, environment/PATH 0.40, options 0.19, parse 0.20, snapshot 0.86 (0.6 in
+October), cwd write-back 0.59, "process exit after the mark" 3.9 (UNACCOUNTED by the tool's own criterion). [CLAUDE]
+that exit segment is mostly the instrument: Timing.Write runs after the exit mark and itself reads the process start
+time, formats doubles (loading icu.dll, its comment says) and appends a file; rev 320 moved ICU's load there, which
+is when the segment rose (2.2 -> 3.9 ms). A local diagnostic AOT build (never committed; Program.cs reverted at once):
+an early return at Main's top (the floor), and ExitProcess after the call; alternated, 100 launches each, 5 rounds,
+the three review agents running (indicative): floor ~6.0 ms, bare ~7.7, a `true` call ~8.9, the call ending in
+ExitProcess ~9.4 (no gain: .NET's shutdown is not the cost). C#Bash's own work in a trivial call: ~2.9 ms above the
+floor (start-up ~1.5, snapshot ~0.9, cwd write-back ~0.6): above the falsifier's 1.5 ms, so per-call work is in scope.
+Three read-only review agents (execution, expansion, start-up and parse) are scrutinizing the hot paths' code.
+
+## 2026-12-10 -- RECORD: the hot-path review's findings (three read-only reviewers), ranked; nothing built yet
+**Status:** Record, under the GO above. Three read-only agents (execution; expansion and variables; start-up and parse)
+read rev 1155; costs below are THEIR ESTIMATES unless marked measured; line numbers at 1155. [CLAUDE] grouped by risk:
+**A. Exact, low risk (the benchmark rows):** (1) a one-field word still returns a new List (+ array) per argument
+(WordExpander 46-64, Evaluator 1768-1770; the code's own note at 1765 names it): an ExpandFieldsInto(word, args), est.
+5-10 % of loop/loop_big (both reviewers). (2) ExpandToString / ExpandInDoubleQuotes build a delegate and a LINQ iterator
+per call (WordExpander 24-25, 525): a one-part shortcut and a loop, est. 20-30 ns a call. (3) `local r=$(( ))` takes the
+full field path (WordExpander 189-199, 498-502): an exact one-field fast path, est. 100-150 ns per func iteration. (4)
+`$(( ))` assignment detection allocates the name twice and compares 11 operators (ArithParser 88-141, 339, 354): look
+ahead without allocating, est. 40-70 ns per `$(( ))`. (5) ExpandBraceParam's closures (Xf, Apply capture op/name) are
+allocated at entry, before the IsSimpleParam fast path (WordExpander 571-780): est. 10-15 ns and 56 B per `${}` (matches
+DECISIONS' "~12 ns plus 56 B ... neither chased"). (6) ShellEnvironment.Get runs TryPositional (int.TryParse) on every
+upper-case name (439, 483): only when name[0] is a digit; also IsSet (497). (7) BASH_COREUTILS read per builtin call
+(Builtins 150): test the name set first; a lazy read was A/B'd 2026-09-04 "moved nothing": A/B again. (8) one-item List
+wrappers run Execute-ExecList-RunStatement per while condition/body (Parser 236-238): skip the layer in the evaluator,
+not the parser (RunStatement is the error boundary). (9) small: Aliases.Count before Options.ExpandAliases (1735);
+tempAssign allocated per command (1685; on the levers list since 2026-06-14); case's NoCaseMatch per pattern (3858);
+`${s^^}` ASCII path (739-750); `[[ a -lt b ]]` parses operands as arithmetic where `[` uses TestInt (4006). (10) a new
+scope Dictionary per function call and `_frames.Insert(0)` (ShellEnvironment 857, 302): pool / append (medium risk).
+**B. The strings row:** every `${...}` re-parses its raw text (~8 allocations for `${p##*/}`; WordExpander 624-1671,
+Glob 271): parse once into a cached descriptor, est. 15-25 % of strings (moderate); SliceElements runs a Regex for
+every `${}` on the general path (385): a Contains("]:") pre-check (exact); `${#x}` in `$(( ))` via a direct path.
+**C. Per Claude Code call:** console encoding setters throw twice without a console (Program 14, 16): probe
+GetConsoleOutputCP first, est. 0.05-0.25 ms; reflection at start (BuildInfo stamp, ConsoleMux.Install's GetField),
+est. 0.05-0.15 ms: a generated const stamp, UnsafeAccessor; a missing HOME in the process environment may load shell32
+via GetFolderPath (ShellEnvironment 203, CommandMap 139), est. 0.5-2 ms IF it applies: unverified; PATH split and
+converted ~7 times per call, est. 0.03-0.1 ms; eager UID/HOSTNAME, the Builtins static tables, lexer copies, each
+< 0.08 ms. The timing switch's own exit work inflates "process exit" (it formats doubles and loads ICU after its mark,
+rev 320 on): fix the instrument (GetProcessTimes, integer formatting). The cwd write-back (0.6 ms): no waste found
+(file create/close). MEASURED today: the first external program of a console-less call costs ~18.9 ms against ~7 ms
+for the next (twice, this session): the hidden console's creation (~17 ms until it accepts an attach, DECISIONS
+2026-09-14's spike, the design chosen knowingly then); [CLAUDE] room left only by starting that console earlier
+(overlapping the shell's own ~3 ms), at a cost to calls that run nothing external: his trade-off.
+**D. Architectural (his call):** return/break/continue as exceptions (several us each; levers list since June;
+steroids branch); `$(( ))` parse cache (R4 item 6, awaiting him); `$( )` deep-copies every variable; the stage-thread pool.
+**Deliberate, not to be undone (quoted by the reviewers):** per-node procsub mark, DEBUG count test, PIPESTATUS kept
+pending, call-stack arrays built when read, Interrupted set per builtin, FlushBuffered twice with OutDirty, redirect
+scope only with redirects, the IsPlainLiteral cache, Get's lower-case fast path, the quadratic removal fallback
+(measured no faster otherwise), int parsing culture-free (ICU), the arithmetic recursion limit 64.
+
+## 2026-12-10 -- FIXED (bugs list 48, 49): sort's per-key letters and whole-line -b/-d/-i; a request: -g and -M in-process
+**Status:** Fixed (1158). Reported by the C Parser session (c-parser-a2), two reports. (48) `-k2,2g`, `-k2,2gr`,
+`-k1,1 -k2,2g` sorted the key as text. Measured against GNU sort 8.32 (WSL, LC_ALL=C): per-key n, r, h, V, f, d match;
+g and M were dropped (the key loop knew `n h V r f b d` only); `b` after the end trimmed the start (GNU: `b` belongs to the
+position it follows); `-k2.2,2.4` counted the end from the start's cut (four characters); `-k2,2x` was accepted (GNU:
+"stray character in field spec: invalid field specification '2,2x'", 2). (49, found with it) `sort -b`, `-d`, `-i`
+without -k did nothing: KeyText returned the whole line before its filters; global -i was accepted and never applied.
+Fix: a key's letters checked against GNU's set (refusal in its words); g, M, R throw UnsupportedOptionException, so the
+sort is handed on as the global -g/-M are; i is in-process (a Printable flag, controls dropped: GNU's C-locale isprint);
+SortKey gains EndBlanks and Printable; KeyText counts both positions from the field, each after its own blanks under b;
+the whole-line key goes through the same b/d/i (Filtered). Case sort_key_modifiers_gnu (14 lines differ on 1151);
+mutations: hand-on 3, refusal 2, start-b 2, offsets 1, whole-line 4, printable 2. [CLAUDE] the second report (`sort -g`
+writes CRLF) is not a C#Bash defect by the design: the chain (PATH then WSL) hands -g to the first other sort, here
+F:/Tools/UnixUtils/usr/local/wbin/sort.exe (an old Windows build: CRLF, and it takes `-gM`, which GNU refuses);
+measured: `-k2,2g` after this fix gives the right order with CRLF on this machine. The reporter's need, -g and -M (and
+per-key g, M) in-process, is entered under KNOWN_ISSUES "Requested". Claude's position: build them (GNU documents the
+collating sequences: -g, lines without a number first, then NaN, -inf, finite ascending, +inf; -M, unknown < JAN <
+... < DEC, case-insensitive, leading blanks skipped): it ends the silent dependence on whatever sort the machine has;
+a feature, so his word first.
+
+## 2026-12-10 -- RECORD: DEPLOYED 1158 (bugs list 48, 49); the reporter told
+**Status:** Record. tools/deploy.sh: suite on the AOT build 369/0, battery 221 of 237 (baseline 216); dist and
+~/.bash/bin run 1158 (rollback *.rev1151); `sort -t TAB -k1,1 -k2,2n` checked on the deployed shell. One message to
+c-parser-a2: both reports, what changed, the CRLF consequence of the hand-on on this machine and its way (`tr -d '\r'`,
+or -k2,2n for plain decimals), the -g/-M request his. Deployed beyond the release (hg-1153): 1158.
+
+## 2026-12-11 -- SPIKE: external programs with no console (DETACHED_PROCESS) measured; today's hidden console stays
+**Status:** Record (no change). His questions: *"Why are external programs run with a hidden console - unnecessary
+overhead?"*, then, on Claude's answer naming the one option September's spike never measured: *"'The one alternative
+never measured' - why not? - do that now?"*. Why not: DECISIONS 2026-09-14 lists five options (none, CreateNoWindow per
+child, a helper console, the first child's console adopted, AllocConsole + hide); starting children with no console was
+not among them and no reason is recorded. Spike (E:/Claude/csharpbash-findings-2026-12-11-detached: September's
+harness, .NET 10 AOT, the spike child started DETACHED as Claude Code starts a shell; stdio on NUL; three rounds
+alternated, every session idle): **adopt** (today's): first program 14.3-16.0 ms, later ones 3.4-4.0 ms (median of
+30 `cmd /d /c exit 0`); `cmd /c ping`: no window, no conhost; Ctrl+Break to a C#Bash `sleep 5` in its own group:
+delivered, ended in 2-3 ms. **detached** (every child DETACHED_PROCESS): first 4.2-5.2 ms, later 3.2-3.7 ms; `cmd /c
+ping`: a NEW VISIBLE console window every round (ping got its own conhost: the original defect one level down);
+Ctrl+Break: GenerateConsoleCtrlEvent fails (error 6, no console), the child ran its full 4.5 s. [CLAUDE] detached saves
+~10-11 ms on a call's first program and ~0.3 ms on each later one, but brings windows back for any program that starts
+console programs (cmd /c, git's ssh or pager, builds) and breaks timeout's TERM as Ctrl+Break (bugs list 29, ruled);
+no hybrid: the shell cannot know beforehand whether a program will start console children. Today's design stays;
+falsifier for reopening: a way to give a detached program's console children no window, with Ctrl+Break still
+deliverable. The detached runs put three console windows on his screen for ~2 s each (the positive result itself).
+
+## 2026-12-11 -- SPIKE (redone the C#Bash way): a detached start, measured on C#Bash's own launch path
+**Status:** Record; the decision is his. His words on the first spike: *"We are _only_ discussing how c#bash starts a
+second process - no shell commands. ping should be a direct CreateProcess, that we have full control over?"* and *"The
+spike should test exactly the way c#bash runs."* [CLAUDE] the first spike's window came from the THIRD process (cmd /c
+starting ping: cmd's own CreateProcess), outside that scope. Redone: a local diagnostic AOT build of 1160 (never
+committed; sources reverted at once) where CSBASH_DIAG_DETACHED makes ChildLauncher start every external program with
+DETACHED_PROCESS and skip HiddenConsole.Adopt; both builds started console-less by tools/launch --detached (Claude
+Code's condition), one script (direct CreateProcess of System32 programs), a window/conhost watcher running throughout;
+two rounds alternated. TODAY (1158): first program 21.1/22.1 ms, second 7.3/8.4, next 20 7.2/7.5 each; no visible
+window (one conhost, under the first program); `timeout 0.5` on a C#Bash child 124 at 0.5 s; `timeout -p 0.5 ping` 0
+after 3.0 s (Ctrl+Break: ping prints and carries on, as ruled); mode.com works; more.com's output is LOST (written to
+the hidden console, not stdout: logged, not chased). DETACHED: first 8.4/7.9 ms, second 6.4/7.5, next 20 6.8/6.9; no
+window, no conhost; `timeout 0.5` on a C#Bash child 124 at 0.5 s (Break fails, timeout kills); `timeout -p 0.5 ping`
+143 at 0.5 s (killed, no clean finish: bugs list 29's ruling not kept); mode.com fails ("Out of memory", 255);
+more.com's output garbled ("??"); timeout.exe and choice.exe fail alike in both (stdin redirected). [CLAUDE] a detached
+start saves ~13-14 ms on a call's first program and ~0.4 ms on each later one, with no windows for what C#Bash starts
+itself; it costs timeout's graceful TERM (Ctrl+Break; killed instead), programs that need a console (mode.com), and
+windows for console programs those programs start (the first spike). A hybrid is possible: detached by default, a
+hidden console only where C#Bash knows a program needs one (under timeout). AWAITING HIM.
+
+## 2026-12-11 -- RECORD: where a hidden console's ~13 ms goes (measured); ConPTY timed
+**Status:** Record. His words: *"we don't run any external program 'overlapped'?"* ("parallel", on Claude's two readings),
+then *"yes, but I also want to know more exactly where that 13ms goes - it is absurd that it takes that long to
+load/setup/run a block of memory?"* (yes = measure starting the hidden console at C#Bash's start, in parallel with its
+own work: NOT YET DONE, next). ETW (Microsoft-Windows-Kernel-Process via logman) needs an administrator: refused at
+medium integrity. Measured instead with a harness (E:/Claude/csharpbash-findings-2026-12-11-detached/console-cost),
+started console-less by tools/launch, HOSTNAME.EXE started as C#Bash starts a child (CREATE_SUSPENDED, resumed),
+GetProcessTimes' own 100 ns stamps, 6 trials x 2 runs each: CREATE_NO_WINDOW: child created +0.4 ms, CreateProcess
+returns +1.0, the CHILD starts conhost.exe at +2.5 (2.1 ms into its own start-up), the console accepts AttachConsole
+at +15-17 (11.6-22.4), the child exits +21-23. DETACHED: child exits +6.4-10.8. ConPTY (CreatePseudoConsole, child
+on it): returns in ~1 ms, conhost created by us at +0.3-0.8, the child exits +14-19. [CLAUDE] the ~13 ms is conhost's
+own start: ~12-13 ms from its creation to a usable console, however it is started; it loads 20 DLLs (21 headless): the
+windowing stack (user32, win32u, gdi32, gdi32full, IMM32, uxtheme; headless adds MSCTF, OLEAUT32), COM/RPC (combase,
+RPCRT4), shell32 (not headless), bcrypt, shcore. CPU per process is unmeasurable this way (15.6 ms ticks). A finer split
+(each DLL's load, win32k's GUI set-up) needs an ETW trace run elevated: his hands (an administrator console), if wanted.
+
+## 2026-12-11 -- RECORD: the three ways to start a program with no window, side by side on C#Bash's own path
+**Status:** Record; his decision pending. His words: *"I asked for a spike to start a sub-process the same way c#bash
+should (using createProcess, with no console)? Why is this so freakin' hard - we want the fastest way to start a
+sub-process with no console window - stop dicking around?"*, then *"I don't see the corresponding data for
+CREATE_NO_WINDOW?"*. A local diagnostic AOT build (sources reverted at once) switching every external program to
+CREATE_NO_WINDOW (no adoption) or DETACHED_PROCESS; tools/launch --detached; HOSTNAME.EXE by path; three rounds
+alternated, ms: TODAY first 20.6/18.6/16.3, second 7.0/6.6/5.9, next 20 each 6.8/6.5/6.3; CREATE_NO_WINDOW EVERY
+PROGRAM first 20.1/18.2/16.1, second 19.9/17.3/14.6, next 20 each 16.7/16.6/14.7; DETACHED first 7.5/7.0/7.0, second
+6.3/5.8/5.6, next 20 each 7.2/5.7/5.7. [CLAUDE] the fastest no-window start is DETACHED_PROCESS: no console host ever;
+CREATE_NO_WINDOW pays its own conhost (~10 ms) on every program; today's pays it once. Claude's proposal put to him:
+DETACHED for every external program, today's hidden console kept for a program under `timeout` (bugs list 29's Ctrl+Break).
+
+## 2026-12-11 -- RECORD: a program started from a shell that already has a console (inherited)
+**Status:** Record. His words: *"And now the times for using a console already created?"* 1158, tools/launch
+--windowless (the shell starts with a hidden console) against --detached (Claude Code's condition), HOSTNAME.EXE by path,
+three rounds alternated, ms: WITH A CONSOLE first 7.3/6.9/8.1, second 6.9/5.9/7.2, next 20 each 5.8/6.3/6.9; CONSOLE-LESS
+first 16.8/20.6/18.8, second 5.9/7.0/6.6, next 20 each 6.2/7.6/6.6. [CLAUDE] inheriting an existing console costs what
+DETACHED costs (~6-7 ms a program, the OS's own process start); the whole difference is creating the console once when
+the shell has none. Choices left: DETACHED (never create one) or today's console created earlier, in parallel with
+the shell's own start (his "yes" to measure; ~2 ms of ~12 per typical call at most).
+
+## 2026-12-11 -- SPIKE: Ctrl+Break delivered to a program with NO console (CreateRemoteThread at CtrlRoutine)
+**Status:** Record; his decision pending. His questions: *"How is that de;ivered to a process - there must be an api?"*,
+then *"yes"* to the spike. Claude's account [recalled]: a process registers handlers with SetConsoleCtrlHandler; Windows
+delivers a console control event by starting a thread in the target at kernelbase's CtrlRoutine with the event code,
+which runs the handlers, the default one ending the process with 0xC000013A. Spike (E:/Claude/csharpbash-findings-
+2026-12-11-detached/ctrlroutine; started console-less by tools/launch --detached; targets started DETACHED_PROCESS,
+output captured to a file through STARTF_USESTDHANDLES): GetProcAddress finds CtrlRoutine (kernel32's forwards to
+kernelbase: one address); CreateRemoteThread(child, CtrlRoutine, CTRL_BREAK_EVENT): ping -n 4 printed its statistics
+after the first reply and carried on (exit 0), as on a console; a C#Bash `sleep 5` ended 5 ms later, exit 0xC000013A;
+CTRL_C_EVENT the same way: ignored by both (ping ran to the end; a C#Bash INT trap never ran) [inferred: a no-console
+parent's children inherit "Ctrl+C ignored"]. [CLAUDE] timeout's graceful TERM (Ctrl+Break, bugs list 29) can survive a
+detached start: the cost that touched his ruling goes; per process, not per group (timeout's tree would need each
+process). Left: programs that need a console (mode.com), console children's windows, and how security software sees
+CreateRemoteThread (untested: Defender's real-time scanning is off here; Windows Sandbox could show it).
+
+Standalone spike (his "make it a simple exe I can run on another machine"): E:/Claude/csharpbash-findings-2026-12-11-detached/ctrlroutine/ctrlbreak-spike.exe (Native AOT, 1,174,528 bytes, no .NET needed; source beside it). Run with no arguments from any console: it relaunches itself with no console, then tests ping and copies of itself (with and without a handler) under CTRL_BREAK and CTRL_C. On this machine: ping printed its statistics and "Control-Break" and carried on; the handler ran for CTRL_BREAK_EVENT (exit 7, 3 ms); no handler: 0xC000013A (2 ms); CTRL_C ignored.
+
+His run of ctrlbreak-spike.exe on GUY-WINDOWS10 (Windows 10.0.19045, pasted 2026-12-11): CtrlRoutine found; tests 1-3 as here (ping: statistics, "Control-Break", carried on; handler: exit 7 in 5 ms; default: 0xC000013A in 7 ms); test 4 DIFFERS: CTRL_C reached the handler ("handler ran for CTRL_C_EVENT", exit 7). [CLAUDE] so "Ctrl+C ignored" here is inherited from Claude Code's process chain (an ancestor started with Ctrl+C ignored), not a property of a no-console program [inferred from the two machines]; timeout uses Ctrl+Break either way. The remote threads started there without trouble; Defender's state in that VM is not in the report.
+
+His answer, 2026-12-11: Defender's real-time scanning IS ON in GUY-WINDOWS10 ("yes"). [CLAUDE] so one run under live Defender: CreateRemoteThread at CtrlRoutine into a program we started was not flagged; the security worry is answered for Defender on Windows 10 (other security products untested).
+
+## 2026-12-11 -- GO: detached starts in a console-less shell; timeout's Ctrl+Break through CtrlRoutine (his "yes")
+**Status:** GO; being built. His words, on Claude's proposal ("Every external program started with DETACHED_PROCESS;
+timeout stops a program by sending Ctrl+Break through CtrlRoutine to each process in its tree; test cases, the suite,
+deploy"): *"yes"*; before it, on mode.com: *"why are you raising mode.com all the time '.com' programs went out with the
+ark?"* (Claude dropped it: the only failure measured, a relic). The record behind it: DECISIONS 2026-12-11 "the three
+ways" (DETACHED ~8 ms first program against ~20), "SPIKE: Ctrl+Break delivered" (+ GUY-WINDOWS10 under live Defender).
+[CLAUDE] the design, implementation calls of Claude's: ONLY when the shell has no console (HiddenConsole.NeedsHiding,
+GetConsoleCP() == 0: Claude Code's case) does a child start DETACHED_PROCESS, and no console is adopted; a shell with a
+console (a terminal, a windowless one up the chain) is unchanged (children inherit it). timeout's Break: a detached child
+gets CTRL_BREAK_EVENT by a thread started at kernel32's CtrlRoutine in it and in each of its descendants (per process:
+a group event needs a console). Accepted cost, measured: console programs that a started program starts in turn (a
+.bat, a build's compilers) get a window; documented in KNOWN_LIMITATIONS. Not built: ConPTY (a console we provide).
+
+## 2026-12-11 -- CORRECTION: windows are NOT an accepted cost; the detached-start build not deployed, set aside
+**Status:** Record; supersedes the "Accepted cost" sentence of 2026-12-11 "GO: detached starts in a console-less shell"
+(that sentence was Claude's reading of his "yes", not his words). His words, when Claude asked about exempting cmd.exe
+and .bat/.cmd files (our own deploy runs `cmd /c tools/publish-aot.cmd`, whose compilers would each open a window): *"no -
+it is not accepted cost!!!"*. Built and checked before that (not deployed): DETACHED_PROCESS for every program of a
+console-less shell, timeout's Ctrl+Break through CtrlBreakTree; Native AOT, console-less: first program 7.3/8.5/9.9 ms
+against 17.1/17.8/18.6 on 1158; timeout_signal_break exact (12 lines off with the delivery mutated away). Set aside as
+E:/Claude/csharpbash-findings-2026-12-11-detached/detached-start.patch (hg diff against 1171); the tree reverted.
+[CLAUDE] the constraint: a program that starts console programs must itself have a console, or Windows opens one with
+a window for each; a shell cannot know beforehand which programs will. So "no windows, ever" means every program gets a
+console, and the speed left is in creating that console sooner: in parallel with the shell's own start (ConPTY's
+CreatePseudoConsole returns in ~1 ms and its host starts at once; or today's helper console). AWAITING HIM.
+
+## 2026-12-11 -- RECORD: the detached build's suite run flooded his screen with console windows; stopped by him
+**Status:** Record. His words: *"I stopped your shell - I'm gttinga ton of console screens flashing up on screen."* The
+cause (Claude's): a background suite run, console and detached modes, on a scratch copy of the detached-start build; in
+detached mode every case's programs started with no console, so each console program they started got a window, the
+very cost under discussion. Claude ran it without asking and without the Sandbox. After the stop: no process of that
+build left (wmic: none), the scratch build deleted; the source change exists only as the patch (E:/Claude/csharpbash-
+findings-2026-12-11-detached/detached-start.patch). [CLAUDE] the lesson (project memory window-risk-runs-ask-first):
+anything that can put windows on his screen runs only with his word first, in Windows Sandbox where it can.
+
+## 2026-12-11 -- RULED: detached starts stand; `cmd /c` must run silent; our scripts are sh, not cmd (his words)
+**Status:** Ruled; to build. Corrects the 2026-12-11 "CORRECTION" entry: Claude read his "no - it is not accepted
+cost!!!" as a new rule ("no windows anywhere"); asked which of the bundled assertions the "no" answered, he showed the
+"no" was ambiguous (*"if you have multiple assertions in one prompt which one does the 'no' refer to?"*): it most
+plausibly denied that he had accepted the cost, nothing more. His words since: *"We established that DETACHED was the
+fastest start and the ctrl-c fix was the way to kee a controlled exit?"*, and *"a) we should be runnig sh scripts, not
+cmd. b) 'cmd /c' needs to run silent"*. [CLAUDE] what that settles: (1) a console-less shell starts its programs
+DETACHED_PROCESS (the set-aside patch, E:/Claude/csharpbash-findings-2026-12-11-detached/detached-start.patch);
+timeout's TERM by CtrlRoutine (CtrlBreakTree). (2) cmd.exe, and a .bat/.cmd file (which Windows runs through cmd), get a
+hidden console of their own (CREATE_NO_WINDOW, ~10 ms, for them alone), so everything cmd starts inherits it: silent.
+(3) our own .cmd tooling (tools/publish-aot.cmd, which calls vcvars64.bat; the spikes' aot.cmd) becomes sh scripts run
+by C#Bash, which then starts the compilers itself, detached and windowless. Window safety while building: nothing that
+can open windows runs on his desktop unasked (project memory window-risk-runs-ask-first): the suite's console-less half
+on such a build runs in Windows Sandbox, or only after a check shows no windows.
+
+Steps (1)+(2) coded and building (2026-12-11): the patch re-applied; cmd.exe and .bat/.cmd files started CREATE_NO_WINDOW in a console-less shell (Evaluator: viaCmd, RunsThroughCmd). Saved as E:/Claude/csharpbash-findings-2026-12-11-detached/detached-start-v2.patch, the tree reverted (untested code is never committed: a deploy would ship it). The no-window check awaits his word (desktop or Windows Sandbox).
+
+2026-12-11, his words: *"I want everone of those examples I just ran to be as fast as possible with NO freakin' windows? This is this so har - this has taken 50% context so far with you prevaricating the whole time????"* (the examples: git --version, sh -c and bash -c running it). Measured (patch v2 built AOT, console-less via tools/launch, a window watcher throughout, 3 rounds, ms): 1158 git first 34.7/34.5/32.1, git again 20.3/21.8/20.0, sh -c git 32.4/29.7/29.3, bash -c git 29.3/28.8/28.6; v2 git first 38.4/58.3/31.0, git again 29.8/30.4/29.7, sh -c git 31.0/24.4/21.4, bash -c git 39.2/37.8/39.6. No visible window from either. [CLAUDE] v2 is slower for git: Wombat's git.exe, started with no console, creates a hidden console of its own (the watcher: a conhost started by git.exe again and again, ~10 ms each), so detaching saves C#Bash's console and Wombat pays its own. Fast AND windowless for git needs Wombat to run console-less when started so: the Wombat session's code (not live 2026-12-11; OWED: the report). The tree reverted; v2 stays a patch.
+
+CORRECTION (2026-12-11, appended; his question: *"Why does it fucking do thst?????"*): the entry above blamed Wombat ("creates a hidden console of its own"). WRONG: Wombat's source has no console-creating call (no AllocConsole, AttachConsole or CREATE_NO_WINDOW anywhere under F:/Koliada/Tools/wombat, searched). [CLAUDE] the run was flawed: the scratch v2 build had no sh.exe beside it, so `sh -c git` ran the deployed 1158's sh.exe, which gives its first program a hidden console the old way (conhosts under git.exe); 12 such were logged against ~6 that explains. Why v2's git took ~30 ms against ~20 is NOT known. Nothing is owed to the Wombat session. To settle it: rerun with sh.exe beside the v2 build and log each command's conhosts and time separately.
+
+## 2026-12-18 -- RECORD: the detached build (patch v2) rerun on the exact path: Wombat's first git 3.5 ms against 14.1; the 2026-12-11 "~30 ms" was PortableGit's git
+**Status:** Record (measured); his go (2026-12-18, "yes" then "go") to rerun the timing correctly on the desktop and
+check `cmd /c` and `.bat` for silence in Windows Sandbox. The Sandbox half is NOT run: it waits on a fork (below).
+Everything is in E:/Claude/csharpbash-findings-2026-12-18-v2rerun (a declared spike, never committed).
+
+**Setup.** v2 = detached-start-v2.patch applied to hg 1177 (no code change in Bash/ since 1158 or since the patch's base),
+built with tools/publish-aot.cmd into the spike folder, the tree reverted at once (`hg status` clean). base = a copy of
+the deployed 1158 Bash.exe. Each folder holds Bash.exe, sh.exe (a copy), and git.exe + wombat.exe (copies of
+~/.bash/bin's Wombat 216), as the install lays out ~/.bash/bin. Each round: `tools/launch --detached` starts the build's
+Bash.exe on t.sh (no console, as Claude Code starts its shell); t.sh prints what sh, bash and git resolve to, then times
+`git --version` (first, again), `sh -c` and `bash -c` running it. 8 rounds, base and v2 alternating; a run whose git
+resolved wrongly was flagged by the script and redone.
+
+**Two setup defects caught on the way** (the 2026-12-11 lesson, project memory test-the-exact-path): (1) with only
+Bash.exe and sh.exe in the scratch folder, `git` resolved through unix-tools (here `F:/Tools/PortableGit/cmd;PATH;WSL`)
+to PortableGit's cmd/git.exe, not Wombat: the shell's own folder is searched first, and in the install Wombat sits
+there; (2) after git.exe was copied in, each build still ran PortableGit's for its own PATH value until `hash -r`
+(remembered lookups, KNOWN_LIMITATIONS "Lookups are remembered across shells": as documented). Cleared once per build in
+a separate shell, so the timed script keeps the real path.
+
+**Measured (ms, median of 8, min-max):**
+
+| git | command | base 1158 | v2 |
+|---|---|---|---|
+| Wombat | git first | 14.1 (12.6-16.2) | **3.5** (3.3-3.8) |
+| Wombat | git again | 3.0 (2.4-3.2) | 2.5 (2.4-2.6) |
+| Wombat | sh -c git | 12.2 (10.4-15.4) | 12.1 (11.0-12.6) |
+| Wombat | bash -c git | 12.2 (11.0-13.5) | 11.9 (10.1-12.8) |
+| PortableGit (by path) | git first | 32.2 (28.5-35.2) | 32.6 (28.6-34.4) |
+| PortableGit | git again | 20.6 (18.0-25.0) | **30.6** (28.2-33.8) |
+| PortableGit | sh -c git | 29.9 (25.7-33.8) | **40.5** (35.7-42.6) |
+| PortableGit | bash -c git | 29.7 (25.5-33.8) | **38.9** (35.2-42.3) |
+
+(`sh -c` alone, a probe: 8.5-8.8 on both.) Attribution (the spike's watcher: every new process with its parent, 1 ms
+sampling; positive control: cmd started windowless showed its conhost with parent cmd.exe, HOSTNAME started detached
+none): base + Wombat makes one conhost, at the first git (parent git.exe, the hidden console 1158 gives a shell's first
+program), inherited after; **v2 + Wombat makes none.** v2 + PortableGit makes one on EVERY git call: PortableGit's
+cmd/git.exe is a launcher that starts mingw64/bin/git.exe; started detached it has no console, so Windows gives the inner
+git a new one each time (~10 ms); base pays that once per shell. No window was logged, but the desktop window logging has
+no positive control (the no-windows hook blocked one; it is to be had in the Sandbox), so that shows nothing.
+
+[CLAUDE] What this settles: his examples with bare `git` (Wombat) are as fast or faster on v2, and the first program of
+a call saves ~10.6 ms; nothing in his examples created a console on v2. The 2026-12-11 v2 numbers (git again ~30, sh -c
+21-31, bash -c ~39) match PortableGit's pattern, not Wombat's: [inferred] that run's scratch folder lacked git.exe as it
+lacked sh.exe, so its git was PortableGit's, and the 2026-12-11 "why ~30 ms is NOT known" is answered by this. What it
+leaves for him: under detached starts, every call that reaches a launcher-style console program (one that starts a
+console child: PortableGit's cmd/git.exe, which takes what Wombat hands on) pays ~10 ms a call instead of once a shell.
+
+**The fork that stopped the Sandbox half** (his "stop only for forks/ambiguities/discontinuities"): the Sandbox opens a
+window on his desktop. Global memory clear_slot_before_window_runs (his rule, 2026-10-26) asks every live session for a
+clear slot first; project memory peer-messages-flood-his-screens (his rule, 2026-11-01) forbids broadcast go-rounds.
+2026-12-18 ~18:30: all nine local sessions idle; the only activity his own console's SmartRFProgConsole loop (a Bash
+from a cmd window started from Explorer, not a Claude session). [CLAUDE] position: for a Sandbox run of ~1 minute with
+every session idle, skip the go-round (no session mid-turn can be capturing); what would change it: his word that the
+clear-slot rule holds regardless. Ready to start: `WindowsSandbox.exe` on the spike folder's run.wsb (main.sh: a
+deliberate console window as the positive control, then cases.sh under v2 and base: hostname, `cmd /c echo`,
+`cmd /c ping`, x.bat, x.cmd, `sh -c cmd`, git Wombat, git PortableGit, `sh -c` PortableGit git; the Sandbox shuts itself
+down).
+
+## 2026-12-19 -- RECORD: patch v2 in Windows Sandbox: `cmd /c`, .bat and .cmd run silent (one hidden console each, children inherit); no window from any case
+**Status:** Record (measured). His word on the fork in the 2026-12-18 entry: asked *"May I skip the go-round and start the
+Windows Sandbox run?"*, he answered *"yes"* (2026-12-19). [CLAUDE] scope: that run only; the clear-slot rule is not
+re-ruled. Files: E:/Claude/csharpbash-findings-2026-12-18-v2rerun/sandbox (main.sh, cases.sh, out/main.txt,
+out/watch.log); the Sandbox shut itself down.
+
+**Positive control:** main.sh meant to open one console window with `cmd /c 'start "" PING ...'`; the quotes reached cmd
+as `\"` (KNOWN_LIMITATIONS "A quoted argument to `cmd //c` reaches cmd as `\"`": my test's error, documented), so cmd
+showed an error dialog instead (#32770, title `\\`). The watcher logged it (SHOW, visible=True): window logging works for a
+visible top-level window; for a console window specifically it is [inferred], not shown.
+
+**Measured, per case, v2 (cases.sh under each build, started detached):** `cmd /c echo`, `cmd /c ping`, x.bat, x.cmd and
+`sh -c 'cmd /c ...'`: each cmd.exe got ONE conhost (parent cmd.exe), its children (PING, HOSTNAME) none: they inherit
+it. HOSTNAME and Wombat's git: no conhost. PortableGit's git: one conhost for its inner git (as on the desktop); `sh -c`
+PortableGit git logged none (a 1 ms sampler can miss one: not settled). **No window was shown by any case under either
+build.** base (1158): one conhost at the shell's first program (HOSTNAME), inherited by everything after. (Sandbox times
+are not comparable to the desktop's; v2's `cmd /c echo` 17.7 ms against base's 6.0 there is the ~10 ms hidden console
+for cmd that the 2026-12-11 ruling accepted.)
+
+[CLAUDE] What this settles: steps (1)+(2) of the 2026-12-11 plan behave as ruled for every case checked: detached starts
+with no console created for direct programs, `cmd /c` and .bat/.cmd silent. Next in the plan: the suite (its console-less
+half in Windows Sandbox), then step (3) (tools/publish-aot.cmd to an sh script); the patch stays uncommitted until the
+suite passes.
+
+## 2026-12-19 -- BUG FIXED (bugs list 50, kes-install-89's report): `read -t` timed out on nothing; and bugs list 51 (Ctrl+C past a `$( )` loop) logged
+**Status:** Fixed in the repository (JIT suite 364/0 + 6 AOT-only skipped); NOT deployed. **Report** (kes-install-89,
+build 1158): `read -t 1` on a pipe, every option set, waited for the writer to end and returned 1 (~4 s); GNU gives up
+at 1 s with 142. A bench loop's "Enter stops it" (`read -r -t 1 -s -n 1 key && break`) blocked after its first line.
+**Measured (Claude):** reproduced; GNU 5 in WSL as the reference. The code accepted `-t` and ignored it ("timeouts:
+accepted, not enforced on redirected input"), documented nowhere, so a bug. The reporter's first form,
+`read -t 1 k < <(sleep 4)`, is the documented `<( )` limitation (KNOWN_LIMITATIONS "`<( )` is a file, not a pipe": the
+redirect's open waits for the command to end, 2032 ms measured), not this bug: its other forms (pipes) are.
+**Fix:** LfReader.WaitReadable: the stream read runs as a task and `read` waits for it to the deadline with the shell's
+interrupt handles (no polling); a read that gives up leaves the task running, and its bytes are the next block
+(ReadStream takes them; TakeBuffered waits for them before a byte reader takes over), so nothing is lost.
+LfReader.Available for `-t 0`: buffered or a finished task; an in-process pipe asks PipeBuffer.Readable; a Windows pipe
+PeekNamedPipe (ChildLauncher.PipeReadable; the process's own stdin through LfReader.Handle, set in ConsoleMux.Install,
+as Console.OpenStandardInput's stream shows no handle); a file or device never waits. On timeout the partial input is
+assigned and the status is 142; `-t abc` says bash's "invalid timeout specification", status 1. [CLAUDE] choices
+(implementation, inside the bug): a console is not timed (the report's need is a pipe; a console read is line-edited
+and needs its own design: still open, KNOWN_ISSUES says so); a block ending inside a UTF-8 character may make the read
+after a true answer wait for the rest (commented).
+**Tests:** case read_timeout_pipe_gnu (expected: GNU 5 via WSL): 14 situations, in-process pipes and Windows pipes (a
+child shell's output, a child shell's own stdin): timeout, partial input, nothing lost after a timeout, `-t 0` with and
+without data, `-n 1`, a bad timeout, EOF. Red on 1158 (10 of 20 lines differ), green on the fix.
+**Bugs list 51 (logged, not worked):** Ctrl+C did not stop a `while` loop whose body runs a 2016 console program
+(SmartRFProgConsole.exe) inside `$( )`, in his console (cmd, `bash script.sh`); `while :; do sleep 1; done` stopped.
+Needs a console and his Ctrl+C to reproduce (memory hands-on-runs-go-to-him): KNOWN_ISSUES Open.
+
+## 2026-12-19 -- DEPLOYED 1180 (bugs list 50, `read -t` on a pipe); the reporter told; console `read -t` opened as its own item
+**Status:** Record. `1.0.0+hg.24ddde173639 1180` in ~/.bash/bin and dist/ (rollback *.rev1158); deploy's suite
+(--detached) 370/0, battery 221 of 237 (baseline 216). Live from a Claude Code call: `sleep 3 | { read -r -t 1 -s -n 1
+key; }` 142. kes-install-89 told (one message), with the `<( )` limitation and the console gap. [CLAUDE] the report's
+NEED (a bench loop's "Enter stops it", run in his console) reads a console, which 1180 does not time: KNOWN_ISSUES Open
+"`read -t` does not time out on a console", a bugs-list item, next after the detached-start fork is answered.
+
+## 2026-12-19 -- RECORD: the suite on patch v2: console mode 368/1 (console_survives_kill); a CODE-PAGE REGRESSION found; the Sandbox cannot run the detached mode (hangs under 1158 too)
+**Status:** Record (measured); his go "ok, run suite" (2026-12-19). The fork below STOPS the detached-start work for his word.
+
+**Console mode on the desktop** (patch v2 is inert there: HiddenConsole.NeedsHiding is false in a shell with a console,
+patch line 233): v2 368 passed, 1 failed; 1158 369/0. The failure, console_survives_kill (DECISIONS 2026-11-16 "BUG
+FIXED ... build 870"), starts its shells with `launch --detached` itself, so it runs v2's new path: its `chcp` printed no
+code page (expected 65001).
+
+**The regression behind it (measured, both builds started detached, spike files cp.sh, net.sh, netprobe):**
+
+| | 1158 | v2 |
+|---|---|---|
+| `chcp.com` run directly | 65001 | nothing (it has no console) |
+| `cmd /d /c chcp` | 65001 | **437** |
+| `cmd /d /c 'echo ─'` into a pipe | e2 94 80 (UTF-8) | **c4** (CP437) |
+| a .NET program writing U+2500 into a pipe | e2 94 80, Console.OutputEncoding utf-8 (65001) | **2d** (`-`: the character LOST), "Codepage - 0" |
+
+[CLAUDE] the cause: 1158's hidden console, which every later program shares, is the console C#Bash sets to 65001; under
+detached starts a program has no console (code page 0: .NET then writes with a lossy fallback), and cmd's own hidden
+console (CREATE_NO_WINDOW) starts at the OEM code page (437). This is the bug class build 870 closed (CP437 in pipes),
+reopened by the design and worse for .NET programs (characters lost, not mis-encoded). Not fixable inside the patch as
+ruled: a program with no console has no code page to set. **AWAITING HIM (do NOT decide):** whether detached starts can
+stand given this. Claude's position: they cannot stand as built; the alternatives already on the table address it (the
+2026-12-11 entries): a console C#Bash creates once and sets to 65001, shared by its programs (per call in parallel, or
+resident across calls: the ~12 ms of conhost paid once, not per call), which keeps UTF-8 and no window. What would change
+it: a measurement that the programs his sessions run (.NET tools, cmd, Wombat, MSYS tools) write UTF-8 with no console
+(the .NET probe says they do not).
+
+**Windows Sandbox, the detached mode:** run 2 (v2 first) hung in bytes_tools_large past launch's 120 s limit; run 3 hung
+under 1158 in wc_checksum_large (bytes_tools_large alone under 1158: 77.6 s, rc 0); run 4 (the five 2 GiB sparse-file
+cases left out) hung under 1158 in timeout_loop_gnu. Each closed by its WindowsSandbox.exe. [CLAUDE] environmental: 1158
+passes all three on the desktop at every deploy (370/0 today); why the cases, and launch's own time limit, hang in the
+Sandbox is NOT known (not chased). The window check worked in run 2: the positive control from a .cmd file
+(`start "" PING`) logged a ConsoleWindowClass window, visible: the watcher sees a console window. Until 1158 passes there,
+the Sandbox is no place for the detached suite. Run 2's partial v2 output (207 cases, through wc_checksum_exact, no
+failure before the hang) and the watch logs: E:/Claude/csharpbash-findings-2026-12-18-v2rerun/sandbox/out.
+
+**Bugs list 51 (Ctrl+C past a `$( )` loop):** a reproduction with a hidden console (`launch --window`) and a Ctrl+C sender
+(spike ctrlc.exe: AttachConsole + GenerateConsoleCtrlEvent) was refused by the auto-mode check; not run. Open.
+
+## 2026-12-19 -- DISCUSSION + GO (spikes only): a cached console per session, kept by a keeper, instead of detached starts
+**Status:** GO for spikes 1-7 (his "yes, but I will be in other session, you need to stop for my go if/when you need a
+window?", then *"go"*); NOT ruled: the 2026-12-11 "RULED: detached starts stand" stays on the record until the spikes
+return with a recommendation. Nothing in the product changes meanwhile; the detached patch stays set aside.
+
+**How it went (his words, then Claude's conclusions):** after the code-page regression, his *"what is the 'real' issue
+here (why do I care about windows fucking code pages)?"* (Claude: text silently altered or lost in every pipe a session
+reads), *"how does linux handle this?"* (Claude: encoding comes from inherited environment, LANG, never a terminal;
+Windows keeps it in the console), *"why can't c#bash deal with this as part of its own start ... ?"* (Claude: a native or
+.NET program takes its encoding only from a console, so what C#Bash must make at its start is a console), and *"but we
+already determined that c#bash should have a console, cached, it can give every program?"* (Claude: the record held that
+as Claude's 2026-12-11 position, the resident console, never ruled; his own 2026-12-11 sentence "You can pass a console
+window to the process to use do that." most likely meant it). Then *"ok, we need some spikes/thoughts here, in particular
+can one such console serve all sessions?"*. Claude named four catches; he struck two: *"catch 2/ why would ctrl-c be
+sent to it - it would be hidden? catch 4/ same question except for input?"* (Claude conceded both: a hidden console has no
+keyboard; a program reading the console directly waits as it does on 1158's hidden console). On the code page: *"can
+the keeper 'block' a page change - what program (that bash is likely to use) would bother changing the page - how does
+linux handle this?"* (Claude: no API blocks it; few programs change it, most to 65001; Linux's shared tty settings carry
+the same risk, met by convention). His spec: *"So a spec for the keeper is it should routingly check for a code page
+change to other than 65001 and show it as a 'c#bash environment' warning? We should also assume 'linux' convension.
+However that will not help us when sharing across sessions, but we can cope with the code of one cachec console started
+inside the claude startup process that all session bashes use sequencially?"*; on Claude's refinement, *"1/ concur. we
+should spike all the unknowns before changing anything?"*.
+
+**The spec as agreed ("concur"; [CLAUDE] wording):** one hidden console per Claude Code session, held by a keeper that
+claude.cmd starts (its own hidden console, not his terminal's); its id handed to every Bash call in an environment
+variable; the keeper ends with its session; every C#Bash call attaches to it and its programs inherit it (UTF-8, no
+window); C#Bash checks the code page when it starts a program, sets 65001 back and warns on stderr if it was changed (no
+polling: his no-sleep-poll rule); the Linux convention assumed (a program restores what it changes); a session not
+started by claude.cmd falls back to today's own hidden console. [CLAUDE] a session's calls are not strictly sequential
+(background commands, Monitors, subagents share it), all one session's work.
+
+**The spikes (each standalone, scratch folder, nothing in the repo):** (1) attach cost: a call attaching and starting its
+first program, against 14.1 ms (1158) and 3.5 ms (detached); (2) inheritance: UTF-8 from .NET and cmd, no new console
+for grandchildren, no window; (3) several attached shells at once; (4) the code-page check's cost, a change seen by the
+others; (5) the keeper's lifetime, attached programs when it dies, C#Bash's fallback for a dead keeper; (6) timeout's
+Ctrl+Break on the shared console reaches only its group; (7) an environment variable from claude.cmd reaching every Bash
+call. On the desktop, window watcher on; anything that needs or may show a window stops for his go.
+
+## 2026-12-19 -- RECORD: the keeper spikes (1-8): a session's cached console is as fast as detached starts and keeps UTF-8, no window; Claude recommends it replace detached starts
+**Status:** Record (measured); his go for spikes 1-7 (DECISIONS 2026-12-19 "DISCUSSION + GO (spikes only)"); spike 8 added
+under it (the spec's one unknown left: how claude.cmd starts the keeper). Nothing in the product changed. Files:
+E:/Claude/csharpbash-findings-2026-12-19-keeper (proto = a clone of hg 1182 with the prototype in HiddenConsole, built AOT
+into dist and dist2; keeper/, cpcost/, k.sh and the spike scripts, rounds.tsv, the watch logs).
+
+**The prototype (scratch, ~35 lines in HiddenConsole):** a console-less C#Bash whose environment holds BASH_KEEPER (a
+process id) attaches to that process's console at its first program, then its programs inherit it as in any shell with
+a console; before each program it reads the code page and, if not 65001, sets it back and warns on stderr. The keeper
+(spike exe): started with a hidden console (CREATE_NO_WINDOW), sets it to 65001, holds it until its session's process
+ends; `keeper --start` (for claude.cmd) starts it so, tied to claude.cmd's cmd.exe, and prints its id.
+
+**Measured:**
+- (1) cost, 8 alternating rounds, medians ms (no keeper = the same binary as 1180's path; detached = patch v2):
+  git first 14.2 / **3.5** / 3.3; git again 2.6 / 2.5 / 2.2; `sh -c git` 11.5 / 10.8 / 11.1; `bash -c git`
+  11.1 / 10.8 / 10.5. The keeper matches detached within spread.
+- (2) inheritance: .NET writes UTF-8 (65001), `cmd /c echo ─` e2 94 80, chcp 65001, in every keeper round; the watcher
+  logged NO console created during a keeper round (PortableGit's launcher and its inner git, cmd, a .bat, .NET
+  included) and no window.
+- (3) four attached shells at once, 45 programs each: 0 wrong outputs.
+- (4) a code page changed by one shell (chcp 437) and inside one shell (chcp 850): the next program warned
+  "C#Bash: the console's code page was 437, set back to 65001" and wrote UTF-8. Cost: GetConsoleOutputCP ~10 us a
+  call, SetConsoleOutputCP ~20 us (cpcost, 100000 and 1000 calls).
+- (5) the keeper killed mid-run: the attached shell's ping finished all 6 replies, its next programs UTF-8 at 65001 (a
+  console lives while any process is attached to it, not only its keeper); a new shell given the dead keeper's id fell
+  back to its own hidden console (first git 16.2 ms, UTF-8).
+- (6) `timeout 1 "$BASH" -c 'sleep 10'` stopped at 1.0 s (124) while another shell's ping on the same console saw no
+  Ctrl+Break (no "Control-Break" in its output) and its C#Bash child ran to its end; the same without the keeper.
+  (`timeout 1 ping -n 10` takes 9 s on 1180 too: ping takes Ctrl+Break as "show statistics", KNOWN_LIMITATIONS: my
+  first test's error.)
+- (7) variables set in the start files reach every Bash call (this session: BASH_CLAUDE_GIT from claude.bat,
+  CLAUDE_CODE_GIT_BASH_PATH from claude.cmd).
+- (8) a claude.cmd-like batch: `for /f` over `keeper --start` set BASH_KEEPER; two console-less calls attached (first
+  git 5.0, 3.5 ms), UTF-8; the keeper's hidden console its own (conhost, parent keeper.exe); no window; the keeper
+  ended when the batch did. (`for /f` runs its command under its own cmd /c: the keeper ties itself to its grandparent.)
+
+[CLAUDE] conclusions: the catches struck in discussion stay struck, and catch 3 (the keeper's death) is gone too (5).
+The keeper design meets everything detached starts were for (the ~10.6 ms off a call's first program, no window) and
+keeps UTF-8, which detached starts lose; `cmd /c` and .bat are silent without special handling (they inherit the
+console). **Claude's recommendation (AWAITING HIM, do NOT build before his ruling):** replace detached starts with the
+keeper: it supersedes step (1) of the 2026-12-11 plan (detached starts, CtrlBreakTree for timeout) and makes step (2)
+(cmd started CREATE_NO_WINDOW) unnecessary; step (3) (our .cmd tooling to sh) stands as ruled. Built as: the attach and
+the code-page check in HiddenConsole; the keeper as a mode of C#Bash's own Bash.exe (no new file to ship; its
+contract and name are his); claude.cmd starting it (the installer's file). What would change it: the in-terminal case
+failing (below), or a launcher that cannot pass the variable mattering more than measured here.
+**Not measured:** claude.cmd in his real terminal (the keeper started from a visible console: CREATE_NO_WINDOW should
+give it none; his hands); the keeper's own start cost at session start (paid once); several sessions each with a keeper
+(each its own console by design); background jobs (they keep today's own hidden console: ConsoleMayDieWithAShell).
+
+## 2026-12-19 -- RULED + GO: the keeper replaces detached starts (his words)
+**Status:** Ruled; to build. Asked *"Do you rule that the keeper replaces detached starts, as described above?"*, he
+answered *"yes, keeper replaces detached starts; go"*. Supersedes, in the 2026-12-11 "RULED: detached starts stand; `cmd /c`
+must run silent; our scripts are sh" entry, step (1) (detached starts, CtrlBreakTree for timeout) and step (2) (cmd and
+.bat/.cmd started CREATE_NO_WINDOW): the patches in E:/Claude/csharpbash-findings-2026-12-11-detached are retired, never
+to be applied. Step (3) (our .cmd tooling becomes sh scripts) stands. "Described above" = DECISIONS 2026-12-19 "RECORD:
+the keeper spikes (1-8)", Claude's recommendation: the attach and the code-page check in HiddenConsole; the keeper a
+mode of C#Bash's own Bash.exe; claude.cmd starting it and handing its id to the session.
+[CLAUDE] still his (contract vocabulary, memory feedback_contracts_are_his), built as DRAFT until he confirms: the
+keeper mode's option name (draft `--keeper`), the variable's name (draft `BASH_KEEPER`), the warning's wording (draft
+"C#Bash: the console's code page was N, set back to 65001"). Not deployed into this machine's claude.cmd without his word
+(a machine-wide start file: project memory machine-wide-changes-ask-first).
+
+## 2026-12-19 -- BUG FIXED (bugs list 52, kes-install-89's report): `((` inside an unquoted `$(( ))` was lexed as an arithmetic command
+**Status:** Fixed (JIT suite 365/0 + 6 AOT-only skipped). **Report** (kes-install-89, build 1180): `c=$(( ((c << 1) |
+(c >> 15)) & 0xFFFF ))` failed with "syntax error in expression (error token is ") | (c >> 15)) & 0xFFFF")"; GNU prints
+10. **Measured (Claude):** reproduced; inside double quotes it worked (a different scanner), unquoted the rest of the
+script was swallowed. **Cause** (Lexer.cs, case '('): `((` opened an arithmetic command even inside `$(( ))`, capturing
+to the next `))`. **Fix:** not while `_arithParens > 0`, the rule the lexer already uses for `<<` (a shift there, not a
+here-document). [CLAUDE] the corner, an arithmetic command in a `$( )` inside `$(( ))`, checked: same answers as GNU and
+1180 (`$(( $( ((0)) || echo 5 ) ))` 5). **Tests:** case arith_nested_parens_gnu (expected: GNU 5 via WSL), 11 rows:
+assignment, argument, quoted, `(( ))`, nested `$( )`; red on 1180, green on the fix.
+
+## 2026-12-19 -- DEPLOYED 1184 (bugs list 52, `((` inside `$(( ))`); the reporter told; the keeper build STOPPED on a fork
+**Status:** Record. `1.0.0+hg.3f7ecb7bdfce 1184` in ~/.bash/bin and dist/ (rollback *.rev1180); deploy's suite
+(--detached) 371/0, battery 221 of 237 (baseline 216). Live: `c=$(( ((c << 1) | (c >> 15)) & 0xFFFF ))` 10.
+kes-install-89 told (one message).
+**The fork (AWAITING HIM, do NOT build the keeper's discovery before his word):** measured from this session, a Bash
+call's parent is claude.exe and claude.exe's parent is the terminal's own cmd.exe (under WindowsTerminal.exe), so
+claude.cmd runs inside his interactive cmd: a keeper tied to claude.cmd's cmd lives as long as the terminal tab, and
+each `claude` run in one tab would leave another. [CLAUDE] proposal: the first Bash call of a session starts the keeper
+tied to claude.exe (its parent), found by later calls through a named object keyed by claude.exe's id, a lock so two
+first calls start one; no claude.cmd change, no variable, works for any launcher; the keeper ends with claude.exe; the
+first call of a session pays the keeper's start once. Not spiked (the lookup's cost, the keeper start from a console-less
+call). What would change it: his preference for the claude.cmd route with its lifetime accepted, or a tie to claude.exe
+being reachable from claude.cmd.
+
+## 2026-12-19 -- RULED: the session's first Bash call starts the keeper, tied to claude.exe (his "yes")
+**Status:** Ruled; spike, then build. Asked *"Should the first Bash call of a session start the keeper, tied to
+`claude.exe`, instead of `claude.cmd` starting it?"*, he answered *"yes"*. Supersedes the spec's "claude.cmd starts the
+keeper; its id in an environment variable" (DECISIONS 2026-12-19 "DISCUSSION + GO (spikes only)"): no claude.cmd change,
+no variable. [CLAUDE] the design (implementation, Claude's): a console-less C#Bash, at its first program, looks for its
+parent's keeper through a named shared-memory object keyed by the parent's process id and start time (pid reuse cannot
+match; the object dies with the keeper, so nothing goes stale); if none, under a named lock, it starts the keeper (a mode
+of Bash.exe, CREATE_NO_WINDOW, out of C#Bash's job), waits for it to say it is ready, and attaches; any failure falls back
+to today's own hidden console. The keeper sets 65001, publishes its id, and exits when the parent does. Still DRAFT (his):
+the keeper mode's option name and the warning's wording. Spiked first: the first call's cost with the keeper start, and
+the lookup's cost on every later call.
+
+## 2026-12-19 -- BUILT: the session's keeper (his rulings of 2026-12-19); tools/launch --repeat
+**Status:** Built (the suites and deploy below). Spiked first, from a scratch clone of hg 1187
+(E:/Claude/csharpbash-findings-2026-12-19-keeper/proto, dist3, calls/): a stand-in for claude.exe (one parent starting
+five console-less calls, DETACHED_PROCESS, output to a file): call 1 started the keeper (first git 22.9 ms, against ~14 on
+1184), calls 2-5 reused it (~4 ms), all UTF-8, one console host (the keeper's), no window, and the keeper ended with the
+parent. Measured from this session: claude.exe runs in a job, the tool shell it starts does not (spike injob), so a
+keeper a call starts outlives that call.
+**Code:** Bash/Evaluator/Keeper.cs (TryAttach, Run, the named objects `Local\csharpbash-keeper-<ppid>-<start time>`, its
+`lock-` mutex and `ready-` event); HiddenConsole.NeedsHiding tries it once when the shell has no console; CheckCodePage
+before each program on a hidden console (a console with a window is the user's); Program.cs's first line runs the keeper
+mode. The old path (Adopt: the first program's own hidden console) stays as the fallback. [CLAUDE] implementation calls:
+the key carries the parent's start time so a reused process id cannot match; the shared-memory object is owned by the
+keeper, so a dead keeper leaves nothing to clean up; the keeper is started without inherited handles (a call's stdout pipe
+must not be held open by it); every hidden console is checked, the old adopted ones too (on 1184 a `chcp 850` in one
+call stayed in effect for its later programs: `echo ─` gave c4).
+**Tests:** case keeper_console (authored): two calls from one parent (`launch --repeat 2`): the second finds the first's
+437 and warns, the proof the console is shared; inside one call a `chcp 850` is caught at the next program. Red on 1184,
+green on the build. tools/launch: `--repeat <n>` (the same parent starts each run, as Claude Code its calls).
+**Docs:** USING ("One hidden console per session"), IMPLEMENTATION (Keeper.cs). DRAFT still (his): the option
+`--keeper`, the warning's wording.
+
+## 2026-12-19 -- FIXED before deploy: the keeper held the folder of the call that started it
+**Status:** Fixed (hg 1188's deploy stopped: detached suite 369/3). lookup_env, gnu_differences and access_time_preserve
+failed "rm: cannot remove ... being used by another process": the keeper inherited the starting call's current folder
+(a process holds its current folder open) and outlives the call, so a call's `cd "$(mktemp -d)"; ...; rm -rf` could not
+remove it; in a session, the first call's folder would stay locked until Claude Code exits. **Fix:** Keeper.StartKeeper
+starts it in the system folder. **Tests:** the three cases pass detached on the fix; keeper_console gains "the folder the
+keeper was started in, removed by the next call": green on the fix, red on the unfixed 1188 build (the same message).
+[CLAUDE] the console-mode suite could not see it: there each case's shell has a console, and only keeper_console starts a
+keeper; the detached run is the one that exercises the keeper in every case, which is why deploy runs it.
+
+## 2026-12-19 -- DEPLOYED 1189: the session's keeper live on this machine
+**Status:** Record. `1.0.0+hg.0598cbb79460 1189` in ~/.bash/bin and dist/ (rollback *.rev1184); deploy's suite
+(--detached, every case on the keeper path) 372/0, battery 221 of 237 (baseline 216). Live from this Claude Code session:
+cmd's code page 65001, `cmd /c echo ─` e2 94 80, the .NET probe e2 94 80; two keepers running, one per session
+(`Bash.exe --keeper 14840 ...` for this session's claude.exe, another for a second session's). The window watcher
+logged 5 windows during the deploy, all msrdc.exe "Input Capture Window" (the Remote Desktop client WSL starts for its
+GUI support), none from C#Bash; whether every deploy shows them is not measured. Not published. Still DRAFT (his): the
+option `--keeper`, the warning's wording. Next in the 2026-12-11 plan, step (3): tools/publish-aot.cmd (and the
+spikes' aot.cmd pattern) to an sh script.
+
+## 2026-12-19 -- BUG FIXED: `read -t`/`-n` on a console (the need behind kes-install-89's report); bugs list 51 not reproduced, handed to his hands; tools/launch for console tests
+**Status:** Fixed (suites below); his go: *"lets fix the two bugs and publish"*. **Console read:** with -t or -n, a `read`
+whose stdin is the shell's own console (not redirected, no redirect on this thread) reads key by key (ReadKeys): it waits
+on the console input handle and the shell's interrupts to the deadline (no polling: Console.KeyAvailable drops the
+events that are not keys), -n takes its keys without Enter, -s does not echo (it was accepted and ignored), Backspace
+edits a line, -t 0 is Console.KeyAvailable; timeout 142 with what was typed kept, as bash on a terminal. Measured
+(windowless console, keys typed in): no key 142 after 1.0 s; `x` at 300 ms: 0 [x] at once; 1189 never ended without
+Enter. **Tests:** case read_console_keys (authored): none, key, line, partial, raw; red on 1189 (4 of 5 rows), green.
+tools/launch: `--console-stdin` (the child's std handles its own console's; it writes --out itself), `--keys <ms> <text>`
+(types into the child's console: WriteConsoleInput, `\n` Enter, character 3 Ctrl+C as a key), and it now clears the
+inherited "ignore Ctrl+C" before starting a child (Claude Code's tools run with it set: a test's Ctrl+C reached nothing).
+**Bugs list 51** (Ctrl+C past a `$( )` loop): with a real Ctrl+C (spike ctrlc.exe: AttachConsole + GenerateConsoleCtrlEvent,
+the sleep loop as positive control: 130 in 43 ms), loops running ping, a program that catches Ctrl+C and one that ignores
+it all stopped at once on 1189. [CLAUDE] leading hypothesis, unverified: the report's program (SmartRFProgConsole.exe, run
+without `< /dev/null`) turned the console's processed input off and left it so, after which a typed Ctrl+C is a keypress
+and no process sees it as Ctrl+C. It cannot be checked from here: an injected Ctrl+C key (WriteConsoleInput) raises no
+signal even in a normal console (the positive control failed). Handed to him as a hands-on run; KNOWN_ISSUES keeps it open
+with `< /dev/null` as the way.
+
+## 2026-12-19 -- DEPLOYED 1191 (console `read -t`/`-n`); the reporter told; the publish waits on his word on two drafts
+**Status:** Record. `1.0.0+hg.f8d400c24d8d 1191` in ~/.bash/bin and dist/ (rollback *.rev1189); deploy's suite
+(--detached) 373/0, battery 221 of 237 (baseline 216). kes-install-89 told (one message). His go was "lets fix the two
+bugs and publish": bugs list 51 is not reproducible from here (handed to his hands, entry above). [CLAUDE] the publish
+stops before its first step for his answer on the two DRAFT contract words it would ship (the keeper's option
+`--keeper`, the warning "C#Bash: the console's code page was N, set back to 65001"): asked 2026-12-19, unanswered, and a
+missed ask is not a go (global memory feedback_missed_ask_is_not_a_go); once published, a shipped word cannot be renamed.
+
+## 2026-12-19 -- RULED: the code-page warning stays as built; GO: publish 1191, then bugs list 51 with him (his words)
+**Status:** Ruled. Asked whether C#Bash knows which tool changed the code page and should name it, Claude answered it
+could only by also checking after each program ("while X ran": the program C#Bash started, and in a session's concurrent
+calls possibly the wrong one) and proposed that; his answer: *"no, leave as is if it is a problem, we'll revisit?"*. So:
+no after-program check; the warning's wording stands, "C#Bash: the console's code page was N, set back to 65001" (no
+longer DRAFT); revisit if it proves a problem. `--keeper` is internal (Claude's correction: the keeper is always started by
+the same Bash.exe that needs it, so a later build may rename it freely; not contract vocabulary). On "May I publish build
+1191 now?": *"yes, then we will do bug 51 w. me. publish"*.
+
+## 2026-12-19 -- RECORD: the doc review for the publish of build 1191 (his "yes ... publish")
+**Status:** Record; tools/publish.sh follows. Benchmark (compare3 on dist 1191, hosted by C#Bash): a first run (11:16, the
+sessions idle but not asked) had `pipeline` +12 % against 1151's table while PortableGit's bash and WSL were faster
+(0.217, 0.104 against 0.345, 0.136): over the ~10 % consult line, so put to him; his "yes, ask for a quiet period for all
+sessions", then "go": all nine local sessions asked, all nine held ("go"), told over after. The quiet run (README's
+table): every row's output equal in all three shells; baseline sieve -2.9 % / -6.5 %, launch -1.3 % / -3.9 %; against
+1151: loop -5 %, arith +2 %, func +3 %, loop_big +1 %, strings +9 % (PortableGit's bash +3 %, WSL +5 %), coreutils -9 %,
+pipeline +5 %, find -17 %, startup 8.1 ms against 7.6 (PortableGit's bash 22.8 against 22.0, WSL 102.8 against 93.1:
+the machine). [CLAUDE] by the rule put to him (rerun: under 10 % publishes) it publishes; `strings` +9 % twice (the same
+in both runs) is under the line but steady: watch it at the next publish (none of 1158-1191 touches parameter
+expansion that Claude knows of; not measured further). Defender real-time off (registry DisableRealtimeMonitoring = 1)
+before PERFORMANCE repeats it. README: the table, the startup line, 373 cases (and DEVELOPING); docs/PERFORMANCE: the
+run paragraph, ranges (8.4-11.1x / 2.3-3.5x), startup, the caveats' run and loop_big history; perf-history --add (1191,
+26 builds); KNOWN_ISSUES heading "Fixed in build 1191 (first released as hg-1195), since hg-1153 (build 1151)"; the awk
+report (kes-term-b8: `$0` loses a CRLF record's CR) logged Open, awaiting his word (a conflict with the 2026-11-05 CRLF
+ruling's reach stops the work for him). The release: due (Bash.exe and KNOWN_ISSUES changed).
+
+## 2026-12-19 -- RECORD: the publish of hg 1195 stopped at the push: the GitHub token is refused (401)
+**Status:** Record; AWAITING HIM (a new token). tools/publish.sh: the benchmark check, the console suite on dist 1191
+(373/0) and the history files passed; the push failed, git falling back to a credential prompt ("could not read
+Username"): remote main still cd4f2aa (hg-1153), the local mirror holds the unpushed commit 31e9793. Measured: GitHub's
+API answers 401 to the token in C:/Users/guy/klinkenbecker.gh-token (file of 2026-09-12; expired or revoked: inferred),
+an unauthenticated `ls-remote` works; no extraHeader left in git config. No release made. [CLAUDE] to finish once he has
+put a new token in that file: `git reset --soft HEAD~1` in the mirror (publish.sh commits before it pushes, so a rerun
+would stop at "nothing to commit"), then tools/publish.sh again with the same message (first line names hg 1195, still
+the tip unless something is committed meanwhile).
+[CLAUDE, appended the same day] Recording the above made hg 1196 the tip, so this commit, hg 1197, renames KNOWN_ISSUES's
+heading to "first released as hg-1197", and the publish message's first line becomes "C#Bash at hg rev 1197: ...";
+nothing more is committed before the publish.

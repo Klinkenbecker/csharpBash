@@ -1297,7 +1297,8 @@ public sealed partial class Builtins
 
 	// ── sort ────────────────────────────────────────────────────────────────────
 
-	private sealed record SortKey(int Start, int StartChar, int End, int EndChar, bool Numeric, bool Human, bool Version, bool Reverse, bool Fold, bool IgnoreBlanks, bool Dictionary);
+	// IgnoreBlanks: b at the key's start (skipped before StartChar counts); EndBlanks: b at its end (before EndChar counts)
+	private sealed record SortKey(int Start, int StartChar, int End, int EndChar, bool Numeric, bool Human, bool Version, bool Reverse, bool Fold, bool IgnoreBlanks, bool Dictionary, bool EndBlanks = false, bool Printable = false);
 
 	private static int Sort(List<string> args)
 		{
@@ -1306,7 +1307,7 @@ public sealed partial class Builtins
 			 "version-sort:V", "human-numeric-sort:h", "dictionary-order:d", "key=:k", "field-separator=:t", "output=:o",
 			 "check:c", "merge:m", "zero-terminated:z", "random-sort:R", "ignore-nonprinting:i", "sort=", "parallel=", "buffer-size=", "temporary-directory="]);
 		bool gNumeric = o.Has('n'), gReverse = o.Has('r'), unique = o.Has('u'), gFold = o.Has('f'), gBlanks = o.Has('b'),
-		     gVersion = o.Has('V'), gHuman = o.Has('h'), gDict = o.Has('d'), check = o.Has('c'), random = o.Has('R');
+		     gVersion = o.Has('V'), gHuman = o.Has('h'), gDict = o.Has('d'), check = o.Has('c'), random = o.Has('R'), gPrint = o.Has('i');
 		if (o.GetLong("sort") is string sm) { if (sm == "numeric") gNumeric = true; else if (sm == "version") gVersion = true; else if (sm == "human-numeric") gHuman = true; else if (sm == "random") random = true; }
 		char? delim = null;
 		if (o.Get('t') is string t)
@@ -1332,11 +1333,24 @@ public sealed partial class Builtins
 			var (ef, ec, eo) = parts.Length > 1 ? ParseSpec(parts[1]) : (0, 0, "");
 			var kopts = so + eo;
 			bool any = kopts.Length > 0;
+			// a key's letters as GNU's: one it does not know is refused in its words; g, M and R, which this sort does not
+			// do in-process, hand the whole sort on, as their global forms do (bugs list 48: they were dropped, and
+			// `-k2,2g` sorted that key as text)
+			if (kopts.FirstOrDefault(c => !"bdfgiMhnRrV".Contains(c)) is char bad and not '\0')
+				{
+				Console.Error.WriteLine($"sort: stray character in field spec: invalid field specification '{kd}'");
+				return 2;
+				}
+			if (kopts.IndexOfAny(['g', 'M', 'R']) >= 0)
+				throw new UnsupportedOptionException("sort", "-k " + kd, $"sort: -k {kd}: that key modifier is not available in-process");
+			// b belongs to the position it follows: after the start it skips the field's leading blanks before the start
+			// character counts, after the end before the end character counts; every other letter is the whole key's
 			keys.Add(new SortKey(sf, sc, ef, ec,
 				any ? kopts.Contains('n') : gNumeric, any ? kopts.Contains('h') : gHuman, any ? kopts.Contains('V') : gVersion,
-				any ? kopts.Contains('r') : gReverse, any ? kopts.Contains('f') : gFold, any ? kopts.Contains('b') : gBlanks, any ? kopts.Contains('d') : gDict));
+				any ? kopts.Contains('r') : gReverse, any ? kopts.Contains('f') : gFold, any ? so.Contains('b') : gBlanks, any ? kopts.Contains('d') : gDict,
+				any ? eo.Contains('b') : gBlanks, any ? kopts.Contains('i') : gPrint));
 			}
-		if (keys.Count == 0) keys.Add(new SortKey(0, 0, 0, 0, gNumeric, gHuman, gVersion, gReverse, gFold, gBlanks, gDict));
+		if (keys.Count == 0) keys.Add(new SortKey(0, 0, 0, 0, gNumeric, gHuman, gVersion, gReverse, gFold, gBlanks, gDict, gBlanks, gPrint));
 
 		var lines = new List<string>();
 		try
@@ -1368,9 +1382,12 @@ public sealed partial class Builtins
 			return res.ToArray();
 			}
 
+		static int Blanks(string s) { int i = 0; while (i < s.Length && s[i] is ' ' or '\t') i++; return i; }
+
 		string KeyText(string line, SortKey k)
 			{
-			if (k.Start == 0) return line;
+			// the whole line as a key takes -b, -d and -i too: it was returned before them, so they did nothing (bugs list 49)
+			if (k.Start == 0) return Filtered(k.IgnoreBlanks ? line[Blanks(line)..] : line, k);
 			var fields = SplitFields(line);
 			var sb = new StringBuilder();
 			int last = k.End == 0 ? fields.Length : Math.Min(k.End, fields.Length);
@@ -1378,14 +1395,23 @@ public sealed partial class Builtins
 				{
 				if (fi - 1 >= fields.Length) break;
 				var fs = fields[fi - 1];
-				if (fi == k.Start && k.StartChar > 1) fs = k.StartChar - 1 < fs.Length ? fs[(k.StartChar - 1)..] : "";
-				if (fi == k.End && k.EndChar > 0) fs = fs.Length > k.EndChar ? fs[..k.EndChar] : fs;
+				// both positions count from the field as it is (the end was counted from the start's cut, so `-k2.2,2.4`
+				// took four characters), each after its own leading blanks under b
+				int from = 0, to = fs.Length;
+				if (fi == k.Start) from = Math.Min(fs.Length, (k.IgnoreBlanks ? Blanks(fs) : 0) + Math.Max(0, k.StartChar - 1));
+				if (fi == k.End && k.EndChar > 0) to = Math.Min(fs.Length, (k.EndBlanks ? Blanks(fs) : 0) + k.EndChar);
+				fs = to > from ? fs[from..to] : "";
 				if (fi > k.Start && delim is char d2) sb.Append(d2);
 				sb.Append(fs);
 				}
-			var text = sb.ToString();
-			if (k.IgnoreBlanks) text = text.TrimStart(' ', '\t');
+			return Filtered(sb.ToString(), k);
+			}
+
+		// -d: blanks, letters and digits only; -i: printable characters only (GNU's C-locale isprint: none of the controls)
+		static string Filtered(string text, SortKey k)
+			{
 			if (k.Dictionary) text = new string(text.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '\t').ToArray());
+			if (k.Printable) text = new string(text.Where(c => !char.IsControl(c)).ToArray());
 			return text;
 			}
 

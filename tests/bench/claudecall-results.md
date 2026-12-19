@@ -277,3 +277,42 @@ process exit (after the mark)            3.86       3.81       3.89       4.24  
 whole call (switch on)                  14.27      14.37      14.87      23.00      28.68      14.20
 criterion: exit <= 10%            UNACCOUNTEDUNACCOUNTEDUNACCOUNTEDUNACCOUNTEDUNACCOUNTEDUNACCOUNTED
 ```
+
+## 2026-12-10 06:53 claudecall.sh
+
+```
+date     : 2026-12-10 06:53:17
+C#Bash   : F:/Koliada/Tools/bash/dist/Bash.exe   [dist (deployed)]
+           C#Bash build 1.0.0+hg.6cb6c63f60a9 1151
+method   : Claude Code's -c wrapper with the snapshot fixture, launched by tools/benchtimer from the repo root;
+           each row the median of 5 samples of 20 launches (mean per launch), builds in alternating rounds
+
+call           C#Bash
+------------------------------------------
+bare             9.0ms
+true             9.7ms
+ls              11.6ms
+cat-head        10.0ms
+grep-rn         24.3ms
+git-status      39.5ms
+cd-pwd           9.1ms
+
+anatomy (ms, mean of 20 launches with BASH_TIMING_LOG set):
+segment                                  true         ls   cat-head    grep-rn git-status     cd-pwd
+---------------------------------------------------------------------------------------------
+runtime start (creation to Main)         5.27       6.17       5.97       6.97       6.02       4.84
+console set-up                           0.55       0.62       0.63       0.69       0.64       0.58
+evaluator (environment, PATH)            0.40       0.45       0.45       0.50       0.44       0.41
+options, startup files                   0.19       0.21       0.21       0.22       0.20       0.18
+parse the call, reach source             0.20       0.22       0.22       0.23       0.21       0.21
+snapshot (source)                        0.86       0.88       0.88       0.95       0.91       0.87
+wrapper builtins                         0.01       0.02       0.02       0.02       0.02       0.01
+the command (eval)                       0.00       0.14       0.37      11.50      28.36       0.04
+  of which external programs             0.00       0.00       0.00       0.00      28.09       0.00
+cwd write-back (pwd -P >|)               0.59       0.63       0.63       0.74       0.70       0.59
+exit handler                             0.00       0.00       0.00       0.00       0.00       0.00
+= the exit mark                          8.09       9.34       9.37      21.81      37.51       7.75
+process exit (after the mark)            3.93       4.16       4.33       5.89       3.40       3.59
+whole call (switch on)                  12.02      13.50      13.70      27.70      40.90      11.34
+criterion: exit <= 10%            UNACCOUNTEDUNACCOUNTEDUNACCOUNTEDUNACCOUNTED        metUNACCOUNTED
+```

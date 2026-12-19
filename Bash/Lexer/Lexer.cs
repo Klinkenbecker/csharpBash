@@ -278,8 +278,10 @@ public sealed class Lexer
 
 			case '(':
 				// "((" opens an arithmetic command: capture the raw interior up to the
-				// matching "))" (balancing parentheses, skipping quoted text).
-				if (Peek() == '(')
+				// matching "))" (balancing parentheses, skipping quoted text). Not inside an unquoted `$(( ))`,
+				// where it is two parentheses: `c=$(( ((c << 1) | (c >> 15)) & 0xFFFF ))` was cut at the inner `))`
+				// and the rest of the script read as the expression (bugs list 52, 2026-12-19).
+				if (Peek() == '(' && _arithParens == 0)
 					{
 					int save = _pos, saveLine = _line, saveCol = _col;
 					Advance();

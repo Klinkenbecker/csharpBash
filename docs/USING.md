@@ -79,6 +79,12 @@ A `set` in `claude.bat` reaches Claude Code and what it starts, nothing else, so
   C#Bash copes with a Windows program's CRLF (a line tool reads it as the line end, `$( )` drops a trailing one),
   but text that keeps its CRs is text every later step has to cope with. A log, a script, a data file you write
   yourself: LF.
+- **One hidden console per session.** Claude Code starts its shell with no console. The first call of a session starts
+  a second `Bash.exe` (`Bash.exe --keeper ...` in Task Manager), which holds a hidden console set to UTF-8 (code page
+  65001) until Claude Code exits; every call attaches to it, so the programs it runs write UTF-8, open no window, and
+  start without making a console of their own. If a program changes that console's code page (`chcp 437`), the next
+  program finds it, sets it back and says so on stderr: `C#Bash: the console's code page was 437, set back to 65001`.
+  A program that sets the code page for itself, as a script may with `chcp`, should set it back when it is done.
 - **There is no terminal.** `/dev/tty` reports "No such device or address" and a program that would prompt on one fails instead of hanging; give tools their input on stdin or their non-interactive flags.
 - **After installing a tool**, run `hash -r`.
 - **Reproduce from a script file, not through PowerShell.** Windows PowerShell 5.1 strips the inner double quotes when it hands `-c 'echo "x (y) z"'` to a native executable, so the shell receives `echo x (y) z` — and then correctly reports a syntax error. A report observed only through `& Bash.exe -c "..."` from PowerShell measures PowerShell's quoting, not the shell (2026-09-05, one full false report).

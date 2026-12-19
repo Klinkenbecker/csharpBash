@@ -11,7 +11,16 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-None.
+- **awk drops a CRLF record's CR from `$0`** (reported 2026-12-19, build 1191): `printf 'x\r\n' | awk '{ print length($0) }'`
+  gives 1 (gawk: 2), and `printf "%s\n", $0` or `b = b $0 "\n"` write the line with LF only; a bare `print` keeps the CR.
+  Being decided: how far awk's CRLF handling should go for `$0`. Until then: put the CR back afterwards where a CRLF
+  file is written (the reporter's way: sed over the lines written).
+- **Ctrl+C may not stop a loop running a Windows console program inside `$( )`** (reported 2026-12-19, build 1158, in
+  a console): a `while` loop whose body ran `out=$(prog 2>&1)` on an older console program went on after Ctrl+C;
+  the same loop with only `sleep 1` stopped. Not seen with `ping`, nor with programs that catch or ignore Ctrl+C
+  (build 1189: the loop stops at once). Being checked: a program that switches the console's input to raw mode and
+  leaves it so, after which a typed Ctrl+C is a keypress and no program in that console sees it as Ctrl+C. Until
+  then: give the program `< /dev/null` when it needs no input, or close the window.
 
 ## Requested, not built yet
 
@@ -26,6 +35,34 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   a full jq through the fallback chain.
 - **`coproc`** (asked for once, 2026-11-22): a two-way pipe to a child. It parses, and running it says it is not
   available (KNOWN_LIMITATIONS, "Not available").
+- **`sort -g` and `-M` in-process** (asked for once, 2026-12-10), with their per-key forms (`-k2,2g`): today they go to
+  the next `sort` on the fallback chain, which on a PATH holding an old Windows build of sort writes CRLF lines and
+  checks less (it takes `-gM`). Until then: pipe through `tr -d '\r'`, or sort with awk.
+
+## Fixed in build 1191 (first released as hg-1197), since hg-1153 (build 1151)
+
+- **1191:** `read -t` did not time out on a console (reported 2026-12-19): `read -r -t 1 -s -n 1 key` in a
+  script run in a console window waited for a key with no limit, and `-n` waited for Enter. With -t or -n a console is now
+  read key by key, as bash reads a terminal: -t gives up with 142 and keeps what was typed, -n takes its keys at once,
+  -s does not echo them.
+
+- **1184:** `$(( ))` unquoted ended at an inner `))` (reported 2026-12-19): `c=$(( ((c << 1) | (c >> 15)) &
+  0xFFFF ))` was cut there and the rest of the script read as the expression ("syntax error", or "unexpected end of
+  file"). Inside `$(( ))`, `((` is now two parentheses, as in bash.
+
+- **1180:** `read -t` did not time out on a pipe (reported 2026-12-19): `sleep 4 | (read -t 1 k; echo $?)`
+  waited until the writer ended and returned 1. It now gives up at the timeout with 142, as bash does, keeps what it
+  read so far, and loses nothing a later read wants; `-t 0` reads nothing and says whether input is waiting; a timeout
+  bash does not accept is refused in its words. A console is not timed yet, and `<( )` is a file that is complete
+  before `read` starts (KNOWN_LIMITATIONS).
+
+- **1158:** `sort` dropped a key's `g`, `M`, `i` or `R` (found 2026-12-10): `sort -t "$t" -k2,2g` sorted field 2 as text.
+  A key's letters now follow GNU's: `g`, `M` and `R` hand the sort on (as `-g`, `-M` do), `i` is done here; `b` belongs
+  to the position it follows (`-k2,2b` no longer skips the start's blanks); a start and an end in one field both count
+  from the field (`-k2.2,2.4` took four characters); a letter GNU does not know is refused in its words (status 2).
+
+- **1158:** `sort -b`, `-d` and `-i` did nothing without `-k` (found 2026-12-10): the whole line was compared as it was.
+  They now apply to it, as in GNU.
 
 ## Fixed in build 1151 (first released as hg-1153), since hg-1140 (build 1129)
 

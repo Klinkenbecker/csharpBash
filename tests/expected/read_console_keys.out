@@ -1,0 +1,5 @@
+none: rc=142 [] about 1 s
+key: rc=0 [x] quick
+line: rc=0 [ab] quick
+partial: rc=142 [ab] about 1 s
+raw: rc=0 [q] quick

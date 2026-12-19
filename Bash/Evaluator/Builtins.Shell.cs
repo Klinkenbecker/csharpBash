@@ -562,8 +562,8 @@ public sealed partial class Builtins
 
 	private int Read(List<string> args)
 		{
-		bool raw = false;
-		string? arrayName = null, prompt = null;
+		bool raw = false, silent = false;
+		string? arrayName = null, prompt = null, timeoutArg = null;
 		string delim = "\n";
 		int nchars = -1, fd = 0;
 		var vars = new List<string>();
@@ -584,13 +584,14 @@ public sealed partial class Builtins
 				switch (o)
 					{
 					case 'r': raw = true; break;
-					case 's': case 'e': break;
+					case 's': silent = true; break;
+					case 'e': break;
 					case 'i': OptArg(); break;
 					case 'a': arrayName = OptArg(); break;
 					case 'd': { var d = OptArg(); delim = d is null || d.Length == 0 ? "\0" : d[..1]; break; }
 					case 'n': case 'N': { var v = OptArg(); nchars = int.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var nn) ? nn : 0; break; }
 					case 'p': prompt = OptArg(); break;
-					case 't': OptArg(); break;     // timeouts: accepted, not enforced on redirected input
+					case 't': timeoutArg = OptArg() ?? ""; break;
 					case 'u': { var v = OptArg(); int.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out fd); break; }
 					default: return BadOption($"-{o}");
 					}
@@ -610,12 +611,44 @@ public sealed partial class Builtins
 			input = LfReader.ForDescriptor(s);
 			}
 
+		// -t: bash's timeout on a pipe, a file, a process substitution or a console (a here-document is always ready). Before
+		// each character that is not read ahead already, a wait to the deadline; when it passes, what was read is assigned as
+		// usual and the status is 142 (128 + SIGALRM). -t 0 reads nothing: 0 when input is waiting.
+		LfReader? timed = null;
+		WaitHandle[] interrupts = [];
+		long deadline = 0;
+		bool timedOut = false;
+		// the shell's own stdin a console: with -t or -n read key by key (ReadKeys), as bash reads a terminal for them
+		bool console = fd == 0 && ConsoleMux.InSlot is null && !Console.IsInputRedirected;
+		if (timeoutArg is not null)
+			{
+			if (!double.TryParse(timeoutArg, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var secs))
+				{ Console.Error.WriteLine($"{Err}read: {timeoutArg}: invalid timeout specification"); return 1; }
+			timed = (fd > 2 ? input : ConsoleMux.In) as LfReader;
+			if (timed is not null) interrupts = _eval.InterruptHandles();
+			if (secs == 0) return console ? (Console.KeyAvailable ? 0 : 1) : timed is null || timed.Available() ? 0 : 1;
+			deadline = Environment.TickCount64 + (long)Math.Ceiling(secs * 1000);
+			}
+		bool keys = console && (timeoutArg is not null || nchars >= 0);
+		bool Ready()
+			{
+			if (timed is null) return true;
+			while (true)
+				{
+				if (timed.WaitReadable((int)Math.Clamp(deadline - Environment.TickCount64, 0, int.MaxValue), interrupts)) return true;
+				_eval.CheckInterrupt();   // throws, or ran the INT trap: wait on, as sleep does
+				if (deadline - Environment.TickCount64 <= 0) { timedOut = true; return false; }
+				}
+			}
+
 		var sb = new StringBuilder();
 		bool eof = false;
-		if (nchars >= 0)
+		if (keys) timedOut = !ReadKeys(sb, nchars, delim[0], raw, silent, deadline);
+		else if (nchars >= 0)
 			{
 			for (int c = 0; c < nchars; c++)
 				{
+				if (!Ready()) break;
 				int ch = input.Read();
 				if (ch < 0) { eof = true; break; }
 				sb.Append((char)ch);
@@ -625,11 +658,13 @@ public sealed partial class Builtins
 			{
 			while (true)
 				{
+				if (!Ready()) break;
 				int ch = input.Read();
 				if (ch < 0) { eof = true; break; }
 				char c = (char)ch;
 				if (!raw && c == '\\')
 					{
+					if (!Ready()) break;
 					int nx = input.Read();
 					if (nx < 0) { eof = true; break; }
 					if ((char)nx == '\n') continue;            // line continuation
@@ -644,7 +679,7 @@ public sealed partial class Builtins
 		// a Windows program's CRLF: the CR ends the line with the LF, it is not the last field's text (DECISIONS
 		// 2026-11-05 "RULED: … CRLF"; this supersedes 2026-10-03's "a CR before the LF is data" here). Only a line an LF
 		// ended: a CR at the very end of the input, with no LF, stays data.
-		if (!eof && delim == "\n") line = ShellEncoding.CrlfBody(line);
+		if (!eof && !timedOut && delim == "\n") line = ShellEncoding.CrlfBody(line);
 
 		var ifs = _env.IsSet("IFS") ? _env.Get("IFS") : " \t\n";
 		if (arrayName is not null)
@@ -659,7 +694,47 @@ public sealed partial class Builtins
 			for (int v = 0; v < vars.Count; v++)
 				AssignVar(vars[v], v < parts.Count ? Unmark(parts[v]) : "");
 			}
-		return eof ? 1 : 0;
+		return timedOut ? 142 : eof ? 1 : 0;
+		}
+
+	/// <summary>`read` from a console with -t or -n: key by key, as bash reads a terminal for them, so -n takes a key
+	/// without Enter and -t gives up between keys. Waits on the console's input handle (and the shell's interrupts) to
+	/// <paramref name="deadline"/> (0: none); Console.KeyAvailable drops the events that are not keys. Echoes what is typed
+	/// unless -s; Backspace edits a line (no -n). False when the deadline passed.</summary>
+	private bool ReadKeys(StringBuilder sb, int nchars, char delim, bool raw, bool silent, long deadline)
+		{
+		using var input = new ManualResetEvent(false) { SafeWaitHandle = new Microsoft.Win32.SafeHandles.SafeWaitHandle(ChildLauncher.StdHandle(0), ownsHandle: false) };
+		WaitHandle[] waits = [input, .. _eval.InterruptHandles()];
+		var echo = silent ? null : !Console.IsErrorRedirected ? Console.Error : !Console.IsOutputRedirected ? Console.Out : null;
+		int count = 0;
+		bool escaped = false;
+		while (nchars < 0 || count < nchars)
+			{
+			while (!Console.KeyAvailable)
+				{
+				int ms = deadline == 0 ? System.Threading.Timeout.Infinite : (int)Math.Clamp(deadline - Environment.TickCount64, 0, int.MaxValue);
+				if (ms == 0) return false;
+				WaitHandle.WaitAny(waits, ms);
+				_eval.CheckInterrupt();   // throws, or ran the INT trap: read on
+				}
+			char c = Console.ReadKey(intercept: true).KeyChar;
+			if (c == '\r') c = '\n';
+			if (c == '\0') continue;   // a key with no character (an arrow, Shift)
+			if (c == '\b' && nchars < 0)
+				{
+				if (count > 0) { sb.Length--; if (sb.Length > 0 && sb[^1] == EscMark) sb.Length--; count--; echo?.Write("\b \b"); }
+				continue;
+				}
+			if (!raw && !escaped && c == '\\') { escaped = true; continue; }
+			if (c == delim && !escaped) { if (c == '\n') echo?.Write('\n'); break; }
+			echo?.Write(c);
+			if (escaped) sb.Append(EscMark);
+			sb.Append(c);
+			escaped = false;
+			count++;
+			}
+		echo?.Flush();
+		return true;
 		}
 
 	private int Mapfile(List<string> args)

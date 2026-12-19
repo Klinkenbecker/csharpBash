@@ -8,6 +8,7 @@ using Bash.IO;
 // page, NOT UTF-8 as this comment used to assume: `echo 'é — ✓'` reached Claude Code as "� � ?"
 // (measured 2026-10-05; DECISIONS). So without a console, stdout and stderr get UTF-8 writers of
 // our own, before ConsoleMux captures them as the real streams.
+if (args.Length > 0 && args[0] == Keeper.Option) return Keeper.Run(args);   // the session's keeper (Keeper.cs): before anything else
 Timing.Begin();              // the performance review's timing switch: nothing unless BASH_TIMING_LOG is set
 ShellCulture.Pin();          // numbers and dates as bash's C locale, whatever the user's culture (U+2212 minus, 2026-10-18)
 bool consoleUtf8 = true;

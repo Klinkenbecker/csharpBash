@@ -12,11 +12,55 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1154 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1198 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1197 | 2026-12-19 | KNOWN_ISSUES heading: build 1191 first released as hg-1197 (the publish's tip) |
+| 1196 | 2026-12-19 | RECORD: the publish of hg 1195 stopped at the push (GitHub token refused, 401); resume note |
+| 1195 | 2026-12-19 | doc review for the publish of build 1191: README table and figures, PERFORMANCE, perf-history, case counts, KNOWN_ISSUES heading; the awk CR report logged |
+| 1194 | 2026-12-19 | RULED: the code-page warning stays as built (no tool name; revisit if a problem); GO: publish 1191, then bugs list 51 with him |
+| 1193 | 2026-12-19 | resume note: DEPLOYED 1191; the publish waits on the two drafts |
+| 1192 | 2026-12-19 | RECORD: DEPLOYED 1191 (console read -t), reporter told; publish waits on his word on the two drafts |
+| 1191 | 2026-12-19 | BUG FIXED: read -t/-n on a console reads key by key (142 on timeout, -n without Enter, -s silent); case read_console_keys; tools/launch --console-stdin, --keys, Ctrl+C not ignored; bugs list 51 not reproduced on 1189 |
+| 1190 | 2026-12-19 | RECORD: DEPLOYED 1189 (the session's keeper live); resume note |
+| 1189 | 2026-12-19 | FIX: the keeper starts in the system folder, not the starting call's (it held that folder open: three detached cases failed); keeper_console checks it |
+| 1188 | 2026-12-19 | BUILT: the session's keeper (his rulings): one hidden console per parent (claude.exe), 65001, shared by its console-less calls; code page checked before each program; tools/launch --repeat; case keeper_console |
+| 1187 | 2026-12-19 | RULED (his yes): the session's first Bash call starts the keeper, tied to claude.exe; no claude.cmd change |
+| 1186 | 2026-12-19 | resume note: the keeper ruled; stopped on the discovery fork; DEPLOYED 1184 |
+| 1185 | 2026-12-19 | RECORD: DEPLOYED 1184 (bugs list 52), reporter told; the keeper build stopped on a fork: claude.cmd runs in the terminal's own cmd, so a keeper tied to it outlives the session |
+| 1184 | 2026-12-19 | BUG FIXED (bugs list 52): (( inside an unquoted $(( )) is two parentheses (was an arithmetic command cut at the inner )); case arith_nested_parens_gnu; RULED: the keeper replaces detached starts (his words) |
+| 1183 | 2026-12-19 | RECORD: the keeper spikes 1-8 (cached console per session): first git 3.5 ms (detached 3.3, 1180 14.2), UTF-8, no window, keeper death harmless; Claude recommends it replace detached starts, awaiting his ruling |
+| 1182 | 2026-12-19 | DISCUSSION + GO (spikes only): a cached console per session, kept by a keeper; the spec he concurred; spikes 1-7 listed; detached ruling stands until they return |
+| 1181 | 2026-12-19 | RECORD: DEPLOYED 1180 (read -t on a pipe), reporter told; suite on patch v2: a code-page regression (detached: .NET loses U+2500, cmd CP437) stops the work for his word; Sandbox hangs the detached suite under 1158 too |
+| 1180 | 2026-12-19 | BUG FIXED (bugs list 50): read -t times out on a pipe (142, partial input kept, nothing lost; -t 0 asks without reading); case read_timeout_pipe_gnu; bugs list 51 logged |
+| 1179 | 2026-12-19 | RECORD: patch v2 in Windows Sandbox (his yes): cmd /c, .bat, .cmd silent, one hidden console each; no window from any case |
+| 1178 | 2026-12-18 | RECORD: patch v2 rerun on the exact path: Wombat's first git 3.5 ms vs 14.1; the 12-11 ~30 ms was PortableGit's git; Sandbox check ready, awaiting the clear-slot fork |
+| 1177 | 2026-12-11 | CORRECTION: Wombat does not create a console (its source has no such call); the v2 run was flawed (sh resolved to 1158); git slowdown unexplained |
+| 1176 | 2026-12-11 | records: v2 measured on his examples: no windows, but git slower (Wombat makes its own console when started without one); owed to the Wombat session |
+| 1175 | 2026-12-11 | records: steps 1-2 of the detached build coded, saved as patch v2 (tree clean); the no-window check awaits his word |
+| 1174 | 2026-12-11 | RULED (his words): detached starts stand; cmd /c runs silent (its own hidden console); our .cmd tooling becomes sh; resume note GREENLIT with the build order |
+| 1173 | 2026-12-11 | RECORD: the detached build's suite run flooded his screen with windows (his stop); cleaned up; the lesson |
+| 1172 | 2026-12-11 | CORRECTION (his "no - it is not accepted cost!!!"): windows not acceptable; the detached-start build set aside as a patch, not deployed; resume note |
+| 1171 | 2026-12-11 | GO (his "yes"): detached starts in a console-less shell; timeout's Ctrl+Break via CtrlRoutine; resume note GREENLIT |
+| 1170 | 2026-12-11 | records: Defender real-time ON in GUY-WINDOWS10 (his word): the remote-thread delivery not flagged; resume note |
+| 1169 | 2026-12-11 | records: the Ctrl+Break spike on GUY-WINDOWS10 (his run): Ctrl+Break as here; Ctrl+C reached the handler there |
+| 1168 | 2026-12-11 | records: the Ctrl+Break spike as a standalone exe (E:/Claude/.../ctrlroutine/ctrlbreak-spike.exe), its run here |
+| 1167 | 2026-12-11 | SPIKE (his "yes"): Ctrl+Break delivered to a no-console program by CreateRemoteThread at CtrlRoutine (works; Ctrl+C ignored); resume note |
+| 1166 | 2026-12-11 | resume note: the console discussion live (his questions since; nothing greenlit) |
+| 1165 | 2026-12-11 | resume note: the console design question awaiting him (per call or across calls) |
+| 1164 | 2026-12-11 | RECORD: a program from a shell that already has a console: ~6-7 ms, as DETACHED; the cost is only creating the console |
+| 1163 | 2026-12-11 | RECORD: the three no-window starts side by side on C#Bash's own path (today, CREATE_NO_WINDOW every program, DETACHED) |
+| 1162 | 2026-12-11 | RECORD: where a hidden console's ~13 ms goes (conhost's own start, measured by OS timestamps); ConPTY timed (no faster); resume note: the parallel start next |
+| 1161 | 2026-12-11 | SPIKE redone the C#Bash way (his words): a detached start on C#Bash's own launch path, console-less; ~13-14 ms off the first program; costs measured; his call |
+| 1160 | 2026-12-11 | SPIKE (his "do that now?"): external programs with no console measured: 10-11 ms faster first start, but windows return one level down and Ctrl+Break cannot reach them; today's hidden console stays |
+| 1159 | 2026-12-10 | records: DEPLOYED 1158 (sort, bugs list 48-49), the reporter told; resume note (the optimization hunt awaiting his answer) |
+| 1158 | 2026-12-10 | FIXED (bugs list 48, 49; the C Parser session's report): sort's per-key letters as GNU's (g, M, R handed on; i in-process; b per position; offsets from the field; unknown letters refused); -b, -d, -i on the whole line |
+| 1157 | 2026-12-10 | records: the hot-path review's findings, ranked (three read-only reviewers; the first-external console cost measured) |
+| 1156 | 2026-12-10 | claudecall.sh runs again (no cygpath: C#Bash only; PATH in the form today's snapshots carry); its 1151 run; the GO's steps 0-1 recorded |
+| 1155 | 2026-12-10 | GO (his "go"): a general hunt for optimizations on every hot path; the plan and its falsifier |
+| 1154 | 2026-12-09 | records: PUBLISHED hg-1153 (build 1151; release checked by tag and as latest); resume note |
 | 1153 | 2026-12-09 | doc review for the publish of build 1151 (his "publish"): README table and startup line from compare3 on 1151, counts 368, docs/PERFORMANCE, perf-history (1151), KNOWN_ISSUES heading for hg-1153 |
 | 1152 | 2026-12-08 | records: DEPLOYED 1151 (bugs list 41-47, lastpipe); a timeout lead measured (not a bug: KNOWN_LIMITATIONS says -p gives the command's own status after Ctrl+Break); resume note |
 | 1151 | 2026-12-08 | BUILT (his "1 go"): shopt -s lastpipe runs a pipeline's last stage in the shell itself in a script, as bash's |

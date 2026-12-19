@@ -61,7 +61,7 @@ public static class ConsoleMux
 		_realOut = Console.Out;
 		_realErr = Console.Error;
 		// a redirected stdin (a pipe, a file) gets LF-only lines by block scan; a console stays as is
-		_realIn  = Console.IsInputRedirected ? new LfReader(Console.OpenStandardInput()) : Console.In;
+		_realIn  = Console.IsInputRedirected ? new LfReader(Console.OpenStandardInput()) { Handle = ChildLauncher.StdHandle(0) } : Console.In;
 		if (_realIn is LfReader) AppDomain.CurrentDomain.ProcessExit += (_, _) => GiveBackStdin();
 		var mo = new MuxWriter(false);
 		var me = new MuxWriter(true);
@@ -366,6 +366,8 @@ public sealed class PipeBuffer
 
 	/// <summary>The pipe behind a read end, or null for any other stream.</summary>
 	public static PipeBuffer? Of(Stream s) => s is ReadStream r ? r.Owner : null;
+	/// <summary>For `read -t 0`: a read would return without waiting (bytes are queued, or the writer closed).</summary>
+	public bool Readable { get { lock (_lock) return _chunks.Count > 0 || _writeClosed; } }
 
 	public void CloseWrite() { lock (_lock) { _writeClosed = true; Monitor.PulseAll(_lock); } }
 	public void CloseRead()  { lock (_lock) { _readClosed = true; _chunks.Clear(); _size = 0; _readOffset = 0; Monitor.PulseAll(_lock); } }
@@ -581,7 +583,35 @@ public static class HiddenConsole
 	/// <summary>True when this shell has no console, so the next child must be started hidden
 	/// and handed to <see cref="Adopt"/>. <c>GetConsoleCP()</c> is 0 only without a console;
 	/// <c>GetConsoleWindow()</c> is NOT a test -- it is also null for a windowless console.</summary>
-	public static bool NeedsHiding => OperatingSystem.IsWindows() && GetConsoleCP() == 0;
+	public static bool NeedsHiding
+		{
+		get
+			{
+			if (!OperatingSystem.IsWindows()) return false;
+			if (GetConsoleCP() != 0) { CheckCodePage(); return false; }
+			// no console: the session's keeper (Keeper), tried once; attached, the programs inherit its console
+			lock (_lock)
+				if (!_keeperTried) { _keeperTried = true; if (Keeper.TryAttach()) { CheckCodePage(); return false; } }
+			return GetConsoleCP() == 0;
+			}
+		}
+	private static bool _keeperTried;
+
+	/// <summary>Before each program, on a hidden console (a keeper's, or one adopted from a first program): its code page
+	/// set back to 65001 if a program changed it, with a warning (DRAFT wording). A console with a window is the user's:
+	/// left as it is. ~10 us a check (measured 2026-12-19).</summary>
+	private static void CheckCodePage()
+		{
+		_hidden ??= GetConsoleWindow() == IntPtr.Zero;
+		if (_hidden != true) return;
+		uint was = GetConsoleOutputCP();
+		if (was == 65001) return;
+		SetConsoleOutputCP(65001);
+		SetConsoleCP(65001);
+		Console.Error.WriteLine($"C#Bash: the console's code page was {was}, set back to 65001");
+		}
+	private static bool? _hidden;
+	[DllImport("kernel32.dll")] private static extern uint GetConsoleOutputCP();
 
 	/// <summary>True when this shell has no console, or a windowless one: a hidden console created
 	/// for some C#Bash up the chain, whose host process sits in THAT shell's kill-on-close job. A

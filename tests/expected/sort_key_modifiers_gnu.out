@@ -1,0 +1,21 @@
+-k2,2g: b 2|a 9|a 10|a 100| 0
+-k2,2gr: a 100|a 10|a 9|b 2| 0
+-k1,1 -k2,2g: a 9|a 10|a 100|b 2| 0
+-k2,2n: b 2|a 9|a 10|a 100| 0
+-k2,2 -g: b 2|a 9|a 10|a 100| 0
+-k2.2,2.4: q abXdzz|r abcaaa|p abcdef| 0
+-k2.2,2.4: p abcdZ|q abcdA| 0
+-k2.2,2.5: q abcdA|p abcdZ| 0
+-k2.2b: r  xab|q yac|p   zbc| 0
+-k2.2: p   zbc|q yac|r  xab| 0
+-k2b,2.2b: r  xab|q yac|p   zbc| 0
+-k2,2.2b: p   zbc|r  xab|q yac| 0
+-k2,2b: p   zbc|r  xab|q yac| 0
+-b -k2,2: r  xab|q yac|p   zbc| 0
+-k2,2x: sort: stray character in field spec: invalid field specification '2,2x'| 2
+-k2x: sort: stray character in field spec: invalid field specification '2x'| 2
+-d dd.txt:  a b \n a - c \n 
+-b bb.txt:  a \n b \n 
+-bd dd.txt:  a b \n a - c \n 
+-i np.txt:  a \n 001 b \n 
+-t 	 -k2,2i npk.tsv:  x \t a \n x \t 001 b \n 

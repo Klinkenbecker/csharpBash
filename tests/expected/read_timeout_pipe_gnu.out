@@ -1,0 +1,18 @@
+1 no data: rc=142 []
+2 partial: rc=142 [ab]
+3 timed out: rc=142
+3 next read: [late]
+4 data: rc=0 [x]
+5 -t 0, nothing yet: rc=1
+6 -t 0, data waiting: rc=0
+6 then: [y]
+7 -n 1: rc=142 []
+8 bad timeout: rc=1
+9 eof: rc=1 []
+10 from a child: rc=142 []
+11 -t 0 from a child, data waiting: rc=0
+11 then: [q]
+12 a child shell's stdin: rc=142 []
+13 -t 0 on its stdin, data waiting: rc=0
+13 then: [w]
+14 -t 0 on its stdin, nothing yet: rc=1

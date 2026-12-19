@@ -7,7 +7,7 @@
 #                                               with the anatomy (the timing switch exists from rev 271)
 #   bash tests/bench/claudecall.sh --cs <exe>   another build
 #
-# A CONTRACT TOOL: it runs one way, and changing that is the architect's decision. Any bash may run it.
+# A CONTRACT TOOL: it runs one way, and changing that is the architect's decision. Run it in C#Bash.
 #   * Each case is a Claude Code Bash call made exactly as Claude Code makes one on Windows (its own command line,
 #     read 2026-10-16): <shell> -c "source <snapshot> 2>/dev/null || true && export TEMP='<temp>' TMP='<temp>' &&
 #     shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; }
@@ -15,7 +15,7 @@
 #     tools/benchtimer (CreateProcessW, the way Claude Code starts a shell) from the repository root. The row
 #     "bare" is `-c 'exit 0'`, compare3's startup row, for scale.
 #   * The snapshot is tests/bench/claudecall/snapshot.sh, a live one (2026-10-16, 4.9 KB) with the user name
-#     scrubbed; its PATH line is filled at run time with this machine's PATH in Windows form, as Claude Code's
+#     scrubbed; its PATH line is filled at run time with this machine's PATH in the MSYS colon form today's
 #     C#Bash-made snapshots have it.
 #   * C#Bash only. Git Bash was a column on the first two runs and hung in them: its `git status` blocks when this
 #     C#Bash-made snapshot is sourced with the wrapper's other parts (not with either alone, not without the
@@ -45,7 +45,8 @@ while [ $# -gt 0 ]; do
 done
 TIMER="$root/tools/benchtimer/bin/benchtimer.exe"
 [ -x "$TIMER" ] || die "the timer is not built: $TIMER (build: dotnet build tools/benchtimer -c Release -o tools/benchtimer/bin)"
-command -v cygpath >/dev/null || die "cygpath (Git for Windows' usr/bin) is not on PATH"
+# C#Bash's paths are Windows form already (F:/x): no cygpath (Git's, off PATH since 2026-10-19), as deploy.sh
+[[ $PWD == [A-Za-z]:/* ]] || die "run it in C#Bash: its paths are Windows form (this shell's PWD is $PWD)"
 
 deployed=""
 if [ $build = 1 ]; then
@@ -56,7 +57,7 @@ $dirty"
   node=$(hg id -i); rev=$(hg id -n)
   aot="$here/aot"
   echo "claudecall --build: publishing rev $rev ($node) with tools/publish-aot.cmd to $aot (log: $here/aot.log)" >&2
-  MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$(cygpath -w "$root/tools/publish-aot.cmd")" "$(cygpath -w "$aot")" > "$here/aot.log" 2>&1 \
+  MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$root/tools/publish-aot.cmd" "$aot" > "$here/aot.log" 2>&1 \
     || { tail -5 "$here/aot.log" >&2; die "the publish FAILED"; }
   "$aot/Bash.exe" --version 2>/dev/null | grep -q "hg\.$node $rev\$" || die "$aot/Bash.exe does not carry the stamp of rev $rev ($node)"
   deployed="$cs"; cs="$aot/Bash.exe"; cs_from="--build: rev $rev, NOT deployed"
@@ -66,9 +67,9 @@ fi
 # ── the inputs ─────────────────────────────────────────────────────────────────────
 tmp=$(mktemp -d) || die "mktemp failed"
 trap 'rm -rf "$tmp"' EXIT
-msys() { local w; w=$(cygpath -m "$1") || return 1; printf '/%s%s' "$(printf %s "${w:0:1}" | tr 'A-Z' 'a-z')" "${w:2}"; }
-wtemp=$(cygpath -w "$(cd "$tmp/.." && pwd)")
-if [[ $PATH == *';'* ]]; then wpath=$PATH; else wpath=$(cygpath -wp "$PATH"); fi
+msys() { local w=$1 d; [[ $w == [A-Za-z]:/* ]] || return 1; d=${w:0:1}; printf '/%s%s' "${d,,}" "${w:2}"; }
+wtemp=$(cd "$tmp/.." && pwd); wtemp=${wtemp//\//\\}   # backslashed, as Claude Code exports TEMP
+wpath=$PATH   # /c/x:/f/y, the form today's snapshots carry (a live one read 2026-12-10)
 fixture="$here/claudecall/snapshot.sh"
 grep -qx 'export PATH=@PATH@' "$fixture" || die "the fixture has no 'export PATH=@PATH@' line: $fixture"
 snapshot() {   # $1 the PATH value, $2 the file to write
@@ -128,13 +129,13 @@ echo "$table"; echo
 # ── the anatomy: where a call's time goes (C#Bash builds with the timing switch) ─────
 anat=""
 probe="$tmp/probe.log"
-BASH_TIMING_LOG=$(cygpath -m "$probe") "$cs" -c 'exit 0' >/dev/null 2>&1
+BASH_TIMING_LOG=$probe "$cs" -c 'exit 0' >/dev/null 2>&1
 if [ -s "$probe" ]; then
   : > "$tmp/anat.tsv"
     for i in "${!names[@]}"; do
       [ $i -eq 0 ] && continue
       log="$tmp/anat-$i.log"; rm -f "$log"
-      out=$(BASH_TIMING_LOG=$(cygpath -m "$log") MSYS2_ARG_CONV_EXCL='*' timeout 300 "$TIMER" $N "$cs" -c "$(wrap "$snapcs" "${cmds[$i]}")") || die "the ${names[$i]} call failed with the timing switch on"
+      out=$(BASH_TIMING_LOG=$log MSYS2_ARG_CONV_EXCL='*' timeout 300 "$TIMER" $N "$cs" -c "$(wrap "$snapcs" "${cmds[$i]}")") || die "the ${names[$i]} call failed with the timing switch on"
       whole=$(awk '{ printf "%.3f", $2 / $3 * 1000 }' <<< "$out")
       # every block after the first (benchtimer's untimed warm-up launch), averaged
       awk -v whole="$whole" -v col=$i '

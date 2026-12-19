@@ -475,12 +475,44 @@ public sealed class LfReader : TextReader
 		{
 		while (true)
 			{
-			int nb = _stream!.Read(_bytes!, 0, _bytes!.Length);
+			int nb;
+			if (_inFlight is { } t) { _inFlight = null; nb = t.GetAwaiter().GetResult(); }   // the read a timed wait left running
+			else nb = _stream!.Read(_bytes!, 0, _bytes!.Length);
 			bool eof = nb <= 0;
 			int nc = _decoder!.GetChars(_bytes, 0, eof ? 0 : nb, _buf, 0, flush: eof);
 			if (nc > 0 || eof) return nc;
 			}
 		}
+
+	/// <summary>A stream read <see cref="WaitReadable"/> started and stopped waiting for: its bytes are the next block, for
+	/// whatever reads next (nothing is lost to a `read -t` that gave up).</summary>
+	private Task<int>? _inFlight;
+
+	/// <summary>For `read -t`: true when a character can be read without waiting, or the input has ended; otherwise waits up
+	/// to <paramref name="ms"/> for one (any of <paramref name="interrupts"/> ends the wait early) and says whether it came.
+	/// The stream read it starts runs on when none came in time (<see cref="_inFlight"/>). A block that ends inside a
+	/// UTF-8 character decodes to nothing yet, so the read after a true answer may still wait for the rest of it.</summary>
+	public bool WaitReadable(int ms, WaitHandle[] interrupts)
+		{
+		if (_pos < _len || _stream is null) return true;
+		_inFlight ??= Task.Run(() => _stream.Read(_bytes!, 0, _bytes!.Length));
+		if (!_inFlight.IsCompleted && ms > 0) WaitHandle.WaitAny([((IAsyncResult)_inFlight).AsyncWaitHandle, .. interrupts], ms);
+		return _inFlight.IsCompleted;
+		}
+
+	/// <summary>For `read -t 0`: whether a read would return without waiting. A pipe is asked (a stage's in-process pipe, or a
+	/// Windows pipe: the stream's own handle, else <see cref="Handle"/>); a file or a device never makes a read wait.</summary>
+	public bool Available()
+		{
+		if (_pos < _len || _stream is null) return true;
+		if (_inFlight is not null) return _inFlight.IsCompleted;
+		if (PipeBuffer.Of(_stream) is { } pipe) return pipe.Readable;
+		IntPtr h = _stream is FileStream fs ? fs.SafeFileHandle.DangerousGetHandle() : Handle;
+		return ChildLauncher.PipeReadable(h) ?? true;
+		}
+
+	/// <summary>The Windows handle behind a stream that does not show its own (the process's stdin), for <see cref="Available"/>.</summary>
+	public IntPtr Handle { get; init; }
 
 	public override int Peek() => Fill() ? _buf[_pos] : -1;
 	public override int Read() => Fill() ? _buf[_pos++] : -1;
@@ -541,6 +573,8 @@ public sealed class LfReader : TextReader
 	/// of the same stdin that takes over from here: `{ read -r x; cat; } &lt; f` lost the rest.</summary>
 	public string TakeBuffered()
 		{
+		// a read `read -t` left running is part of what was read ahead: wait for it (the next reader would wait as long)
+		if (_inFlight is not null && _pos == _len) Fill();
 		var s = new string(_buf, _pos, _len - _pos);
 		_pos = _len;
 		// and the bytes of a character the last block cut short, which the decoder holds

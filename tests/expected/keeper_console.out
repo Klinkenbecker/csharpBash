@@ -1,0 +1,9 @@
+--- two calls from one parent
+chcp: 65001
+C#Bash: the console's code page was 437, set back to 65001
+chcp: 65001
+--- a change inside one call
+C#Bash: the console's code page was 850, set back to 65001
+echo: e294800d0a
+--- the folder the keeper was started in, removed by the next call (the keeper holds no folder)
+the first call's folder removed
