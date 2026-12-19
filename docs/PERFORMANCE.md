@@ -50,6 +50,18 @@ Read it with its limits: two runs for msys and one for each C#Bash build, times 
 
 ## Caveats
 
+**Why the `pipeline` lead dropped on 2026-12-19.** C#Bash's lead over PortableGit's bash on this row fell from 3.4× to 2.1×, though neither shell changed. C#Bash took the same time as before. PortableGit's bash was faster than ever, because the machine was unusually quiet: every other session on it had paused for the run.
+
+This row slows down under load far more for the other shells than for C#Bash. Timed that day with some of the machine's 20 cores kept busy:
+
+| busy cores | C#Bash | PortableGit's bash | WSL |
+|---|---|---|---|
+| none | 0.107 s | 0.227 s | 0.119 s |
+| 2 | 0.119 s | 0.255 s | 0.131 s |
+| 10 | 0.257 s | 0.878 s | 0.329 s |
+
+PortableGit's bash runs the row as five programs connected by pipes, all competing for the CPU; C#Bash runs it inside one process. Earlier tables were measured while other work was running, which widened the gap. On a quiet machine the lead on this row is about 2×. The same effect is the likeliest reason this row varied so much in earlier tables (PortableGit's bash 0.26–0.44 s, C#Bash 0.09–0.12 s): those runs did not record what else the machine was doing.
+
 **Caveats worth stating**, and they are in the harness rather than glossed. One machine, one run, no statistical treatment beyond the startup row: a single total of 100 launches moves by about ±1.5 ms from run to run on this machine, so that row is the median of five such totals, and a difference of a millisecond between two runs is still noise. WSL reaches these files over the 9P `/mnt` bridge, a real cost of using it on Windows files, and the filesystem rows are marked. A run started soon after a deploy measured the same C#Bash binary 5–20 % slower on the loop rows, twice on 2026-10-18 (a freshly written program's first launches are slower here, probably the virus scanner); the README's table is a run of rev 1191 on 2026-12-19, with PortableGit's bash started through its redirect, as Claude Code starts it. WSL's own startup moves the most between runs (96 to 146 ms in these tables), and its ratio with it. And C#Bash's startup moves with the machine's state: the same binary (rev 316) measured 14.4 ms at 08:02 and 10.6 ms at 09:21 that day while that of PortableGit's bash stayed at 15 ms, cause not found, so compare startup figures only between runs made back to back (that way rev 316 against 320: 10.6 against 9.5 ms; rev 320 against 324: 9.8 against 8.5). The `pipeline` row also writes its input to `$TMPDIR`, which for WSL is ext4 *inside* the VM and for the other two is the Windows temp directory — so that row hands WSL a filesystem advantage as well as a tool-speed one. PortableGit's bash is 4.4 where WSL's is 5.1. The times of PortableGit's bash itself move between runs (`loop_big` took 18.9 s on 2026-10-03, 15.2 s on 2026-10-16, 15.2 s at 09:15 and 18.9 s at 17:30 on 2026-10-18, 15.0 s at 04:15 and 15.5 s at 18:45 on 2026-10-19, 15.7 s on 2026-10-29, 15.6 s and 15.2 s on 2026-11-05, 19.1 s on 2026-11-15, 15.0 s on 2026-11-22, 15.1 s on 2026-11-27, 19.8 s on 2026-11-29, 19.2 s on 2026-12-02, 20.0 s on 2026-12-03, 15.2 s on 2026-12-04, 15.2 s on 2026-12-09, 19.1 s and 15.6 s on 2026-12-19, the README's table), and the "vs Git®" ratios move with them. These numbers are for the Native AOT build; the managed builds start in 68–74 ms and are about 11 % faster than AOT past roughly 1.2 M shell operations in one invocation.
 
 ## Benchmark provenance

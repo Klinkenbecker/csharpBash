@@ -17566,3 +17566,59 @@ the tip unless something is committed meanwhile).
 [CLAUDE, appended the same day] Recording the above made hg 1196 the tip, so this commit, hg 1197, renames KNOWN_ISSUES's
 heading to "first released as hg-1197", and the publish message's first line becomes "C#Bash at hg rev 1197: ...";
 nothing more is committed before the publish.
+
+## 2026-12-19 -- PUBLISHED: hg-1197 (C#Bash build 1191: the session's keeper; read -t on pipes and consoles; `((` in `$(( ))`)
+**Status:** Record. GitHub main = git c3914f1 = hg 1197; release hg-1197: csharpBash-setup.exe (build 1191 inside) and its
+.sha256, downloaded back, SHA-256 cc9d606832c7def0a226b1c372aa792ef04727bf50426eab94cd5e0a21e65590 matches; this
+machine's install upgraded by it (already 1191); console suite on dist 373/0; no extraHeader left in git config. The
+token: the 2026-09-12 file answered 401 "Bad credentials" (GitHub no longer knew it); he wrote a new fine-grained token
+to C:/Users/guy/klinkenbecker.gh-token (12:06), whose first push was refused 403 ("Permission to
+Klinkenbecker/csharpBash.git denied"; [CLAUDE] a fine-grained token needs Contents: Read and write, and the repository
+API's "push": true describes the account, not the token); after his change ("try again") it pushed. Each failed run left
+an unpushed mirror commit, moved back to staged (`git reset --soft HEAD~1`) before the next run.
+[CLAUDE] the project memory github-push-token says the token is classic and the push works on git 2.28: now a
+fine-grained token (github_pat_), the same -c extraHeader form; memory to update.
+
+## 2026-12-19 -- DIAGNOSTIC (not the benchmark): the `pipeline` row's lost advantage is Git Bash faster today, not the keeper
+**Status:** Record; his "yes" to the diagnostic. His question: *"so now the pipeline perf has _plummeted_ what do we need
+to do to fixt that?"*. [CLAUDE] the data: C#Bash's `pipeline` 0.106 (1191) sits in its own range over seven builds
+(0.093-0.119; +5 % against 1151's 0.101); Git Bash's fell to 0.217 / 0.222 in both runs today, its fastest on record
+(earlier 0.256-0.438), so "vs Git" fell 3.4x -> 2.1x. His lean, if the keeper's console helped Git Bash: *"should we report
+the 'real' cost of GIT bash or the 'optimised start' cost of GIT. I lean toward the former"* (Claude agreed, grounded in
+the published method: shells started as Claude Code starts one). Measured, Git Bash timing the row itself (`time`), six
+alternating rounds: in the keeper's console 0.176-0.204 s; in a hidden console of its own (the condition before 1189)
+0.174-0.205 s: the same. So the keeper is not the cause; Git Bash is faster on this machine today, cause unknown. Not
+run: Git Bash with NO console (Claude Code's own start), because tools/benchtimer starts its child with no console flags,
+so a console-less timer would give Git Bash a visible window (his rule: windows wait for his go). The published method
+(the timer's console inherited by every shell) is the condition of every table so far.
+
+## 2026-12-19 -- RECORD: what happened to the `pipeline` ratio: Git Bash's row is load-sensitive; today's quiet machine gave its honest unloaded time
+**Status:** Record (diagnostics, not the benchmark). His words: *"we need to know what happened before we do anything
+else. This machine is a locked down machine (no windows updates? Nobody else is doing anything except brave"*, then
+*"swigs not as big as the latest - run that row 30x alternating between GIT and WSL to help flush the caches?"* and
+"yes" to a load test. Ruled out by measurement: Windows updates (none since 2026-10-25), Git Bash's tools (its own
+/usr/bin), the keeper and the console's code page, C#Bash's build as host (1151 and 1191 host Git Bash identically:
+0.176-0.203 / 0.175-0.206 s), the input file (50,000 LF lines; recreated today 11:19). Git Bash's `coreutils` (program
+starts) is not faster today (11.5 s against 11.0), so [CLAUDE] an earlier guess, "program starts got cheaper", was wrong
+and withdrawn. 30 alternating runs: Git Bash settles at ~0.21 s, WSL ~0.11 (0.136 on 2026-12-09). Load test, medians of
+10, by busy cores (20-core machine; load = benchtimer --sieve loops): C#Bash 0.107 / 0.119 / 0.257 at 0 / 2 / 10; Git
+Bash 0.227 / 0.255 / 0.878; WSL 0.119 / 0.131 / 0.329; vs Git 2.1x / 2.1x / 3.4x. [CLAUDE] conclusion: the row's
+ratio rises with background load (five programs and their pipes compete for cores; C#Bash's in-process pipeline less
+so); earlier tables were taken with other sessions and his jobs running (IAR builds and a SmartRF loop were seen today),
+and today's run, every session holding, is the quietest on record: ~2.1x is the honest unloaded ratio. C#Bash's own
+time did not move.
+
+## 2026-12-19 -- DOCS: PERFORMANCE explains the `pipeline` lead's drop (his "go")
+**Status:** Done. His words on Claude's drafts: *"ok, now reword it for readability?"*, *"excellent - and this also explains
+the prior pipline variability!"*, then *"go"*. docs/PERFORMANCE.md gains "Why the `pipeline` lead dropped on 2026-12-19"
+before the caveats: the quiet run, the load table (0 / 2 / 10 busy cores), five programs and pipes against one process,
+~2x unloaded, and the earlier variability. [CLAUDE] worded "the likeliest reason", not "explains": the earlier runs
+recorded no load, so it is consistent with them, not shown for each. Reaches GitHub with the next publish.
+
+## 2026-12-19 -- RULED: awk's `$0` keeps a CRLF record's CR; its fields do not (his "Yes")
+**Status:** Ruled; to build after the push and bugs list 51 (his order). Asked *"Do you agree that `$0` keeps a CRLF
+record's CR while the fields do not?"* (kes-term-b8's report: `$0` lost the CR, so `printf "%s\n", $0` and `b = b $0 "\n"`
+turned CRLF lines into LF; the 2026-11-05 CRLF ruling covered fields and output, not `$0` in an expression), he answered
+*"Yes, but first push the perf update notes and then we can get back to where we were with #51?"*. Completes the
+2026-11-05 ruling: `$0` as gawk (CR kept: `length`, concatenation, printf keep it; `$0 ~ /x$/` no longer matches a CRLF
+line), `$1`..`$NF` without the CR as ruled.

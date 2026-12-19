@@ -12,11 +12,17 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1198 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1204 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1203 | 2026-12-19 | RULED (his yes): awk's $0 keeps a CRLF record's CR, its fields do not; to build after the push and bug 51 |
+| 1202 | 2026-12-19 | resume note: pipeline drop explained; open items (bug 51 hand run, the awk $0 CR question); next step 3 |
+| 1201 | 2026-12-19 | DOCS: PERFORMANCE explains the pipeline lead's drop (load sensitivity; the load table); his go |
+| 1200 | 2026-12-19 | RECORD: the pipeline ratio's drop explained: Git Bash's row is load-sensitive (2.1x quiet, 3.4x at 10 busy cores); today was the quietest run on record |
+| 1199 | 2026-12-19 | DIAGNOSTIC: the pipeline row's lost advantage is Git Bash faster today (same in the keeper's console and its own), not the keeper |
+| 1198 | 2026-12-19 | PUBLISHED: hg-1197 (build 1191); resume note |
 | 1197 | 2026-12-19 | KNOWN_ISSUES heading: build 1191 first released as hg-1197 (the publish's tip) |
 | 1196 | 2026-12-19 | RECORD: the publish of hg 1195 stopped at the push (GitHub token refused, 401); resume note |
 | 1195 | 2026-12-19 | doc review for the publish of build 1191: README table and figures, PERFORMANCE, perf-history, case counts, KNOWN_ISSUES heading; the awk CR report logged |
