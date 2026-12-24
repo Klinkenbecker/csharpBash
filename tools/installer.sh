@@ -69,6 +69,15 @@ grep -qxF "**This copy:** installed with $stamp." "$payload/KNOWN_ISSUES.md" || 
 sed "s|^\*\*This copy:\*\*.*|**This copy:** installed with $stamp.|" "$root/KNOWN_LIMITATIONS.md" > "$payload/KNOWN_LIMITATIONS.md" ||
 	die "cannot stage KNOWN_LIMITATIONS.md"
 grep -qxF "**This copy:** installed with $stamp." "$payload/KNOWN_LIMITATIONS.md" || die "KNOWN_LIMITATIONS.md has no '**This copy:**' line to name the build"
+# docs/USING.md beside them as USING.md (the architect, 2026-12-19: installed, so a session reads it locally; its section
+# for an AI assistant), stamped the same way; its links made to work there: the KNOWN files are its siblings, README and
+# the other docs pages are GitHub's
+sed -e "s|^\*\*This copy:\*\*.*|**This copy:** installed with $stamp.|" -e 's#](\.\./KNOWN_#](KNOWN_#g' \
+	-e 's#](\.\./README\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/README.md#g' \
+	-e 's#](DEVELOPING\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/docs/DEVELOPING.md#g' \
+	-e 's#](PERFORMANCE\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/docs/PERFORMANCE.md#g' \
+	"$root/docs/USING.md" > "$payload/USING.md" || die "cannot stage USING.md"
+grep -qxF "**This copy:** installed with $stamp." "$payload/USING.md" || die "docs/USING.md has no '**This copy:**' line to name the build"
 # Wombat: wombat.exe for bin, with git.exe a hard link to it; ~/.bash/etc/gitconfig (core.symlinks = false, Wombat's
 # standing ruling) and an empty gitattributes, the bytes as agreed 2026-11-11; its four user files (README.md,
 # KNOWN_ISSUES.md, KNOWN_LIMITATIONS.md, docs/USING.md) in ~/.bash/wombat, where their names do not collide with

@@ -158,6 +158,12 @@ else
 
 // ── the shell ────────────────────────────────────────────────────────────────────
 var evaluator = new Evaluator();
+// SIGINT (Ctrl+C) in a console, while a script, a command or the prompt's command runs: not the process's end wherever it lands,
+// but an interrupt that loop and command boundaries check (status 130, or the INT trap), as bash. It was the interactive
+// shell's alone, so in a script Windows ended the process mid-command and a Ctrl+C could be lost (bugs list 51). Without a
+// console no Ctrl+C can come (Claude Code's shell): nothing is registered. (During line editing the editor sets
+// TreatControlCAsInput, so Ctrl+C is delivered as a key there instead.)
+if (HiddenConsole.HasConsole) Console.CancelKeyPress += (_, e) => { e.Cancel = true; evaluator.RequestInterrupt(); };
 evaluator.ImportFunctions();   // `export -f` in a parent shell (BASH_FUNC_name%%)
 Timing.Mark("evaluator");
 bool interactive = forceInteractive || (cFlagCmd is null && scriptPath is null && !Console.IsInputRedirected);
@@ -266,10 +272,6 @@ evaluator.History = history;   // for the `history` builtin
 int commandCount = 0;
 var prompt = new PromptExpander(evaluator.Env, () => history.Count + 1, () => commandCount + 1);
 
-// SIGINT (Ctrl+C) while a command runs: don't kill the shell — request an
-// interrupt that loop/command boundaries poll. (During line editing the editor
-// sets TreatControlCAsInput, so Ctrl+C is delivered as a key there instead.)
-Console.CancelKeyPress += (_, e) => { e.Cancel = true; evaluator.RequestInterrupt(); };
 
 // a prompt as bash shows it: escapes, then $v, $( ) (bugs list 27); empty or unset is no prompt (bugs list 28)
 string Ps(string name) => evaluator.ExpandPrompt(evaluator.Env.Get(name), prompt);

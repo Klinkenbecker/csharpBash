@@ -19,7 +19,7 @@
 # Until then each deploy was done by hand from DECISIONS' notes. It runs one way:
 #   1. the tree must be clean: the deployed stamp names a revision; every earlier committed Bash/help.json table's
 #      hash must be in Builtins.Help.cs (2026-11-24);
-#   2. tools/publish-aot.cmd publishes it to dist.staging (ignored), NEVER to dist/ (the publish
+#   2. tools/publish-aot.sh publishes it to dist.staging (ignored), NEVER to dist/ (the publish
 #      empties its output directory, where the rollback copies live); the stamp must carry the node;
 #   3. staging gets sh.exe beside Bash.exe (2026-11-24: else the suite's sh was the installed build), then the suite
 #      runs on that exact binary --detached, as Claude Code starts the shell: any failure stops here. The
@@ -83,8 +83,8 @@ done
 echo "deploy: rev $rev ($node) over ${to_dist:+rev $old_rev in dist}${to_dist:+${to_home:+ and }}${to_home:+rev $home_old in ~/.bash/bin}"
 
 # 2. publish to staging
-echo "deploy: publishing with tools/publish-aot.cmd to $stage (log: $root/dist.staging.log)"
-MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$root/tools/publish-aot.cmd" "$stage" > "$root/dist.staging.log" 2>&1 \
+echo "deploy: publishing with tools/publish-aot.sh to $stage (log: $root/dist.staging.log)"
+bash "$root/tools/publish-aot.sh" "$stage" < /dev/null > "$root/dist.staging.log" 2>&1 \
   || { tail -5 "$root/dist.staging.log" >&2; die "the publish FAILED"; }
 new="$stage/Bash.exe"
 new_stamp=$("$new" --version 2>/dev/null | tail -1)
@@ -158,6 +158,12 @@ if [ -n "$to_home" ]; then
   for f in KNOWN_ISSUES.md KNOWN_LIMITATIONS.md; do
     sed "s|^\\*\\*This copy:\\*\\* .*|**This copy:** $new_stamp, deployed.|" "$root/$f" > "$home_bin/../$f" || die "could not copy $f to ~/.bash"
   done
+  # docs/USING.md beside them as USING.md, its links made to work there, as tools/installer.sh stages it
+  sed -e "s|^\\*\\*This copy:\\*\\* .*|**This copy:** $new_stamp, deployed.|" -e 's#](\.\./KNOWN_#](KNOWN_#g' \
+    -e 's#](\.\./README\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/README.md#g' \
+    -e 's#](DEVELOPING\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/docs/DEVELOPING.md#g' \
+    -e 's#](PERFORMANCE\.md#](https://github.com/Klinkenbecker/csharpBash/blob/main/docs/PERFORMANCE.md#g' \
+    "$root/docs/USING.md" > "$home_bin/../USING.md" || die "could not copy USING.md to ~/.bash"
   # only the newest rollback copy stays in the folder every session starts from; one in use stays until a later deploy
   for f in "$home_bin"/Bash.exe.rev* "$home_bin"/sh.exe.rev*; do
     [ -e "$f" ] || continue

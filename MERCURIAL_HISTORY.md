@@ -12,11 +12,37 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1204 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1230 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1229 | 2026-12-24 | docs: the doc review for the publish of build 1219: the 2026-12-23 benchmark, KNOWN_ISSUES, the pipeline row's explanation corrected; release.sh names USING.md |
+| 1228 | 2026-12-23 | RECORD: the next installer is built with InstallGen 0.6.2 from its own folder; resume block |
+| 1227 | 2026-12-23 | tests/bench/results.md: the benchmark of 1219 rerun quiet (2026-12-23): no row slower than 1191's; records |
+| 1226 | 2026-12-23 | RECORD: 1219 is not slower than 1191 (diagnostic); docs: consoles timed from 1191, USING.md in README's install lines, publish-aot.sh named; resume block |
+| 1225 | 2026-12-23 | RECORD: InstallGen before 0.6.1 can break %variable% entries in the user PATH; KNOWN_ISSUES Open |
+| 1224 | 2026-12-20 | batten-down pass 2: DEPLOYED 1219 recorded; the A/B correction; resume line number |
+| 1223 | 2026-12-20 | batten-down: the resume block rewritten as one current block; the hg-1203 push recorded; a benchmark suspect struck |
+| 1222 | 2026-12-20 | tests/bench/results.md: the benchmark run of 1219 (2026-12-20) |
+| 1221 | 2026-12-20 | RECORD: the publish of 1219 stopped at the benchmark (pipeline +32 %, coreutils +15 %); resume note |
+| 1220 | 2026-12-20 | resume note: step 3 done, DEPLOYED 1219; the publish in progress |
+| 1219 | 2026-12-20 | docs: IMPLEMENTATION and DEVELOPING name tools/publish-aot.sh |
+| 1218 | 2026-12-20 | BUILT (step 3, his go): tools/publish-aot.cmd translated to tools/publish-aot.sh; deploy, compare3, claudecall and docs moved; the .cmd removed |
+| 1217 | 2026-12-20 | RECORD: Koliada tools write LF on the console (Koliada.NET dev 1.0.6-dev-6B27C163) |
+| 1216 | 2026-12-20 | RECORD: CLAUDE.md names USING's AI-assistant section heading: keep it stable |
+| 1215 | 2026-12-20 | RECORD: the CRLF hook live; this repo's CRLF files (two expected outputs deliberately CRLF) |
+| 1214 | 2026-12-19 | resume note: CRLF pushed back at its sources; awk $0 change dropped |
+| 1213 | 2026-12-19 | RULED + DONE: CRLF pushed back at its sources (autocrlf off, top-level .editorconfig, hook requested); awk $0 change dropped, documented as a limitation |
+| 1212 | 2026-12-19 | RECORD: where CRLFs come from; .NET takes NewLine/separators from no setting (measured); resume note |
+| 1211 | 2026-12-19 | STOPPED: the awk $0 ruling as built breaks awk '/dll$/' on CRLF input; set aside as a patch, the question to him |
+| 1210 | 2026-12-19 | PLAN: implementing the awk $0 ruling (record keeps its CR; fields split without it; rebuilt record gets it back) |
+| 1209 | 2026-12-19 | resume note: DEPLOYED 1208 (USING.md installed); next awk $0 |
+| 1208 | 2026-12-19 | BUILT (his rulings): USING.md gains a section for an AI assistant and a This-copy line, and is installed in ~/.bash (installer, deploy); the start files need no change |
+| 1207 | 2026-12-19 | RECORD: DEPLOYED 1206 (bugs list 51), reporter told; resume note |
+| 1206 | 2026-12-19 | BUG FIXED (bugs list 51): Ctrl+C reaches a script as an interrupt (INT trap, 130 at the next check); the handler was the interactive shell's alone; case script_ctrl_c; tools/launch --ctrl-c |
+| 1205 | 2026-12-19 | RECORD: bugs list 51 reproduced, intermittent, in 1158 and 1191; raw-input hypothesis withdrawn; resume note |
+| 1204 | 2026-12-19 | RECORD: the awk $0 ruling checked against WSL gawk and PortableGit gawk; it stands (his yes) |
 | 1203 | 2026-12-19 | RULED (his yes): awk's $0 keeps a CRLF record's CR, its fields do not; to build after the push and bug 51 |
 | 1202 | 2026-12-19 | resume note: pipeline drop explained; open items (bug 51 hand run, the awk $0 CR question); next step 3 |
 | 1201 | 2026-12-19 | DOCS: PERFORMANCE explains the pipeline lead's drop (load sensitivity; the load table); his go |

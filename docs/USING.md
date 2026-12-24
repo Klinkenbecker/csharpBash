@@ -1,5 +1,7 @@
 # Using C#Bash
 
+**This copy:** the repository's (the installer replaces this line with the build it installs).
+
 The [README](../README.md) has the short version. This is the whole of it: getting C#Bash, making it Claude Code's
 shell, how it starts and finds commands, and how its help and its log of unsupported requests work.
 
@@ -10,8 +12,8 @@ Claude Code on Windows needs *a* `bash.exe`; it finds Git® for Windows by defau
 To skip building it: run the installer (README, "Use it with Claude Code"; from [Releases](https://github.com/Klinkenbecker/csharpBash/releases), with its `.sha256`), which puts `Bash.exe` in `%USERPROFILE%/.bash/bin`, and go to step 2. It is not code-signed, so Windows may warn about it the first time. Since 2026-11-07 a release carries only the installer; up to hg-657 it also carried `Bash.exe` on its own.
 
 1. Publish the Native AOT build somewhere the build never touches:
-   ```cmd
-   tools\publish-aot.cmd            REM -> dist\Bash.exe, ~7 MiB
+   ```bash
+   bash tools/publish-aot.sh        # -> dist/Bash.exe, ~7 MiB
    ```
    One static executable. No .NET runtime on the target, and **~8 ms startup, against ~25 ms for Git® Bash (PortableGit's bash) as Claude Code starts it** — which matters because Claude Code spawns a shell for *every* tool call. The build machine needs the supported toolchain, two free downloads: the .NET 10 SDK and the Visual Studio C++ build tools ([Developing C#Bash, "The supported toolchain"](DEVELOPING.md#the-supported-toolchain): what to install, the one-line install, the license condition). The script finds the C++ tools itself; if AOT fails, read the comment at the top of it before concluding your toolchain is missing.
 
@@ -64,6 +66,8 @@ set "TEMP=D:/claude-tmp"
 
 Each install rewrites `claude.cmd`, so the hand-off always starts the installed build; the installer never touches `claude.bat`.
 
+The start files set up nothing for the session's hidden console ([One hidden console per session](#getting-the-best-out-of-it)): the session's first call starts it, however Claude Code was started, so a `claude.bat` from an older install needs no change.
+
 A `set` in `claude.bat` reaches Claude Code and what it starts, nothing else, so it gives Claude its own temp folder while your account's `TMP` and `TEMP` stay as they are. Set both: C#Bash takes its one folder from `TMP` (see [One temp folder](#getting-the-best-out-of-it)), but Claude Code exports both `TMP` and `TEMP` into every command, so a `TEMP` left as it was would name a second folder. Set them here rather than anywhere C#Bash alone reads: Claude Code exports `TMP` and `TEMP` into every command, as far as seen the values it was started with, so it must start with the same folder.
 
 ### Getting the best out of it
@@ -92,6 +96,28 @@ A `set` in `claude.bat` reaches Claude Code and what it starts, nothing else, so
 - **Measure a call yourself** with `BASH_TIMING_LOG=<file>`: the shell appends where its time went (start, set-up, each `source`, `eval` and external program, exit) to that file when it exits. It costs about 2 ms a launch while set, nothing when not.
 
 Claude Code's per-command wrapper, its shell snapshot (`bash -c -l`), cwd tracking, heredocs, process substitution, `timeout`, and the `rg`/`pkill` shims it defines have all been verified end to end, both with PortableGit on PATH and on a PATH with no PortableGit at all.
+
+### For an AI assistant working in this shell
+
+If you are an AI model running commands through C#Bash (Claude Code's Bash tool, for one), these are the facts most often
+missed. Each is explained above or in [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md), which the installer puts beside this file.
+
+- **Know the build and its documents.** The last line of `bash --version` names the build. [KNOWN_ISSUES.md](../KNOWN_ISSUES.md)
+  (wrong answers being fixed) and KNOWN_LIMITATIONS.md (what works differently, each with the way that works) describe
+  it: read them before working around a surprise, and quote the build when you report one.
+- **One hidden console per session, UTF-8.** Programs you run write UTF-8 and open no window. A line on stderr saying
+  `C#Bash: the console's code page was N, set back to 65001` means a program you ran changed it: nothing to do.
+- **Lines end in LF.** What C#Bash writes ends lines with LF; a Windows program's CRLF is read as a line end (grep's `$`,
+  `read`, `$( )`), and a line passed through unchanged keeps it.
+  A CRLF file rewritten through awk's `$0` comes out LF: edit CRLF files with `sed`, or keep files LF.
+- **`read -t` and `read -n` work** on pipes and on a console (142 when the time runs out). `<( )` is a temporary file
+  that its command fills before the reader starts: nothing streams through it and nothing times out on it; use a pipe.
+- **Ctrl+C reaches a script as an interrupt**: `trap ... INT` runs, otherwise the script ends with 130. `timeout`
+  stops a command with Ctrl+Break; a program that treats that as its own (`ping` prints its statistics) needs `-k`.
+- **After installing a tool, run `hash -r`**: lookups are remembered across shells, so a new program in a folder early
+  on PATH stays hidden behind the one found before.
+- **Write paths with forward slashes**; a Windows program handed `/c/x` gets `C:/x`.
+- **Reproduce from a script file**, and compare with GNU bash (in WSL) where you can, before calling something a bug.
 
 ## Startup and command lookup
 
@@ -202,5 +228,5 @@ sent anywhere. `BASH_UNSERVICED_LOG` names another file; `/dev/null` turns the l
 
 Beside it, the installer puts `KNOWN_ISSUES.md`: the known issues of the build it installs (possible bugs, being
 worked on, and what was fixed since the release before), and `KNOWN_LIMITATIONS.md`: where C#Bash differs from bash by
-Windows' limits or by design, each with the way that works. Their first lines name that build; they are the repository's
+Windows' limits or by design, each with the way that works; and this guide, as `USING.md`. Their first lines name that build; they are the repository's
 [`KNOWN_ISSUES.md`](../KNOWN_ISSUES.md) and [`KNOWN_LIMITATIONS.md`](../KNOWN_LIMITATIONS.md) as of that release.

@@ -3,7 +3,7 @@
 // 2026-11-14: PowerShell removed before the next publish).
 //
 //   launch --detached|--windowless|--window [--timeout <s>] [--cwd <dir>] [--stderr nul|out] [--repeat <n>]
-//          [--console-stdin] [--keys <ms> <text>]
+//          [--console-stdin] [--keys <ms> <text>] [--ctrl-c <ms>]
 //          (--out <file> | --print) (--cmdline <line> | -- <exe> [args...])
 //
 //   --detached    DETACHED_PROCESS: no console at all, as Claude Code starts its tool shell
@@ -15,6 +15,7 @@
 // --console-stdin: the child's standard handles are its own console's (stdin is the console, as in a window); it writes
 // --out itself (pass the path to it). --keys <ms> <text>: after <ms>, types <text> into the child's console (`\n` as
 // Enter, character 3 as Ctrl+C typed: it reaches a reader as a key; Windows raises no Ctrl+C signal for typed-in input).
+// --ctrl-c <ms>: after <ms>, Ctrl+C to the child's console (the event a keypress raises; a test that needs one).
 // --repeat runs the command n times in turn from this one process (each output printed), as Claude Code starts its
 // calls: a parent that outlives each run (the session's keeper is tied to it).
 // Exit: the child's exit code (the last run's); 124 when it ran past --timeout (default 120 s) and was killed with its children.
@@ -46,6 +47,7 @@ static class Launch
 				case "--out" when i + 1 < args.Length: outFile = args[++i]; break;
 				case "--print": print = true; break;
 				case "--console-stdin": s_consoleStdin = true; break;
+				case "--ctrl-c" when i + 1 < args.Length && int.TryParse(args[i + 1], out int cms) && cms >= 0: s_ctrlCDelay = cms; i++; break;
 				case "--keys" when i + 2 < args.Length && int.TryParse(args[i + 1], out int ms) && ms >= 0: s_keysDelay = ms; s_keys = args[i + 2]; i += 2; break;
 				case "--repeat" when i + 1 < args.Length && int.TryParse(args[i + 1], out int n) && n > 0: repeat = n; i++; break;
 				case "--stderr" when i + 1 < args.Length && args[i + 1] is "nul" or "out": stderrOut = args[++i] == "out"; break;
@@ -91,7 +93,7 @@ static class Launch
 	static int Usage(string why)
 		{
 		Console.Error.WriteLine("launch: " + why);
-		Console.Error.WriteLine("usage: launch --detached|--windowless|--window [--timeout <s>] [--cwd <dir>] [--stderr nul|out] [--repeat <n>] [--console-stdin] [--keys <ms> <text>] (--out <file> | --print) (--cmdline <line> | -- <exe> [args...])");
+		Console.Error.WriteLine("usage: launch --detached|--windowless|--window [--timeout <s>] [--cwd <dir>] [--stderr nul|out] [--repeat <n>] [--console-stdin] [--keys <ms> <text>] [--ctrl-c <ms>] (--out <file> | --print) (--cmdline <line> | -- <exe> [args...])");
 		return 2;
 		}
 
@@ -134,6 +136,7 @@ static class Launch
 		CloseHandle(nul); CloseHandle(outH);
 		if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error());
 		if (s_keys is not null && WaitForSingleObject(pi.hProcess, (uint)s_keysDelay) != 0) TypeKeys((uint)pi.dwProcessId, s_keys);
+		if (s_ctrlCDelay >= 0 && WaitForSingleObject(pi.hProcess, (uint)s_ctrlCDelay) != 0) SendCtrlC((uint)pi.dwProcessId);
 		timedOut = WaitForSingleObject(pi.hProcess, timeoutMs) != 0;
 		if (timedOut)
 			{
@@ -145,7 +148,19 @@ static class Launch
 		return (int)code;
 		}
 
-	static bool s_consoleStdin; static string s_keys; static int s_keysDelay;
+	static bool s_consoleStdin; static string s_keys; static int s_keysDelay; static int s_ctrlCDelay = -1;
+
+	/// <summary>--ctrl-c: Ctrl+C to every process on the console of process <paramref name="pid"/>, the event a keypress there
+	/// raises (GenerateConsoleCtrlEvent on that console; this process ignores it meanwhile).</summary>
+	static void SendCtrlC(uint pid)
+		{
+		FreeConsole();
+		if (!AttachConsole(pid)) { Console.Error.WriteLine("launch: --ctrl-c: cannot attach to the console of " + pid); return; }
+		SetConsoleCtrlHandler(IntPtr.Zero, true);
+		GenerateConsoleCtrlEvent(0, 0);
+		FreeConsole();
+		}
+	[DllImport("kernel32.dll")] static extern bool GenerateConsoleCtrlEvent(uint ev, uint group);
 
 	/// <summary>--keys: types <paramref name="text"/> into the console of process <paramref name="pid"/> (a key down and up per
 	/// character, `\n` as Enter), as a person at that console would.</summary>

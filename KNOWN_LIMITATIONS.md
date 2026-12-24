@@ -79,6 +79,11 @@ https://github.com/Klinkenbecker/csharpBash/blob/main/KNOWN_LIMITATIONS.md.
 - **`$( )` drops a trailing CRLF** as it drops a trailing newline, where bash keeps the CR: `v=$(windows-program)` gets
   a clean value, and text captured from a CRLF file loses its last CR (an inner CRLF stays). Better: write files with
   LF line ends. For the exact bytes of CRLF text, `x=$(cmd; echo .); x=${x%.}` (the same in bash).
+- **awk drops a CRLF line's CR from `$0`**, as from its fields, where gawk keeps it in both: `printf 'x\r\n' | awk '{ print
+  length($0) }'` gives 1, and a CRLF file rewritten through `$0` (`printf "%s\n", $0`, `s = s $0 "\n"`) comes out with
+  LF lines; a bare `print` and an edited record (`$2 = "z"; print`) keep the CRLF, and `/dll$/` matches a Windows
+  program's CRLF output. Better: keep files LF; to edit a CRLF file in place, use `sed`, which keeps each line's end; or
+  end awk's lines with `"\r\n"` yourself where a file must stay CRLF (a `.cmd`, a `.bat`).
 - **There is no `cygpath`, and none is needed**: C#Bash's paths are already Windows-rooted with forward slashes (`$PWD`
   is `C:/x`), which every .NET tool reads. Use a path as it is; for an absolute one write `"$PWD/x"`, or `realpath -m x`;
   a Windows program handed `/c/x` gets `C:/x`.

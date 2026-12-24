@@ -1,0 +1,4 @@
+INT trap ran
+trap.sh: rc=3
+plain.sh: rc=130
+loop.sh: 5 of 5 stopped with 130

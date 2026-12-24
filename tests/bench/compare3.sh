@@ -27,7 +27,7 @@
 #     a shell being compared, so the table says how fast the machine was while it ran;
 #   * every run prints its build stamp, date and method and appends its table to results.md here.
 # The options choose WHICH build, never how it is timed: --build (2026-10-12) publishes the committed
-# tree with tools/publish-aot.cmd into tests/bench/aot (a dirty tree is refused; the stamp must name the
+# tree with tools/publish-aot.sh into tests/bench/aot (a dirty tree is refused; the stamp must name the
 # revision) and times it against dist/Bash.exe in alternating rounds, adding "deployed" and "change"
 # columns; --cs times a build someone already has. A build made by hand into a scratch directory is
 # not the benchmark. Changing the method is an explicit decision recorded in DECISIONS.md, never an
@@ -90,7 +90,7 @@ done
 # ── --build: the committed working tree, published as shipped, timed against the deployed build ──
 # (2026-10-12, the architect: "repetitive tools here need to be contracts, period"). The build under
 # test was made by hand before, into scratch directories; now it is made here, one way: the tree must
-# be clean (the stamp names a revision), tools/publish-aot.cmd publishes it to tests/bench/aot (ignored),
+# be clean (the stamp names a revision), tools/publish-aot.sh publishes it to tests/bench/aot (ignored),
 # and its stamp must carry the tree's node. Each C#Bash row then times the build and the deployed
 # build in alternating rounds, so drift on the machine falls on both alike (Git Bash moved 1-2% between
 # two back-to-back runs on 2026-10-12, as large as the differences being read).
@@ -101,8 +101,8 @@ if [ $build = 1 ]; then
   [ -z "$dirty" ] || { printf 'compare3 --build: the working tree has uncommitted changes; commit first (the stamp must name a revision):\n%s\n' "$dirty" >&2; exit 2; }
   node=$(cd "$root" && hg id -i); rev=$(cd "$root" && hg id -n)
   aot="$here/aot"
-  echo "compare3 --build: publishing rev $rev ($node) with tools/publish-aot.cmd to $aot (log: $here/aot.log)" >&2
-  MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$(cygpath -w "$root/tools/publish-aot.cmd")" "$(cygpath -w "$aot")" > "$here/aot.log" 2>&1 \
+  echo "compare3 --build: publishing rev $rev ($node) with tools/publish-aot.sh to $aot (log: $here/aot.log)" >&2
+  bash "$root/tools/publish-aot.sh" "$(cygpath -m "$aot")" < /dev/null > "$here/aot.log" 2>&1 \
     || { echo "compare3 --build: the publish FAILED; the end of $here/aot.log:" >&2; tail -5 "$here/aot.log" >&2; exit 2; }
   "$aot/Bash.exe" --version 2>/dev/null | grep -q "hg\.$node $rev\$" \
     || { echo "compare3 --build: $aot/Bash.exe does not carry the stamp of rev $rev ($node)" >&2; exit 2; }

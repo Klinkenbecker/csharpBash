@@ -11,16 +11,7 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-- **awk drops a CRLF record's CR from `$0`** (reported 2026-12-19, build 1191): `printf 'x\r\n' | awk '{ print length($0) }'`
-  gives 1 (gawk: 2), and `printf "%s\n", $0` or `b = b $0 "\n"` write the line with LF only; a bare `print` keeps the CR.
-  Being decided: how far awk's CRLF handling should go for `$0`. Until then: put the CR back afterwards where a CRLF
-  file is written (the reporter's way: sed over the lines written).
-- **Ctrl+C may not stop a loop running a Windows console program inside `$( )`** (reported 2026-12-19, build 1158, in
-  a console): a `while` loop whose body ran `out=$(prog 2>&1)` on an older console program went on after Ctrl+C;
-  the same loop with only `sleep 1` stopped. Not seen with `ping`, nor with programs that catch or ignore Ctrl+C
-  (build 1189: the loop stops at once). Being checked: a program that switches the console's input to raw mode and
-  leaves it so, after which a typed Ctrl+C is a keypress and no program in that console sees it as Ctrl+C. Until
-  then: give the program `< /dev/null` when it needs no input, or close the window.
+None.
 
 ## Requested, not built yet
 
@@ -39,6 +30,19 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   the next `sort` on the fallback chain, which on a PATH holding an old Windows build of sort writes CRLF lines and
   checks less (it takes `-gM`). Until then: pipe through `tr -d '\r'`, or sort with awk.
 
+## Fixed in build 1219 (first released as hg-1229), since hg-1197 (build 1191)
+
+- **The installer, answering yes to `Add ... to your PATH?`** (found 2026-12-23; the default answer is no): if your user
+  PATH held entries with `%variables%` (such as `%USERPROFILE%/bin`), it was written back in a form Windows does not
+  expand, so those entries stopped working; a PATH that could not be read would have been replaced. Every installer up
+  to hg-1197 has this. The new one keeps the form, but does not repair a PATH already changed: open Path in Windows'
+  "Edit environment variables for your account" and replace each `%variable%` in it with the folder it stands for.
+
+- **1206:** Ctrl+C in a console did not reach a script as an interrupt (reported 2026-12-19): Windows ended
+  the shell wherever the Ctrl+C landed, so `trap ... INT` never ran in a script, and a loop running a program inside
+  `$( )` could go on after Ctrl+C (about 1 run in 12). A script now gets Ctrl+C as the interactive shell does: the
+  INT trap runs, or the script stops at its next check with 130, as bash.
+
 ## Fixed in build 1191 (first released as hg-1197), since hg-1153 (build 1151)
 
 - **1191:** `read -t` did not time out on a console (reported 2026-12-19): `read -r -t 1 -s -n 1 key` in a
@@ -53,7 +57,7 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
 - **1180:** `read -t` did not time out on a pipe (reported 2026-12-19): `sleep 4 | (read -t 1 k; echo $?)`
   waited until the writer ended and returned 1. It now gives up at the timeout with 142, as bash does, keeps what it
   read so far, and loses nothing a later read wants; `-t 0` reads nothing and says whether input is waiting; a timeout
-  bash does not accept is refused in its words. A console is not timed yet, and `<( )` is a file that is complete
+  bash does not accept is refused in its words. A console is timed from 1191 (above). `<( )` is a file that is complete
   before `read` starts (KNOWN_LIMITATIONS).
 
 - **1158:** `sort` dropped a key's `g`, `M`, `i` or `R` (found 2026-12-10): `sort -t "$t" -k2,2g` sorted field 2 as text.

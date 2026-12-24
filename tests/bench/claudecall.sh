@@ -56,8 +56,8 @@ if [ $build = 1 ]; then
 $dirty"
   node=$(hg id -i); rev=$(hg id -n)
   aot="$here/aot"
-  echo "claudecall --build: publishing rev $rev ($node) with tools/publish-aot.cmd to $aot (log: $here/aot.log)" >&2
-  MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$root/tools/publish-aot.cmd" "$aot" > "$here/aot.log" 2>&1 \
+  echo "claudecall --build: publishing rev $rev ($node) with tools/publish-aot.sh to $aot (log: $here/aot.log)" >&2
+  bash "$root/tools/publish-aot.sh" "$aot" < /dev/null > "$here/aot.log" 2>&1 \
     || { tail -5 "$here/aot.log" >&2; die "the publish FAILED"; }
   "$aot/Bash.exe" --version 2>/dev/null | grep -q "hg\.$node $rev\$" || die "$aot/Bash.exe does not carry the stamp of rev $rev ($node)"
   deployed="$cs"; cs="$aot/Bash.exe"; cs_from="--build: rev $rev, NOT deployed"

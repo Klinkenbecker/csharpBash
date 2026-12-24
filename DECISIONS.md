@@ -17622,3 +17622,259 @@ turned CRLF lines into LF; the 2026-11-05 CRLF ruling covered fields and output,
 *"Yes, but first push the perf update notes and then we can get back to where we were with #51?"*. Completes the
 2026-11-05 ruling: `$0` as gawk (CR kept: `length`, concatenation, printf keep it; `$0 ~ /x$/` no longer matches a CRLF
 line), `$1`..`$NF` without the CR as ruled.
+
+## 2026-12-19 -- RECORD: the awk `$0` ruling checked against GNU; it stands (his "yes")
+**Status:** Record. His question: *"on the CRLF question, what does WSL do or GNU?"*. Measured on `x y\r\n` (spike
+F:/TEMP/bash61/crlf.sh): WSL gawk 5.1 keeps the CR everywhere (length($0) 4, length($NF) 2, `$0 ~ /y$/` 0, `$NF ~ /y$/` 0,
+print `x y\r\n`); PortableGit's gawk 5.0 (Git for Windows, text mode) drops it everywhere and writes LF (3, 1, 1, 1, print
+`x y\n`: a CRLF file comes out LF); C#Bash 1191 drops it from `$0` and the fields, keeps it on a bare print. [CLAUDE]
+against the 2026-11-05 ruling's two aims (no CRLF -> LF damage on output; fields parse on CRLF input) only the new ruling
+meets both: Linux gawk breaks field parsing, PortableGit's breaks output. Asked *"Do you agree the ruling stands as
+made?"*, he answered *"yes"*. Edge to document: `$0 ~ /y$/` gives 0 on a CRLF line (as Linux gawk).
+
+## 2026-12-19 -- RECORD: bugs list 51 reproduced, intermittent, in 1158 AND 1191 (a real Ctrl+C to a loop running the TI programmer in `$( )`)
+**Status:** Open; being chased. His hand runs (2026-12-19): b51.sh (input mode 0x01F7 before and after the programmer:
+the raw-input hypothesis is WRONG, withdrawn; Ctrl+C during `sleep` stopped the loop), b51b.sh on 1191 (the programmer
+back to back, 16-22 ms a pass, debugger attached: `Device:CC Debugger ID:0292 ... Chip:CC2541`): stopped; the same on a
+copy of 1158: "failed", the loop ran on. His prompt *"note that we made it so you chould send ctrl-c to bash programs?"*
+led to automating it: tools/launch --windowless --console-stdin (the console as stdin, as his window) running b51t.sh,
+Ctrl+C by spike ctrlc.exe (GenerateConsoleCtrlEvent, the event a keypress raises) at a random 1.0-2.5 s: 1158 stopped
+4/4; 1191 stopped 3/4 (run 3 ran on to the 15 s limit, 676 passes); then 1191 8/8 stopped (b51u.sh, logging non-zero
+programmer exits: none). [CLAUDE] so: an intermittent race in both builds (~1 in 5-12), not fixed by 1191; the
+programmer never exited non-zero on a logged pass. Read and ruled out: RunSubstitution (passes InterruptException on),
+the pipeline catch (Evaluator.cs:1524, pipelines only; `own` rethrows), the only other ClearInterrupt (timeout's).
+Not yet known: where the Ctrl+C is lost. Next (Claude's plan, not yet put to him): a scratch diagnostic build that logs
+RequestInterrupt / CheckInterrupt / child start and exit with timestamps, run in the automated loop until it fails.
+KNOWN_ISSUES's entry still names the raw-input suspect: to correct.
+
+## 2026-12-19 -- BUG FIXED (bugs list 51): Ctrl+C reaches a script as an interrupt (the handler was the interactive shell's alone)
+**Status:** Fixed (suites below); his "yes" to the fix. **Found** (diagnostic build, scratch): in 25 stopped runs no
+Ctrl+C handler fired and no interrupt flag was set: Program.cs registered Console.CancelKeyPress only for the REPL, so in a
+script Windows' default action ended the process wherever the Ctrl+C landed; a loop starting a program every ~20 ms
+sometimes went on (1158 and 1191, ~1 in 5-12; his hand run on 1158 and an automated 1191 run). [CLAUDE] which instant
+loses it was not pinned (the logging build, JIT, never failed); the fix removes the race rather than narrowing it.
+**Fix:** the handler is registered for every mode right after the evaluator exists, when the process has a console
+(HiddenConsole.HasConsole: Claude Code's shell has none, so nothing is added there); a Ctrl+C sets the interrupt flag, a
+loop stops at its next check with 130, or `trap ... INT` runs, as bash; a program running then gets the Ctrl+C too.
+**Measured:** 30 automated runs on the fixed AOT build (the TI programmer looped in `$( )`, debugger attached, a real
+Ctrl+C at a random 1.0-2.5 s): 30 stopped, 130, 45-66 ms after the Ctrl+C (1191's rate predicts 2-3 failures in 30).
+**Tests:** case script_ctrl_c (authored): the INT trap runs (rc 3), a plain script 130, the HOSTNAME loop 5/5 130; red on
+1191 (the trap never ran; the loop row passes there too: the race is rare, measured above). tools/launch `--ctrl-c <ms>`
+(GenerateConsoleCtrlEvent on the child's console, the event a keypress raises).
+
+## 2026-12-19 -- DEPLOYED 1206 (bugs list 51, Ctrl+C in scripts); the reporter told
+**Status:** Record. `1.0.0+hg.479a5369344c 1206` in ~/.bash/bin and dist/ (rollback *.rev1191); deploy's suite
+(--detached) 374/0, battery 221 of 237 (baseline 216). kes-install-89 told (one message). Not published. Next (ruled):
+awk's `$0` keeps a CRLF record's CR.
+
+## 2026-12-19 -- RULED + BUILT: USING.md carries what helps an AI assistant, and is installed in ~/.bash (his words)
+**Status:** Built; deployed below. His words: *"next we want to update the instructions to AI - they are forgetting
+things; eg they can use cntl-C on headless sh, other things they may not be aware of?"*, then *"here we are talking anout
+USING.md. This should be human readble, but also contain infor to help claude be efficient?"*, *"yes"* to the installer
+putting USING.md in ~/.bash beside the KNOWN files, and *"also; if we have updated any claude startup scripts, that should
+also be disussed is relevent places."*, then "go". [CLAUDE] found first: C#Bash's USING.md was not installed (only the
+KNOWN files and help.json), so an installed machine's Claude could not read it locally. Built: docs/USING.md gains a
+"This copy:" line (stamped like the KNOWN files), "For an AI assistant working in this shell" (the build and its
+documents, the session's hidden UTF-8 console and the code-page warning, LF lines, `read -t`/`-n` and `<( )` a file,
+Ctrl+C in scripts and timeout's Ctrl+Break, `hash -r`, forward slashes, reproduce from a script file and compare with
+GNU), and the start-file statement (the start files set up nothing for the hidden console; an older claude.bat needs
+no change: no start file changed in this work); nothing internal (his 2026-12-06 rule). installer/csharpBash.json:
+USING.md to home:; tools/installer.sh stages docs/USING.md as USING.md, stamped, its links rewritten (the KNOWN files are
+siblings there, README and the other docs pages GitHub's); tools/deploy.sh copies it the same way. README and USING name
+it among the installed files. [CLAUDE] his Ctrl+C example: sending Ctrl+C to a program is today this repo's test tooling
+(tools/launch --ctrl-c), not something an installed C#Bash offers other sessions (a `kill -INT` that delivers a real
+Ctrl+C would be a feature, his to decide); USING says what Ctrl+C does in scripts. CLAUDE.md: a pointer to
+~/.bash/USING.md, requested of the ~ owner session (guy-d9).
+
+## 2026-12-19 -- PLAN (Claude's implementation of the awk `$0` ruling; started)
+[CLAUDE] Today (Builtins.Awk.cs): NextRecord strips a CRLF record's CR (RT "\r\n") unless the program names the CR
+(`_crlf`), and Ors() writes "\r\n" for the record itself (print, print $0, a rule with no action) while the main rules
+run. The ruling needs: the record keeps its CR (`$0`, length, concatenation, `getline var` as gawk); field splitting on
+the record without the trailing CR (fields as ruled 2026-11-05); a record rebuilt from fields (`$2 = ...`, NF changed)
+gets the CR back when the input record had it, so an edited line keeps its CRLF (the 2026-11-05 aim); a `$0` the
+program assigns is its own string; Ors()'s record case goes (the CR is in `$0`). Test: a case against WSL gawk 5.1 on
+the same data for `$0` (length, printf, concatenation, `$0 ~ /y$/` 0), against the ruling for fields (`length($NF)` 1,
+`$NF ~ /y$/` 1) and pass-through bytes (print, `$2 = "z"`: CRLF kept; `print $1`: LF), authored with od.
+
+## 2026-12-19 -- STOPPED: the awk `$0` ruling as built breaks `awk '/dll$/'` on CRLF input; set aside as a patch for his word
+**Status:** AWAITING HIM (do NOT build either way before his word). Built per the PLAN entry above and saved as
+E:/Claude/csharpbash-findings-2026-12-19-keeper/awk-crlf-v1.patch (+ case awk_crlf_record.sh/.out beside it; the tree
+reverted): the new case passes (red on 1208 in its five `$0` rows), but the suite fails crlf_lines_gnu (`/md$/` 0, and a
+length total 50 against 45) and crlf_lines_keep (`awk '/dll$/' w.txt` passes nothing through). [CLAUDE] the cost was put
+to him as "`$0 ~ /y$/` gives 0 on a CRLF line"; its real reach is wider: a bare pattern with `$` over a Windows program's
+output is the commonest awk idiom, and the 2026-11-05 ruling exists because that class (grep 'dll$' on nupkg's output)
+gave two false readings. Claude's position: $0 keeps the CR as text (length, printf, concatenation, getline into a
+variable: the reporter's case), but a pattern or match on `$0` of a CRLF record ignores the trailing CR, as grep's `$`
+does under the 2026-11-05 ruling; a program that names the CR still sees it as data.
+
+## 2026-12-19 -- RECORD: where the CRLFs come from; .NET takes its line end from no setting (his questions)
+**Status:** Record; AWAITING HIM on dropping the awk `$0` change. His words: *"where are all these CRLFs coming from - I
+think we should just push back on any purious CRLF?"*, then *"1/ windows/dotnet can change this? 2/ ditto 3/ how much do
+this files cause this confusion?"* and *"1/ can you test if dotnet honours the windows newline and path separator
+settings?"*. [CLAUDE] sources: (1) Windows programs' output (.NET Console.WriteLine, cmd, nupkg.exe: legitimate, parsed
+per 2026-11-05); (2) CRLF files (editors, Visual Studio's default; the only source of kes-term's harm; LF rule);
+(3) .cmd/.bat (need CRLF; little confusion: few, rarely edited, sed keeps CRLF). Measured (spike nlprobe): .NET 10 on
+Windows: Environment.NewLine \r\n, Console.WriteLine writes CRLF, DirectorySeparatorChar \ (Alt /), Path.Combine a\b,
+the same under DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1, LANG=C.UTF-8, MSYSTEM=MINGW64: no setting changes them; only the
+program can (Console.Out.NewLine = "\n", as C#Bash does). Claude's position: leave awk as it is and document the
+limitation; push back at the sources: `.editorconfig` end_of_line = lf in our repositories; Koliada's .NET tools write
+LF (Koliada.NET's console setup: that session's change).
+
+## 2026-12-19 -- RULED + DONE: push back on CRLF at its sources; the awk `$0` change dropped (his words)
+**Status:** Done here; requests sent. His words: *"what are your suggestions here?"*, *"yes, also make CRLF a claude
+hard error in any editor source file except *.bat and *.cmd (thise should be exceptions in the .bash config file?"*,
+*"ask guy-d9 for the hook and leave c#bash out of it?"*, then, on Claude's missing pushback: *"I saw no pushback - no
+pushback/response is 'dangerous' for the same reasons I give you pushback/response?"*. [CLAUDE] the pushback then given:
+my suggestion 4 (autocrlf in C#Bash's system gitconfig) was wrong: measured, his own ~/.gitconfig had
+`core.autocrlf = true` (user scope beats system), so every git checkout here made CRLF working copies; the hook must come
+after that is fixed, its error must say how to convert, `*.sln` (Visual Studio saves CRLF, inferred) joins the
+exceptions, shell writes stay outside it, and a vendored tree under the top-level .editorconfig opts out with its own.
+His answer: *"yes, agreee; go"*. DONE: ~/.gitconfig `core.autocrlf = false` (PortableGit and Wombat both read it;
+existing git working copies keep their CRLF until their files are touched); F:/Koliada/.editorconfig and
+E:/Claude/.editorconfig (root = true; LF; CRLF for *.cmd, *.bat, *.sln); the awk `$0` change DROPPED (supersedes the
+2026-12-19 "RULED: awk's `$0` keeps a CRLF record's CR" and its confirmation; the patch stays unused):
+KNOWN_LIMITATIONS "awk drops a CRLF line's CR from `$0`" (the way: LF files, sed for CRLF files, "\r\n" by hand for
+.cmd/.bat), USING's AI section a line, KNOWN_ISSUES's open entry removed. SENT: guy-d9 (the CRLF hard-error hook in
+~/.claude: refuse an Edit/Write leaving CRLF in a file other than *.bat, *.cmd, *.sln; its message gives
+`sed -i 's/\r$//' file`); koliada-net-0c (a report: Koliada.NET's console setup could set Console.Out.NewLine = "\n");
+kes-term-b8 (the outcome).
+
+## 2026-12-20 -- RECORD: the CRLF hook is live (guy-d9, ~/.claude 0c2f23b); this repo's CRLF files
+**Status:** Record. guy-d9: hooks/crlf-guard.sh, PostToolUse on Write|Edit|MultiEdit, blocks a file left with CR line
+ends unless it matches *.bat, *.cmd, *.sln (case-insensitive), message "Convert it: sed -i 's/\r$//' <file>"; nine script
+cases; live in new sessions on both machines. Koliada.NET: LF in STDOUT.Init, his "yes", a fresh Koliada.NET session to
+build (their DECISIONS 2026-12-20). This repo's tracked files with CRLF (measured): Bash.sln, tests/detach/tick.cmd and
+tick15e.cmd (exceptions); .hgignore, Bash/Properties/launchSettings.json, docs/bash-startup-reference.md (convert to LF
+when touched); tests/expected/fallback_chain.out and tests/expected/native_devnull.out [CLAUDE] DELIBERATE: they hold a
+Windows program's real CRLF output and their cases need it: never convert them; write them by shell (the hook does not see
+shell writes), never with Edit/Write.
+
+## 2026-12-20 -- RECORD: CLAUDE.md points at USING's AI-assistant section by its heading: keep it stable
+**Status:** Record. guy-d9, on his "yes" (~/.claude 7de21b0): CLAUDE.md "The interpreter" now says to read the section
+"For an AI assistant working in this shell" in ~/.bash/USING.md before shell work; no content copied. [CLAUDE] so that
+heading is a name another file uses: never rename it without telling the ~ owner session (no marker in USING.md: no
+internal information in user documents, his 2026-12-06 rule).
+
+## 2026-12-20 -- RECORD: Koliada tools write LF on the console (Koliada.NET dev 1.0.6-dev-6B27C163, their rev 1060)
+**Status:** Record (koliada-net-02's report). STDOUT's console writer and Console.Out/Error.NewLine set to "\n" after
+STDOUT.Init; red-first test LineEnds_AreLfOnEveryStream. Not covered: log/Tee files (platform line end, their LogFormat
+contract); a tool that never calls STDOUT.Init or re-makes Console.Out afterwards; each tool (nupkg.exe included) only
+once rebuilt against the package. [CLAUDE] C#Bash's CRLF parsing (2026-11-05) stays: third-party and unrebuilt tools
+still write CRLF. Their record: Koliada.NET DECISIONS 2026-12-20 "BUILT: Koliada tools write LF on the console".
+
+## 2026-12-20 -- BUILT: tools/publish-aot.cmd translated to tools/publish-aot.sh (step 3 of the 2026-12-11 plan); his "translate publish-aot.cmd and publish, go"
+**Status:** Built; deploy and publish follow. The same steps in the same order: vswhere finds the newest install with
+the C++ tools; vcvars64.bat, cmd's, runs once in cmd and its `set` output is exported (PATH by any casing; names the shell
+cannot hold left alone); vswhere's folder first on PATH; vswhere.exe and link.exe checked; Bash/obj, Bash/bin/x64/Release
+and the output removed; dotnet publish AOT with IlcUseEnvironmentalTools and no debug type; no .pdb allowed; the version
+and size printed. [CLAUDE] two things learned: a quoted vcvars path would reach cmd as \" (KNOWN_LIMITATIONS), so it runs
+from its own folder; and a bare `vcvars64.bat` was "not recognized" because this machine sets
+NoDefaultCurrentDirectoryInExePath=1, so it is called as .\vcvars64.bat. Measured: a scratch build gave 1.0.0+hg...1217+,
+7,362,048 bytes (the .cmd's build of the same code earlier the same size). Callers moved: tools/deploy.sh,
+tests/bench/compare3.sh (--build), tests/bench/claudecall.sh (--build); IMPLEMENTATION, DEVELOPING, USING (its build
+example now `bash tools/publish-aot.sh`). tools/publish-aot.cmd removed (in the history).
+
+## 2026-12-20 -- RECORD: the publish of 1219 STOPPED at the benchmark: `pipeline` +32 %, `coreutils` +15 % (over the ~10 % consult line)
+**Status:** AWAITING HIM; nothing published. Benchmark (compare3 on dist 1219, hosted by C#Bash, all ten local sessions
+holding, told over after): every row's output equal in all three shells; baseline sieve -3.9 % / -5.8 %, launch -7.9 % /
+-10.5 %. Against the quiet 1191 run (2026-12-19): loop 0.163 / 0.162, arith 0.255 / 0.253, func 0.227 / 0.227, loop_big
+1.555 / 1.547, strings 0.175 / 0.169 (+3.5 %), **coreutils 0.047 / 0.041 (+15 %; PortableGit's bash +5 %)**, **pipeline
+0.140 / 0.106 (+32 %; PortableGit's bash 0.205 / 0.222, faster)**, find 0.015 / 0.015, startup 8.2 / 8.1 ms. [CLAUDE]
+suspects, not measured: (1) 1206's Ctrl+C handler, now registered in every shell with a console (the benchmark's shells
+inherit the timer's console); (2) 1219's build through tools/publish-aot.sh (the same code as 1208 apart from the build
+script: a different build environment would show here); (3) 1180's read -t changes in LfReader (a check per fill). The
+discriminating step: a labeled diagnostic (not the benchmark) timing the pipeline and coreutils scripts on the kept
+builds dist/Bash.exe.rev1191, rev1206, rev1208 and 1219 back to back (copied to Bash.exe in a scratch folder first): 1208
+against 1219 isolates the build script, 1191 against 1206 the Ctrl+C handler and read -t. Unpublished since hg-1203:
+1206 (Ctrl+C), 1208 (USING installed), 1219 (publish-aot.sh), the CRLF documentation.
+
+## 2026-12-20 -- RECORD (batten-down): the docs-only push at hg-1203, never recorded; a suspect struck; the resume block rewritten
+**Status:** Record (his "yes" to batten down; an independent audit, read-only, found 8 majors, all fixed here or in the
+resume block). (a) PUSHED 2026-12-19, on his "Yes, but first push the perf update notes ...": tools/publish.sh at hg 1203,
+GitHub main = git 0e6b038 ("C#Bash at hg rev 1203: the pipeline row's lead explained (load sensitivity); records"),
+console suite on dist 1191 373/0; no release (the newest, hg-1197, already installs the same files); no extraHeader left.
+(b) CORRECTION to "the publish of 1219 STOPPED at the benchmark": suspect (3), 1180's read -t changes, is struck: the
+comparison run, 1191, already holds them, so they cannot explain a rise between 1191 and 1219; the 1191 vs 1206 A/B
+isolates the Ctrl+C handler only (with 1184's lexer change, which touches only `((` inside `$(( ))`). (c) PROJECT_CONTEXT's
+resume block was rewritten as one current block (older state had piled up beside newer: released hg-1153, detached-start
+steps as next, the awk change as pending, fixed bugs as open, the warning wording as draft, step 3 as next).
+[CLAUDE] open, for him: `kill -INT` delivering a real Ctrl+C (sessions testing Ctrl+C headless) was named as a possible
+feature on 2026-12-19 but never put to him: in the resume's AWAITING list, not built.
+
+## 2026-12-20 -- RECORD: DEPLOYED 1219 (tools/publish-aot.sh's first deploy); a correction to the entry above
+**Status:** Record (second batten-down audit: no majors; these minors closed). DEPLOYED `1.0.0+hg.ac1c94f52ce6 1219` in
+~/.bash/bin and dist/ (rollback *.rev1208), built through tools/publish-aot.sh: deploy's suite (--detached) 374/0,
+battery 221 of 237 (baseline 216). CORRECTION to the entry above, (b): 1184's lexer change is already in 1191 too, so
+the 1191 vs 1206 A/B isolates the Ctrl+C handler alone (1206 is the only code change from 1192 to 1206).
+
+## 2026-12-23 -- RECORD: InstallGen before 0.6.1 can break %variable% entries in the user's PATH (installer-1f's report)
+**Status:** Record; nothing built or published. installer-1f: every InstallGen before 0.6.1 writes the user PATH back as
+REG_SZ where Windows had REG_EXPAND_SZ, so entries like %USERPROFILE%\bin stay literal; and a PATH that exists but cannot
+be read would be replaced by the new folder alone. Both shown by their unit test in a private registry; no field report.
+Only a user who answered yes to the PATH question (default no, --silent too). Fixed in 0.6.1, in E:/Claude/Installer/release/.
+Not repaired: PATHs already changed. Also new since 0.4.0, no manifest change: non-ASCII text right at any code page;
+questions before an administrator prompt; Ctrl-C undoes the install. Checked here: InstallGen.exe there says 0.6.1, dated
+2026-12-23, and tools/installer.sh takes it from tools/build.config, so the next release has it. The report names hg-1088;
+[CLAUDE] the current release, hg-1197 (2026-12-19), predates 0.6.1, so it is affected too [inferred from the dates].
+This machine's user Path is REG_SZ with no %variable% in it now (its earlier type is unknown). In KNOWN_ISSUES, Open.
+[CLAUDE] position, for him: let the publish of 1219 carry the fix; if the benchmark diagnostic finds a slowdown that takes
+time to fix, consult on a release of build 1191 with only the installer rebuilt.
+Also: the machine crashed 2026-12-20 17:17 (bugcheck 0x3B), after hg 1224; the session logs, read on his request, show
+nothing lost (a short session, bash-67, only briefed him).
+
+## 2026-12-23 -- RECORD: 1219 is not slower than 1191: the benchmark's `pipeline` +32 % and `coreutils` +15 % were that run's
+**Status:** Record (his "yes" to the diagnostic and the documentation fixes; nothing deployed or published). A diagnostic,
+not the benchmark: benchtimer on pipeline.sh and coreutils.sh, scratch copies of the kept builds, one launch each in turn,
+40 rounds, order rotated, 1191 twice as the control; other sessions were busy, the timer's sieve steady (0.029-0.031 s).
+Best / median, seconds:
+
+| build | pipeline | coreutils |
+|---|---|---|
+| 1191 (first copy) | 0.0966 / 0.1010 | 0.0404 / 0.0441 |
+| 1206 | 0.0970 / 0.1022 | 0.0414 / 0.0447 |
+| 1208 | 0.0973 / 0.1021 | 0.0414 / 0.0456 |
+| 1219 | 0.0963 / 0.1023 | 0.0416 / 0.0456 |
+| 1191 (second copy) | 0.0959 / 0.1018 | 0.0411 / 0.0452 |
+
+Then as compare3 does it (9 rounds in a row, dist/Bash.exe in place), three passes: `pipeline` 0.096-0.101 for dist 1219
+against 0.096-0.102 for 1191; `coreutils` 0.040-0.043 against 0.041-0.043. [CLAUDE] The builds differ by about as much as
+the two copies of 1191 do, so neither the Ctrl+C handler (1206) nor tools/publish-aot.sh (1219) slowed these rows; an
+effect under about 2 % is not excluded. What slowed the 2026-12-20 run is unknown: machine load is the likely reading, not
+shown (Git Bash's `pipeline` was faster in that run). The machine crashed 96 minutes after that run was recorded (15:41,
+17:17); no link is shown. Position: rerun the benchmark quiet, then publish. Its table for 1219 passes publish.sh's stamp
+check, but it is not a fair picture to publish.
+Documentation fixed: KNOWN_ISSUES's 1180 entry (consoles are timed from 1191), README's download line and step 2 (USING.md),
+publish-aot.sh named in Bash.csproj and PROJECT_CONTEXT. Two logged items dropped as correct already: deploy.sh:156 ("the
+two files"), USING's "Their first lines name that build".
+HOLD (installer-1f, 2026-12-23, on the architect's go for contract version 4): build no installer with
+E:/Claude/Installer/release/ until it says so; it will put the finished 0.6.2 back first if we must.
+
+## 2026-12-23 -- RECORD: the benchmark of 1219 rerun, quiet: no row slower than 1191's run; the publish waits for the installer
+**Status:** Record (his "after 10 mins; go", then "yes"; nothing published). compare3 on dist 1219, 18:41-18:45, all six
+other local sessions holding and told over after; every row's output equal in all three shells. Seconds, against the quiet
+1191 run (2026-12-19): loop 0.162 / 0.162, arith 0.242 / 0.253, func 0.214 / 0.227, loop_big 1.440 / 1.547, strings 0.151
+/ 0.169, coreutils 0.041 / 0.041, pipeline 0.096 / 0.106, find 0.015 / 0.015, startup 6.2 / 8.1 ms. [CLAUDE] the gains are
+not to be claimed for the build: the machine was faster too (HOSTNAME.EXE's launch -14.5 % / -27.6 % against the quiet
+reference, sieve -3.5 % / -9.4 %) and Git Bash's and WSL's rows moved the same way, except Git Bash's `pipeline`, 0.338
+against 0.222: it swings between runs (0.205 to 0.345 in the last five), so that row's ratio (3.5x now, 2.1x then) does
+too. This run replaces 2026-12-20's as 1219's newest table, the one publish.sh checks. The hyper-V machine guy-windows10
+was running, about a tenth of a core. Next, for his go: the publish, once installer-1f says release/ is safe.
+guy-98 owns ~/.claude on guy-windows8 (its word; guy-d9 ended in the crash of 2026-12-20).
+
+## 2026-12-23 -- RECORD: the next release's installer can be built with InstallGen 0.6.2, kept aside by installer-1f
+**Status:** Record; nothing built. installer-1f: E:/Claude/Installer/out/release-0.6.2/InstallGen.exe (stub.bin beside it)
+is the finished 0.6.2; it built and ran a test installer with --release and validates our csharpBash.json. release/ holds
+0.7.0, which waits for the architect's sandbox run, and gives a version-3 manifest nothing new. The folder is build output,
+kept until we say we are done. Checked here: it says 0.6.2, specification 3. [CLAUDE] so the hold no longer blocks the
+publish; it needs one line of tools/build.config (untracked, this machine's) changed for the release, then put back.
+
+## 2026-12-24 -- DOC REVIEW for the publish of 1219 (his "publish"); the `pipeline` explanation corrected
+**Status:** Done; the publish follows. README: the table, startup line and 374 cases (DEVELOPING too) from the 2026-12-23
+run, and a line under the table that the `pipeline` lead moves 1.5x-3.5x; PERFORMANCE: the run paragraph, ranges
+(8.5-12.0x / 2.4-3.8x), startup, the caveats' run and loop_big history; perf-history --add (1219, 27 builds); KNOWN_ISSUES
+"Fixed in build 1219 (first released as hg-1229)", the installer's PATH fault moved into it; release.sh's text names
+USING.md among the installed files. [CLAUDE] CORRECTED: PERFORMANCE said, from 2026-12-19, that a quiet machine makes the
+`pipeline` lead ~2x (this log's "honest unloaded time"). Three runs with every session holding gave PortableGit's bash
+0.222, 0.205 and 0.338 s, so load is one cause, not the whole; the rest is unexplained and the document says so.
+tools/build.config's installgen points at InstallGen 0.6.2's own folder for this release; a trial installer built with it
+passed installer.sh's sandboxed install.

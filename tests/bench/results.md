@@ -3046,3 +3046,91 @@ output agreement:
   pipeline    = Git Bash, = WSL
   find        = Git Bash, = WSL
 ```
+
+## 2026-12-20 15:40
+
+```
+date     : 2026-12-20 15:34:38
+host     : bash 5.1.0-koliada   (the shell running this script)
+C#Bash   : F:/Koliada/Tools/bash/dist/Bash.exe   [dist (deployed)]
+           C#Bash build 1.0.0+hg.ac1c94f52ce6 1219
+Git Bash : F:/Tools/PortableGit-2.28.0/bin/bash.exe
+           bash 4.4.23(1)-release
+WSL bash : C:\WINDOWS/System32/wsl.exe -e bash
+           bash 5.1.16(1)-release on Linux 6.18.54.1-microsoft-standard-WSL2
+method   : each launch by tools/benchtimer (CreateProcessW, high-resolution clock)
+           rows = best of 9 (C#Bash) / best of 3 (Git Bash, WSL); startup = median of 5 samples, each total of 100 launches / 100
+           no LANG or LC_* passed to any shell (Git Bash as Claude Code runs it: C locale)
+           baseline = benchtimer --sieve (primes below 10,000,000, one thread), best of 9 (mean too);
+           launch = C:/Windows/System32/HOSTNAME.EXE (14848 bytes) timed as startup is
+baseline : before sieve 0.0298 s (mean 0.0311) -3.9% vs quiet 0.0310   launch 0.0070 s -7.9% vs quiet 0.0076
+
+benchmark       C#Bash   Git Bash        WSL     vs Git   vs WSL
+                        4.4.23(1)
+----------------------------------------------------------------------
+loop             0.163      1.529      0.396       9.4x     2.4x
+arith            0.255      2.146      0.611       8.4x     2.4x
+func             0.227      2.385      0.571      10.5x     2.5x
+loop_big         1.555     19.409      3.609      12.5x     2.3x
+strings          0.175      1.917      0.594      11.0x     3.4x
+coreutils        0.047     12.084      0.923     257.1x    19.6x *
+pipeline         0.140      0.205      0.111       1.5x     0.8x *
+find             0.015      0.129      0.197       8.6x    13.1x *
+startup         0.0082     0.0231     0.0987       2.8x    12.0x
+  * touches the filesystem: WSL reaches these files over /mnt (9P), which is its own cost.
+  startup = bash -c 'exit 0', median of 5 samples, each the total of 100 consecutive launches / 100.
+baseline : after  sieve 0.0292 s (mean 0.0307) -5.8% vs quiet 0.0310   launch 0.0068 s -10.5% vs quiet 0.0076
+
+output agreement:
+  loop        = Git Bash, = WSL
+  arith       = Git Bash, = WSL
+  func        = Git Bash, = WSL
+  strings     = Git Bash, = WSL
+  coreutils   = Git Bash, = WSL
+  pipeline    = Git Bash, = WSL
+  find        = Git Bash, = WSL
+```
+
+## 2026-12-23 18:45
+
+```
+date     : 2026-12-23 18:41:02
+host     : bash 5.1.0-koliada   (the shell running this script)
+C#Bash   : F:/Koliada/Tools/bash/dist/Bash.exe   [dist (deployed)]
+           C#Bash build 1.0.0+hg.ac1c94f52ce6 1219
+Git Bash : F:/Tools/PortableGit-2.28.0/bin/bash.exe
+           bash 4.4.23(1)-release
+WSL bash : C:\WINDOWS/System32/wsl.exe -e bash
+           bash 5.1.16(1)-release on Linux 6.18.54.1-microsoft-standard-WSL2
+method   : each launch by tools/benchtimer (CreateProcessW, high-resolution clock)
+           rows = best of 9 (C#Bash) / best of 3 (Git Bash, WSL); startup = median of 5 samples, each total of 100 launches / 100
+           no LANG or LC_* passed to any shell (Git Bash as Claude Code runs it: C locale)
+           baseline = benchtimer --sieve (primes below 10,000,000, one thread), best of 9 (mean too);
+           launch = C:/Windows/System32/HOSTNAME.EXE (14848 bytes) timed as startup is
+baseline : before sieve 0.0299 s (mean 0.0305) -3.5% vs quiet 0.0310   launch 0.0065 s -14.5% vs quiet 0.0076
+
+benchmark       C#Bash   Git Bash        WSL     vs Git   vs WSL
+                        4.4.23(1)
+----------------------------------------------------------------------
+loop             0.162      1.488      0.394       9.2x     2.4x
+arith            0.242      2.052      0.587       8.5x     2.4x
+func             0.214      2.287      0.558      10.7x     2.6x
+loop_big         1.440     14.825      3.429      10.3x     2.4x
+strings          0.151      1.815      0.570      12.0x     3.8x
+coreutils        0.041      9.960      0.811     242.9x    19.8x *
+pipeline         0.096      0.338      0.107       3.5x     1.1x *
+find             0.015      0.136      0.196       9.1x    13.1x *
+startup         0.0062     0.0191     0.0802       3.1x    12.9x
+  * touches the filesystem: WSL reaches these files over /mnt (9P), which is its own cost.
+  startup = bash -c 'exit 0', median of 5 samples, each the total of 100 consecutive launches / 100.
+baseline : after  sieve 0.0281 s (mean 0.0290) -9.4% vs quiet 0.0310   launch 0.0055 s -27.6% vs quiet 0.0076
+
+output agreement:
+  loop        = Git Bash, = WSL
+  arith       = Git Bash, = WSL
+  func        = Git Bash, = WSL
+  strings     = Git Bash, = WSL
+  coreutils   = Git Bash, = WSL
+  pipeline    = Git Bash, = WSL
+  find        = Git Bash, = WSL
+```

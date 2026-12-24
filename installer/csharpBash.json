@@ -14,6 +14,7 @@
     { "from": "claude.cmd", "to": "bin:" },
     { "from": "KNOWN_ISSUES.md", "to": "home:" },
     { "from": "KNOWN_LIMITATIONS.md", "to": "home:" },
+    { "from": "USING.md", "to": "home:" },
     { "from": "gitconfig", "to": "etc:" },
     { "from": "gitattributes", "to": "etc:" },
     { "from": "csharpBash.config", "to": "etc:", "when": "absent" },

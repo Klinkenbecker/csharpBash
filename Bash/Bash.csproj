@@ -16,7 +16,7 @@
   </PropertyGroup>
 
   <!-- No debug symbols in any release build, neither a .pdb nor embedded (the global standing order, 2026-11-05).
-       tools/publish-aot.cmd passes -p:DebugType=none too. -->
+       tools/publish-aot.sh passes -p:DebugType=none too. -->
   <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
     <DebugType>none</DebugType>
   </PropertyGroup>

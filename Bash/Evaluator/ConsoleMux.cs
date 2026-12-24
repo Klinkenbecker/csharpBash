@@ -583,6 +583,9 @@ public static class HiddenConsole
 	/// <summary>True when this shell has no console, so the next child must be started hidden
 	/// and handed to <see cref="Adopt"/>. <c>GetConsoleCP()</c> is 0 only without a console;
 	/// <c>GetConsoleWindow()</c> is NOT a test -- it is also null for a windowless console.</summary>
+	/// <summary>True when this process has a console (a terminal, or one it inherited): Ctrl+C can reach it.</summary>
+	public static bool HasConsole => OperatingSystem.IsWindows() && GetConsoleCP() != 0;
+
 	public static bool NeedsHiding
 		{
 		get
