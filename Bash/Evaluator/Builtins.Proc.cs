@@ -58,6 +58,18 @@ public sealed partial class Builtins
 		return list;
 		}
 
+	// The programs `kill` and `pkill` ended, each with its signal: Windows ends a process with an exit code, not a signal, so
+	// the shell that started one looks here for the status bash gives, 128 + the signal. Null until the first kill.
+	private static System.Collections.Concurrent.ConcurrentDictionary<int, int>? s_signaled;
+
+	/// <summary>Notes that <paramref name="pid"/> is about to be ended by signal <paramref name="sig"/>.</summary>
+	internal static void NoteSignal(int pid, int sig) =>
+		LazyInitializer.EnsureInitialized(ref s_signaled, static () => new())[pid] = sig;
+
+	/// <summary>The signal `kill` or `pkill` gave this process, 0 for none; forgotten once asked. Asked at its start too, for
+	/// a reused id.</summary>
+	internal static int TakeSignal(int pid) => s_signaled is { } map && map.TryRemove(pid, out int sig) ? sig : 0;
+
 	/// <summary>Ends <paramref name="proc"/> and every process it started, as Process.Kill(true) did, but never a
 	/// console's host (conhost.exe), which ends by itself with its last client. A shell with no console adopts its first
 	/// child's console (HiddenConsole), whose host is that child's own child: a broken pipe, `timeout` or `kill` ending
@@ -155,8 +167,11 @@ public sealed partial class Builtins
 
 	private int PgrepImpl(string tool, List<string> args, bool kill)
 		{
-		// pkill's signal argument (-9, -KILL, -SIGTERM, --signal X): accepted; every signal is a
-		// forceful termination on Windows, as with the `kill` builtin
+		// pkill's signal argument (-9, -KILL, -SIGTERM, --signal X): every signal is a forceful termination on Windows, as
+		// with the `kill` builtin, and gives the status 128 + it; 0 only looks (it ended the program too until 2026-12-24)
+		int sig = 15;
+		int SignalNumber(string s) => int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) ? n
+			: CanonSignal(s) is { } c ? c == "EXIT" ? 0 : Array.IndexOf(LinuxSignals, c) is > 0 and var at ? at : 15 : 15;
 		var norm = new List<string>();
 		for (int i = 0; i < args.Count; i++)
 			{
@@ -164,13 +179,13 @@ public sealed partial class Builtins
 			if (kill && a.Length > 1 && a[0] == '-' && a[1] != '-')
 				{
 				var body = a[1..];
-				if (body.All(char.IsAsciiDigit)) continue;
+				if (body.All(char.IsAsciiDigit)) { sig = SignalNumber(body); continue; }
 				var up = body.ToUpperInvariant();
 				if (up.StartsWith("SIG", StringComparison.Ordinal)) up = up[3..];
-				if (SignalWords.Contains(up)) continue;
+				if (SignalWords.Contains(up)) { sig = SignalNumber(up); continue; }
 				}
-			if (kill && a == "--signal" && i + 1 < args.Count) { i++; continue; }
-			if (kill && a.StartsWith("--signal=", StringComparison.Ordinal)) continue;
+			if (kill && a == "--signal" && i + 1 < args.Count) { sig = SignalNumber(args[++i]); continue; }
+			if (kill && a.StartsWith("--signal=", StringComparison.Ordinal)) { sig = SignalNumber(a[9..]); continue; }
 			norm.Add(a);
 			}
 		var o = Opts.Parse(tool, norm, "fxlacnovP:d:ie",
@@ -255,7 +270,8 @@ public sealed partial class Builtins
 					}
 				try
 					{
-					System.Diagnostics.Process.GetProcessById(p.Pid).Kill();
+					var target = System.Diagnostics.Process.GetProcessById(p.Pid);
+					if (sig != 0) { NoteSignal(p.Pid, sig); target.Kill(); }
 					killed++;
 					if (o.Has('e')) Console.WriteLine($"{BaseName(p.Name)} killed (pid {p.Pid})");
 					}

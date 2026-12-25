@@ -30,6 +30,15 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
   the next `sort` on the fallback chain, which on a PATH holding an old Windows build of sort writes CRLF lines and
   checks less (it takes `-gM`). Until then: pipe through `tr -d '\r'`, or sort with awk.
 
+## Fixed in build 1236 (first released as hg-1241), since hg-1229 (build 1219)
+
+- **1236:** `wait` after `kill` or `pkill` gave 255 for a Windows program (found 2026-12-24), where bash gives 128 plus the
+  signal: 143 for TERM, 137 for KILL. A `( ) &` job gave 143 whatever the signal. A program that ended by itself keeps
+  its own status.
+
+- **1236:** `pkill -0` ended the programs it matched (found 2026-12-24). It now only says whether there are any, as in
+  procps: 0 or 1.
+
 ## Fixed in build 1219 (first released as hg-1229), since hg-1197 (build 1191)
 
 - **The installer, answering yes to `Add ... to your PATH?`** (found 2026-12-23; the default answer is no): if your user

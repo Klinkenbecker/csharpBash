@@ -25,6 +25,9 @@ public sealed class BackgroundJob
 	public Thread Thread { get; set; } = null!;
 	public int ExitCode;
 
+	/// <summary>The signal `kill` gave this job (TERM until one did): its status is then 128 + it.</summary>
+	public volatile int KillSignal = 15;
+
 	/// <summary>The job's own copy of the shell (bash forks one for `cmd &amp;`). `kill %n` interrupts
 	/// it, so an in-process loop ends too, not just the program it is running.</summary>
 	public Evaluator? Shell { get; set; }

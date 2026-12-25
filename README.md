@@ -12,22 +12,22 @@ It was built to be the shell Claude Code uses on Windows. Claude Code starts a f
 
 | benchmark (seconds) | C#Bash | Git® Bash | WSL bash | vs Git® | vs WSL |
 |---|---:|---:|---:|---:|---:|
-| `loop` — 200 k `while` iterations | **0.162** | 1.488 | 0.394 | 9.2× | 2.4× |
-| `arith` — 200 k `$(( ))` evaluations | **0.242** | 2.052 | 0.587 | 8.5× | 2.4× |
-| `func` — 100 k function calls | **0.214** | 2.287 | 0.558 | 10.7× | 2.6× |
-| `loop_big` — 2 M iterations | **1.440** | 14.825 | 3.429 | 10.3× | 2.4× |
-| `strings` — 20 k rounds of 25 parameter expansions | **0.151** | 1.815 | 0.570 | 12.0× | 3.8× |
-| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.041** | 9.960 | 0.811 | **243×** | 19.8× |
-| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.096** | 0.338 | 0.107 | 3.5× | 1.1× |
-| `find` — walk 400 files | **0.015** | 0.136 | 0.196 | 9.1× | 13.1× |
-| startup — `bash -c 'exit 0'` | **0.0062** | 0.0191 | 0.0802 | 3.1× | 12.9× |
+| `loop` — 200 k `while` iterations | **0.167** | 1.463 | 0.390 | 8.8× | 2.3× |
+| `arith` — 200 k `$(( ))` evaluations | **0.245** | 2.041 | 0.585 | 8.3× | 2.4× |
+| `func` — 100 k function calls | **0.217** | 2.252 | 0.544 | 10.4× | 2.5× |
+| `loop_big` — 2 M iterations | **1.460** | 18.445 | 3.367 | 12.6× | 2.3× |
+| `strings` — 20 k rounds of 25 parameter expansions | **0.153** | 1.797 | 0.552 | 11.7× | 3.6× |
+| `coreutils` — 900 `basename`/`dirname`/`wc` calls | **0.041** | 10.000 | 0.809 | **244×** | 19.7× |
+| `pipeline` — `grep\|sed\|sort\|uniq\|awk` over 50 k lines | **0.097** | 0.280 | 0.137 | 2.9× | 1.4× |
+| `find` — walk 400 files | **0.015** | 0.138 | 0.233 | 9.2× | 15.5× |
+| startup — `bash -c 'exit 0'` | **0.0065** | 0.0192 | 0.0842 | 3.0× | 13.0× |
 
 Every row gives the same output in all three shells, so a fast wrong answer can't count as a win. Where the speed
 comes from:
 
 - **No new process per command.** The `coreutils` row runs 900 small commands. Under Git® Bash (PortableGit's bash) that is 900 Windows
   processes; under C#Bash it is none.
-- **It starts fast:** 6.2 ms, against 19.1 ms for PortableGit's bash or WSL's 80.2 ms. Claude Code pays that on every call.
+- **It starts fast:** 6.5 ms, against 19.2 ms for PortableGit's bash or WSL's 84.2 ms. Claude Code pays that on every call.
 - **It remembers where programs are.** On Windows, finding a program on a long PATH is slow, and not finding one is
   slower still. C#Bash remembers both, so a simple Claude Code call takes about 11 ms in all.
 
@@ -134,7 +134,7 @@ Everything, in detail: [Features](docs/FEATURES.md).
 
 ## How it's tested
 
-374 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
+375 test cases, most of them checked against GNU bash's own output (bash 5.1 under WSL), never against C#Bash's, so a
 bug fails a test instead of becoming its expected answer. A battery of 237 probes runs the same commands through both
 shells and compares them. Building and testing it yourself, and how the source is laid out: [Developing C#Bash](docs/DEVELOPING.md).
 

@@ -1,0 +1,21 @@
+kill -TERM: 143
+kill -KILL: 137
+kill -HUP: 129
+kill -9: 137
+kill -SIGUSR1: 138
+kill: 143
+kill -KILL %%: 137
+pkill -TERM: 0
+  its status: 143
+pkill -9: 0
+  its status: 137
+pkill --signal=KILL: 0
+  its status: 137
+pkill -0: 0
+  still running: 0
+pkill -0, none left: 1
+a ( ) loop, KILL: 137
+a ( ) loop, TERM: 143
+a program that ends by itself: 7
+kill, too late: 1
+  its status: 7

@@ -1,0 +1,35 @@
+# The published installer, really installed on clean Windows machines (what is checked: tests/installer/published.sh).
+# Started by hand: the repository's Actions page, "Published installer", "Run workflow". Not on the release event: a
+# release appears before its installer has been uploaded.
+name: Published installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, such as hg-1229 (empty: the latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash   # the machine's Git Bash; without this line, PowerShell
+    steps:
+      - name: Get the test
+        run: git -c core.autocrlf=false clone -q --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" repo
+      - name: Install and check
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash repo/tests/installer/published.sh "$TAG"

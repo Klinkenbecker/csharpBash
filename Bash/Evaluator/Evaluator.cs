@@ -917,7 +917,7 @@ public sealed class Evaluator
 			_currentJob = job;
 			try            { job.ExitCode = shell.Execute(node); }
 			catch (ExitException ex) { job.ExitCode = ex.Code; }
-			catch (InterruptException) { job.ExitCode = 143; }   // `kill %n`: 128 + SIGTERM
+			catch (InterruptException) { job.ExitCode = 128 + job.KillSignal; }   // `kill -SIG %n`
 			catch          { job.ExitCode = 1; }
 			finally        { job.Done = true; }
 			}) { IsBackground = true };
@@ -1109,16 +1109,16 @@ public sealed class Evaluator
 	public BackgroundJob? FindJobForKill(string spec) =>
 		FindJob(spec, "kill") ?? (!spec.StartsWith('%') && _parentJobs is not null ? FindJobIn(_parentJobs, spec, "kill") : null);
 
-	public int KillJob(BackgroundJob job, string spec, out string? error)
+	public int KillJob(BackgroundJob job, string spec, int sig, out string? error)
 		{
 		error = null;
 		// the job's own shell first, so its loop does not go on to the next command; then the program
 		// it is running, if any
-		if (!job.Done) job.Shell?.RequestInterrupt();
+		if (!job.Done) { job.KillSignal = sig; job.Shell?.RequestInterrupt(); }
 		int pid = job.ChildPid;
 		if (pid > 0)
 			{
-			try { Builtins.KillTree(System.Diagnostics.Process.GetProcessById(pid)); } catch { }   // never a console's host
+			try { var proc = System.Diagnostics.Process.GetProcessById(pid); Builtins.NoteSignal(pid, sig); Builtins.KillTree(proc); } catch { }   // never a console's host
 			return 0;
 			}
 		if (job.Done || job.Shell is not null) return 0;
@@ -2966,6 +2966,7 @@ public sealed class Evaluator
 				if (end is not InPumpFd { GiveBack: not null }) p.Child.Dispose();
 			}
 
+		Builtins.TakeSignal(proc.Id);   // an earlier process of this id
 		if (_currentJob is not null) _currentJob.ChildPid = proc.Id;
 		if (!detached) ChildJobs.Attach(proc, _env.Limits);   // dies with us (host timeout kills), under `ulimit`'s limits - best effort
 		else ChildJobs.AttachDetached(proc, _env.Limits);      // outlives us, still under them (2026-12-03)
@@ -3020,7 +3021,9 @@ public sealed class Evaluator
 				try { read.File.Position = at; } catch (IOException) { }   // the shell reads on from where the child stopped
 			foreach (var fs in handedOff) { try { fs.Seek(0, SeekOrigin.End); } catch { } }   // after what the child wrote
 			AddChildCpu(proc);   // for `time`'s user/sys
-			return brokenPipe ? 141 : ShellStatus(proc.ExitCode);
+			int code = proc.ExitCode, signaled = Builtins.TakeSignal(proc.Id);
+			if (signaled > 0 && code == -1) return 128 + signaled;   // `kill` ended it (-1 is Process.Kill's), not it itself
+			return brokenPipe ? 141 : ShellStatus(code);
 			}
 		finally
 			{

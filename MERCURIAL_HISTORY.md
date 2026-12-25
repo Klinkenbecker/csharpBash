@@ -12,11 +12,23 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1230 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1242 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1241 | 2026-12-25 | docs: the doc review for the publish of build 1236: the 2026-12-25 benchmark, KNOWN_ISSUES, the installer test named |
+| 1240 | 2026-12-25 | The published installer tested on GitHub's machines: workflow and script (rehearsed, not pushed) |
+| 1239 | 2026-12-25 | RECORD: kill -INT stays dropped; the reason corrected (the session's hidden console) |
+| 1238 | 2026-12-25 | RULED: kill -INT as a real Ctrl+C dropped |
+| 1237 | 2026-12-24 | RECORD: DEPLOYED 1236 (bugs list 53) |
+| 1236 | 2026-12-24 | BUG FIXED (bugs list 53): wait gives 128 + the signal for a program ended by kill or pkill; pkill -0 only looks |
+| 1235 | 2026-12-24 | RULED: publish first, the VM run after, retract if Defender flags it |
+| 1234 | 2026-12-24 | RECORD: installer holds ended; Installer DEC-122: every release's installer runs on the VM under Defender before it is published; release.sh's gap open |
+| 1233 | 2026-12-24 | RECORD: the hold on InstallGen 0.7.0 is back (a Defender alert on the VM); hg-1229's installer scans clean here |
+| 1232 | 2026-12-24 | SPIKE recorded: a real Ctrl+C can be aimed only at a program started for it; bugs list 52: wait after kill gives 255 |
+| 1231 | 2026-12-24 | RECORD: installers can be built from release/ again (InstallGen 0.7.0); no schema 4 yet |
+| 1230 | 2026-12-24 | RECORD: PUBLISHED hg-1229 (build 1219); resume block |
 | 1229 | 2026-12-24 | docs: the doc review for the publish of build 1219: the 2026-12-23 benchmark, KNOWN_ISSUES, the pipeline row's explanation corrected; release.sh names USING.md |
 | 1228 | 2026-12-23 | RECORD: the next installer is built with InstallGen 0.6.2 from its own folder; resume block |
 | 1227 | 2026-12-23 | tests/bench/results.md: the benchmark of 1219 rerun quiet (2026-12-23): no row slower than 1191's; records |

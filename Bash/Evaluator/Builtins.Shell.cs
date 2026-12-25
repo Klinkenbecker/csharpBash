@@ -1690,7 +1690,8 @@ public sealed partial class Builtins
 			return lrc;
 			}
 		if (sigspec is not null && Signal(sigspec) is null) return BadSignal(sigspec);
-		bool sigZero = sigspec is not null && Signal(sigspec) == 0;
+		int sig = sigspec is null ? 15 : Signal(sigspec) ?? 15;
+		bool sigZero = sig == 0;
 		if (targets.Count == 0) { PrintUsage("kill"); return 2; }
 		int rc = 0;
 		foreach (var t in targets)
@@ -1705,14 +1706,14 @@ public sealed partial class Builtins
 				if (synthetic && (job is null || job.Done)) { Console.Error.WriteLine($"{Err}kill: ({t}) - No such process"); rc = 1; continue; }
 				if (job is null) { Console.Error.WriteLine($"{Err}kill: {t}: no such job"); rc = 1; continue; }
 				if (sigZero) continue;
-				if (_eval.KillJob(job, t, out var err) != 0) { Console.Error.WriteLine($"{Err}kill: {err}"); rc = 1; }
+				if (_eval.KillJob(job, t, sig, out var err) != 0) { Console.Error.WriteLine($"{Err}kill: {err}"); rc = 1; }
 				continue;
 				}
 			if (!int.TryParse(t, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var pid)) { Console.Error.WriteLine($"{Err}kill: {t}: arguments must be process or job IDs"); rc = 1; continue; }
 			try
 				{
 				var proc = System.Diagnostics.Process.GetProcessById(pid);
-				if (!sigZero) KillTree(proc);   // never a console's host (KillTree)
+				if (!sigZero) { NoteSignal(pid, sig); KillTree(proc); }   // never a console's host (KillTree)
 				}
 			catch (ArgumentException) { Console.Error.WriteLine($"{Err}kill: ({pid}) - No such process"); rc = 1; }
 			catch (Exception ex)      { Console.Error.WriteLine($"{Err}kill: ({pid}) - {ex.Message}"); rc = 1; }

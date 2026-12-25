@@ -17878,3 +17878,129 @@ USING.md among the installed files. [CLAUDE] CORRECTED: PERFORMANCE said, from 2
 0.222, 0.205 and 0.338 s, so load is one cause, not the whole; the rest is unexplained and the document says so.
 tools/build.config's installgen points at InstallGen 0.6.2's own folder for this release; a trial installer built with it
 passed installer.sh's sandboxed install.
+
+## 2026-12-24 -- PUBLISHED: hg-1229 (C#Bash build 1219: Ctrl+C in scripts; the installer's PATH fix; USING.md installed)
+**Status:** Record (his "publish"). GitHub main = git f5620ef = hg 1229; release hg-1229: csharpBash-setup.exe (build 1219,
+InstallGen 0.6.2, Wombat 216) and its .sha256, downloaded back, SHA-256 61e38b1f...0b09 matches; console suite on dist 1219
+374/0; no extraHeader left; releases/latest serves hg-1229 (GitHub's API still answered hg-1197 for about a minute: its
+cache). This machine's ~/.bash upgraded by it (the same build 1219). tools/build.config's installgen is back on
+E:/Claude/Installer/release/, which stays UNSAFE to build with until installer-1f says so.
+
+## 2026-12-24 -- RECORD: installers can be built from E:/Claude/Installer/release/ again (InstallGen 0.7.0); no "schema": 4 yet
+**Status:** Record (installer-1f). The hold of 2026-12-23 is lifted for manifests of version 1 to 3, ours included; the
+version 1 to 3 checks pass unchanged; nothing new for us since 0.6.2, installers ~20 KB larger. Version 4 waits for one
+check by the architect. Not tried here: no installer of ours has been built with 0.7.0 yet.
+
+## 2026-12-24 -- SPIKE: a real Ctrl+C can be aimed at one program only when it was started for that; `kill -INT` cannot do it for any pid
+**Status:** Measured (his "yes" to the experiment); what to build is AWAITING HIM. A throwaway C# program in scratch, every
+console private and windowless, a bystander and the starter watching; two identical runs:
+- the target on a console shared with others, Ctrl+C to the console (a key press): the target, the bystander and the
+  starter all get it; in its own process group, Ctrl+C to that group: nobody, unless the target itself re-enables
+  Ctrl+C (then it alone gets it); Ctrl+Break to that group: the target alone;
+- the target started on a windowless console OF ITS OWN (CREATE_NO_WINDOW, no new group), Ctrl+C raised there by a helper
+  that joins that console: the target alone. PING ended 0xC000013A; a C#Bash script's INT trap ran (exit 3); a script
+  running that script saw 3 and went on;
+- a process started under a Claude Code call inherits "ignore Ctrl+C": the first run, which did not clear it, delivered
+  Ctrl+C to nobody (its positive control failed: the run is void); the starter must clear it, as tools/launch does.
+Today's `kill -INT` on another program ends its tree with no trap run (`wait` gives 255); on a background ( ) the trap runs.
+[CLAUDE] so `kill -INT <pid>` cannot deliver a real Ctrl+C to an arbitrary program: on a Claude Code session's shared
+console it would hit the session's other calls. Position: drop it; if other sessions need this, `timeout -s INT <secs>
+<program>` is the place, because timeout starts the program and can give it its own console (today it sends Ctrl+Break for
+every signal but KILL: KNOWN_LIMITATIONS). Not measured: timeout doing so. tools/launch --ctrl-c already serves this repo.
+
+## 2026-12-24 -- RECORD: bugs list 53, `wait` after `kill` on a Windows program gives 255, bash 128+signal
+**Status:** Open; found during the Ctrl+C spike, not started (his go). Measured on 1219: PING in the background, killed by
+TERM, KILL or INT, `wait` gives 255; GNU bash (WSL) 143 for TERM, 137 for KILL. In KNOWN_ISSUES, Open. [CLAUDE] cause not
+read in the code; the likely shape is the killed process's own exit code (-1) passed on, not the signal kill was given.
+
+## 2026-12-24 -- RECORD: the hold on E:/Claude/Installer/release/ is back: Defender flagged a test installer built with InstallGen 0.7.0
+**Status:** Record (installer-1f). On the architect's VM, Defender flagged it when it ran, as "Defense Evasion"; cause
+unknown; the same file scans clean here. A release that must go out uses 0.6.2 (E:/Claude/Installer/out/release-0.6.2/).
+Checked here: hg-1229's installer (built with 0.6.2; SHA-256 61e38b1f...0b09) scans clean on demand (signatures
+1.467.144.0), and the event log's five newest detections do not name it. [CLAUDE] thin evidence: real-time protection is
+off on this PC, so nobody has shown hg-1229's installer running under live Defender. Told installer-1f, with a lead: the
+detections here are VirTool:Win32/DefenderTamperingRestore, about Defender policy values and no file; the threat's exact
+name on the VM would tell whether its alert is that one.
+
+## 2026-12-24 -- RECORD: every release's installer meets a live Defender first (Installer DEC-122, his "yes"); our release script does not wait for it yet
+**Status:** The rule is RULED (read in E:/Claude/Installer/DECISIONS.md, DEC-122; relayed by installer-1f); how our tools
+keep it is OPEN, for him before the next publish that makes a release. The rule: before a release is published, its
+finished installer is downloaded in a browser on the VM guy-windows10 and run there, Defender on, by his hands; one that
+Defender flags does not go out until that is dealt with. Why: one 0.7.0 test installer was quarantined there
+(Behavior:Win32/DefenseEvasion.A!ml, a machine-learning verdict), near-identical ones not; cause unknown. So the lead given
+to installer-1f earlier today (VirTool:Win32/DefenderTamperingRestore) was wrong: withdrawn. Both holds on
+E:/Claude/Installer/release/ are ended. hg-1229: installer-1f reads his words as: downloaded on the VM, ran, no alert.
+[CLAUDE] the gap: tools/release.sh creates the release with draft: false, public at once. Position: create it as a DRAFT
+(only the signed-in owner sees and downloads it), stop, and publish the draft on his word after the VM run; releases/latest
+keeps serving the old one meanwhile. Falsifier: if he does not sign in to GitHub on the VM, a draft cannot be downloaded
+there, and another place must hold the file. Not tried.
+
+## 2026-12-24 -- RULED: publish first, test after, retract if flagged (C#Bash's releases; amends how Installer DEC-122 applies here)
+**Status:** Ruled. On Claude's proposal of a draft release that waits for his VM run, he answered: *"yeah, we will
+'reteact' the publish after the fact, i don't think we will have a problem and the test is easest after the publish and we
+can dl and run the installer."* ("reteact" read as "retract".) So tools/release.sh stays as it is; after a publish that
+makes a release he downloads the published installer on guy-windows10 and runs it with Defender on; a flagged release is
+retracted. Closes the gap left open in "RECORD: every release's installer meets a live Defender first"; the draft
+proposal is dropped. [CLAUDE] agreed: the published file, by its public link, is exactly what a user gets, and a draft
+would test a different download; the cost is that a user could download a flagged installer before the run, so the run
+belongs soon after the publish and Claude's publish report asks for it. How to retract, Claude's position, untested: turn
+the release back into a draft, so releases/latest serves the one before it, and say so in KNOWN_ISSUES. Read as C#Bash's
+rule only; whether it is every product's is the Installer project's to settle with him (installer-1f told).
+
+## 2026-12-24 -- BUG FIXED (bugs list 53): `wait` gives 128 + the signal for a program ended by `kill` or `pkill`; `pkill -0` only looks
+**Status:** Built (his "yes" to the fix and a local deploy; no publish); suite and deploy follow. **Cause (read in the code):** Windows
+ends a process with an exit code; Process.Kill's is -1, passed on as 255. And a job ended by the interrupt flag was given
+143 whatever the signal. **Fix:** `kill` (a job, `$!` or a real pid) and `pkill` note the signal for the process id
+(Builtins.NoteSignal) before ending it; the shell that started it takes the note when it ends: noted AND exit code -1 gives
+128 + the signal, so a program that ended by itself first keeps its own status. A note left on an id is dropped when a new
+program gets that id. A job keeps its signal (BackgroundJob.KillSignal). Nothing on the path of a program nobody kills but
+two null checks. **Found on the way, fixed in the same place (outside what he was asked: told in the report):** `pkill`
+ignored its signal, so `pkill -0` ENDED what it matched; it now only looks. **Test:** kill_status_gnu (GNU via WSL), red
+on 1219 in 12 rows, green on the new build. [CLAUDE] not covered: a program another shell or Task Manager ends still gives
+255 (no signal is known), and bash's "Killed" / "Terminated" notices on stderr, which C#Bash does not print.
+Also (installer-1f): E:/Claude/Installer/release/ is InstallGen 0.7.1 (a wrong answer at the folder question is asked
+again); C#Bash's release order is its DEC-123.
+
+## 2026-12-24 -- RECORD: DEPLOYED 1236 (bugs list 53: `wait` after `kill`; `pkill -0`)
+**Status:** Record. `1.0.0+hg.65a8ee8e2a2f 1236` in ~/.bash/bin and dist/ (rollback *.rev1219); deploy's suite (--detached)
+375/0, battery 221 of 237 (baseline 216); the installed build gives 143 for a killed PING. NOT published.
+
+## 2026-12-25 -- RULED: `kill -INT` as a real Ctrl+C is dropped (his "Yes, but how does ctrl-c reach the target now?")
+**Status:** Ruled. Asked "Do you agree to drop the `kill -INT` idea?" after the spike of 2026-12-24 (a Ctrl+C reaches every
+program on a console; one alone only if it was started on a console of its own). `kill -INT` goes on ending the program.
+[CLAUDE] `timeout -s INT` sending a real Ctrl+C is looked at only if a session asks for it.
+
+## 2026-12-25 -- RECORD: `kill -INT` as a real Ctrl+C stays dropped (his "ok, drop kill -INT"); the reason corrected: the session's hidden console
+**Status:** Record; confirms the entry above after his question "and what about the 'shadow' console?" (the keeper's).
+[CLAUDE] CORRECTION to the SPIKE entry of 2026-12-24, which said a Ctrl+C on a Claude Code session's shared console "would
+hit the session's other calls": it would usually reach nobody. Read in the code: a Claude Code call's C#Bash registers its
+Ctrl+C handler only if it has a console at start (Program.cs), and it joins the keeper's console later, at its first
+program; the keeper registers none. Measured in the spike's void first run: programs started under a call inherit "ignore
+Ctrl+C". Inferred, not tested: the keeper inherits it too. Only a program that turns Ctrl+C back on would get it. So the
+idea fails there because it would not work, not because it would do harm. `kill -INT` goes on ending the program.
+
+## 2026-12-25 -- BUILT, NOT PUSHED: the published installer tested on GitHub's machines (his "yes" to writing it and seeing it first)
+**Status:** AWAITING HIM (the push). His question: *"github can run processes on repos - can it test the installer we post.
+What can be done within the free account?"* From GitHub's documents (2026-12-25): standard machines are free for public
+repositories, 20 jobs at once, 6 hours a job, Windows Server 2022/2025 as administrator, Windows 11 on ARM only; their
+image turns Defender's real-time, behavior and cloud protection off and excludes C: and D:. [CLAUDE] so it cannot replace
+his Defender run on guy-windows10. **What:** .github/workflows/installer.yml, started by hand with a tag (not on the
+release event: a release exists before its installer is uploaded), on both servers, read-only token, no third-party action,
+Git Bash and no PowerShell; it runs tests/installer/published.sh: download by the public link and SHA-256; a first
+silent install (files, build, hard links, PATH untouched); the shell runs; PATH answered yes with a %variable% entry
+there (type and entries kept, once only); the user's config kept; an install over the release before, a shell of it
+running. The script refuses to run outside GitHub Actions or where ~/.bash exists. **Rehearsed here** under PortableGit's
+bash 4.4, every install redirected to scratch and PATH to a scratch registry key: hg-1229 33/33; with the REG_SZ fault
+simulated, that check alone fails; an unknown tag, exit 2. NOT tested: a real install by it, the PATH write by the real
+installer, GitHub itself. **Acceptance:** the first run for hg-1229 passes on both, and one for hg-1197 FAILS on the PATH
+type (it has that fault). [CLAUDE] recalled, unchecked: his fine-grained token needs "Workflows: read and write" to push
+a file under .github/workflows.
+
+## 2026-12-25 -- DOC REVIEW for the publish of 1236 (his "yes": publish with the installer test, then the two GitHub runs)
+**Status:** Done; the publish follows. Benchmark of 1236, 06:15-06:20, all seven other local sessions holding and told over
+after; every row's output equal in all three shells; against 1219's run: startup 6.5 / 6.2 ms, loop +3 %, the rest within
+2 %; the machine as fast as then (launch -15.8 % / -25.0 %, sieve -6.8 % / -9.4 %). PortableGit's bash: loop_big 18.4 s
+against 14.8 (its own swing), pipeline 0.280 against 0.338. README, PERFORMANCE, perf-history (28 builds), 375 cases,
+DEVELOPING names the installer test, KNOWN_ISSUES "Fixed in build 1236 (first released as hg-1241)". A trial installer
+built with InstallGen 0.7.1 passed installer.sh. He says the token now has "Workflows" as well as "Actions", read and
+write; GitHub answers the token (expires 2027-03-19), Actions is enabled; the push is the test of Workflows.

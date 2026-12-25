@@ -12,7 +12,7 @@ The pipeline and the two design documents: [the README's Architecture section](.
 ```sh
 dotnet build -c Release            # builds Bash.sln (.NET 10 SDK)
 Bash/bin/Release/net10.0/Bash.exe   # run it (or: Bash.exe -c '<command>')
-bash tests/run-tests.sh                    # 374 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
+bash tests/run-tests.sh                    # 375 self-checking cases (six need the Native AOT build: five run a lone copy of the shell, icu_lazy checks how AOT loads ICU; --interpreter <exe>; --detached as Claude Code starts a shell)
 bash tests/compat/run-compat.sh            # 237-probe differential battery against WSL's GNU bash
 ```
 
@@ -106,7 +106,7 @@ empty (the baseline lines then show no comparison).
 Bash/        interpreter source (Lexer/ Parser/ Evaluator/ IO/) + Bash.csproj
 docs/        the guides (USING, FEATURES, PERFORMANCE, DEVELOPING), architecture diagrams (SVG), bash startup
              reference, the installer plan, the module documents
-tests/       the test runner (run-tests.sh, cases.tsv) + cases/ and expected/; compat/ (the differential battery); bench/compare3.sh (the benchmark;
+tests/       the test runner (run-tests.sh, cases.tsv) + cases/ and expected/; installer/published.sh (the published installer, really installed on GitHub's Windows machines: the "Published installer" workflow, started by hand); compat/ (the differential battery); bench/compare3.sh (the benchmark;
              --build measures the committed tree against the deployed build); bench/claudecall.sh (what a Claude Code
              Bash call costs, and where it goes); corpus/run-n.sh (bash -n against GNU on 912 real scripts)
 tools/       build-config.sh (the one reader of build.config, this machine's paths; build.config.example); publish-aot.sh (the ship build); deploy.sh, publish.sh, release.sh and installer.sh (the project's own deploy, push,
