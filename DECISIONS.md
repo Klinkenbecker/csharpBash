@@ -18004,3 +18004,165 @@ against 14.8 (its own swing), pipeline 0.280 against 0.338. README, PERFORMANCE,
 DEVELOPING names the installer test, KNOWN_ISSUES "Fixed in build 1236 (first released as hg-1241)". A trial installer
 built with InstallGen 0.7.1 passed installer.sh. He says the token now has "Workflows" as well as "Actions", read and
 write; GitHub answers the token (expires 2027-03-19), Actions is enabled; the push is the test of Workflows.
+
+## 2026-12-25 -- PUBLISHED: hg-1241 (C#Bash build 1236: `wait` after `kill`, `pkill -0`); the installer test on GitHub ACCEPTED by its two runs
+**Status:** Record; AWAITING HIS VM RUN of the hg-1241 installer (Defender on; flagged = retract). GitHub main = git 6ab502d
+= hg 1241; release hg-1241: csharpBash-setup.exe (build 1236, InstallGen 0.7.1, Wombat 216), SHA-256 6257c133...5e81,
+downloaded back; console suite on dist 1236 375/0; ~/.bash upgraded by it; no extraHeader left. The token pushed
+.github/workflows with "Workflows" added. **The GitHub test** ("Published installer", started through the API with the same
+token), each on windows-2022 and windows-2025, ~41 s a machine: hg-1241 (run 51799569636) 33/33 on both; the control
+hg-1197 (run 51799587915) FAILED on both, on the PATH type (REG_SZ) and on USING.md, which it did not carry yet: the
+acceptance written before the push. [CLAUDE] this is the first proof on our own installers of the PATH fault (hg-1197)
+and of its fix. The failed run stays on the public Actions page: a control, not a fault. After each release: start it for
+the new tag, and ask him for the VM run. Not covered: Defender, Windows 10 and 11, the window a double-click shows.
+installer-1f was told the release is out and is owed the VM run's result.
+
+## 2026-12-25 -- RULED: the Defender experiment is about the installer alone; C#Bash is never started through PowerShell
+**Status:** Ruled (scope and rule); the experiment is running. PowerShell is allowed for this one test (his *"for this
+specific test you can use powershell; go"*): the reason for the GitHub check was his *"the whole point of this check was to
+see if defender barfs on the installer?"*. Then: *"this is only a test for installer at this time, there is no reason we
+should not add c#Bash testing later? c#Bash is best run either from a cmd window or from as a 'native' excutable (either
+headless or not)? No part of running c#bash should ever _depend_ on powershell, this is implied by the no powershell
+directive?"* [CLAUDE] agreed on all three: (1) installer now, C#Bash's own tests on GitHub a later item of its own;
+(2) there it is started from cmd, or directly by a program (CreateProcess), with a console and without (DETACHED, as
+Claude Code starts it), the two ways the suite runs already; (3) PowerShell in this experiment is only the means of
+changing Defender's settings, never the way C#Bash is run: the experiment's `& $b -c '...'` lines broke that and also
+failed for it (PowerShell 5.1 strips inner double quotes), so they are dropped, not repaired.
+
+## 2026-12-25 -- RULED: PowerShell in our GitHub tests: only to facilitate the testing, never what the user or the AI depends on
+**Status:** Ruled; the specific authorization the no-PowerShell rule asks for, for GitHub's test machines only. His words
+(corrected by him from "the user does not"): *"Within a test environment on gitup, it is acceptable to use powershell only
+for the purposes of fascilitating testing _as a user or AI_ in such a way the user/AI does not depend on powershell
+(corrected)?"* [CLAUDE] agreed. Read as: allowed, setting the machine up and observing it (Defender on, the mark of the
+web, Windows' logs); not allowed, starting the installer or C#Bash from it, or a check that passes only because it was
+there: those are started from cmd or directly by a program, as a user or Claude Code starts them. The test for a doubtful
+case: would a user or an AI without PowerShell get another result? Then it is over the line. Nothing here changes this
+machine, the product, its installer or its scripts: no PowerShell there. Widens "for this specific test" of earlier today.
+
+## 2026-12-25 -- RULED: C#Bash's GitHub workflow checks that installers work, until the Installer project has its own repository
+**Status:** Ruled; the results so far sent to installer-1f at his request. His words: *"can you report these results to
+installer - Until installer has its own repo, I want to use bash workflow to assure that installers work correctly?"*
+**Results so far (the Defender experiment, branch defender-spike, TEMPORARY: delete it):** hg-1241's installer, Defender's
+real-time, behavior and cloud protection on and the exclusions removed: Server 2022, Server 2025, Windows 11 ARM: exit 0,
+no detection, the EICAR control caught on each. GitHub's Windows 11 image has real-time protection on already; the servers
+do not. The first Windows 11 run hung in the step that scanned, installed and started Bash.exe from PowerShell (no log
+kept); a second, started from cmd, passed in 3 s; the pieces are being run apart. [CLAUDE] today the workflow can test
+only a published C#Bash release. OPEN, for him, not asked yet: an InstallGen under development has no published installer
+to download, so testing one BEFORE a release needs a place for the file; and whether other products' installers are meant.
+
+## 2026-12-25 -- RECORD: GitHub's Windows 11 ARM machines hang only where Defender's settings were changed AND the installer ran (4 of 8); cause unknown
+**Status:** OPEN, for him (the next run). All on windows-11-arm, branch defender-spike; "Defender changed" = the C:/D:
+exclusions removed, cloud reporting, sample submission and block-at-first-sight on (real-time protection is on in that image already).
+
+| Defender changed | installer ran | hung |
+|---|---|---|
+| yes | yes | 4 of 8 (runs 51801046836 1/1, 51804847818 0/1, 51805330108 2/3, 51806547729 1/3) |
+| no | yes | 0 of 6 (51804847818 0/1, 51809129586 0/5) |
+| yes | no | 0 of 5 (51809129586) |
+| no | no | 0 of 5 (51809129586) |
+
+[CLAUDE] 4/8 against 0/16 is about 1 chance in 150 (Fisher's exact, one-sided) of being luck; the machines differ by run,
+so this is evidence, not proof. In the runs with steps, the installer and Bash.exe had ended normally and the machine stopped
+answering (its own step limit did not fire) while only waiting; the first run's place is not known. No log survives a hang.
+Withdrawn on the way: "the definitions update does it" (a machine without it hung). installer-1f's lead (the window held for
+ESC) does not fit: input was a pipe, and the installer ended. Windows Server 2022 and 2025, the same treatment: 2 of 2 fine.
+The combination is what a customer's Windows 11 ARM PC has: not to be waved away. NEXT, Claude's position: 5 machines each,
+Defender changed in all: another program downloaded and run in place of ours; our installer alone, Bash.exe never started;
+the installer and Bash.exe. The first group hanging clears us; the others say which of ours it takes.
+
+## 2026-12-25 -- RECORD: bugs list 54 and 55 (msp430-e0's report): `timeout` cannot stop a built-in blocked on input; `cat` of a serial port wrote nothing
+**Status:** Open, not started (his go). The report: `timeout 10 cat //./COM14 > file` (FTDI, 512 bytes/s, mode's to=on): 0 bytes
+after ~40 s and never ended; a .NET SerialPort reader got 5,119 bytes in 10 s. COM14 is in use: not opened here.
+**54, reproduced without a port:** `sleep 3 | timeout 1 CMD`: cat, cat -n, head, wc, grep, sort, sed, awk, tail, tr, tee and
+md5sum each end after 3.0 s (status 124), GNU's (the first five compared) after 1.0 s. `timeout 1 bash -c cat` too, 3.0 s (the child shell gets
+Ctrl+Break and waits in the same read); `timeout -k 1 1 bash -c cat` ends at 2.0 s, 137: the workaround. Cause (read in
+the code): the command runs on a thread; expiry sets the interrupt flag, which the command sees at its next check, and a
+blocked read never reaches one. If the input never ends, neither does the call.
+**55, not reproduced:** [CLAUDE] a guess: with infinite port timeouts a read returns only when its buffer is full, and a
+64 KB buffer takes 128 s at 512 bytes/s; it would explain 0 bytes at 40 s. Needs a port to measure.
+[CLAUDE] position: 54 first (it can hang a Claude Code call until its own limit), by ending the blocked read itself.
+Also: his "15 machines; go when ready/able": run 51810690262 started (other program / installer alone / installer and Bash).
+
+## 2026-12-25 -- RESULT: the Defender experiment: Defender can be switched on at GitHub and flags nothing of hg-1241; the Windows 11 ARM hang is not ours
+**Status:** Closed (his go for the 15 machines). Run 51810690262, windows-11-arm, Defender's settings changed on all: another
+program (jq 1.7.1, x64, downloaded and run; nothing of ours on the machine) hung 1 of 5; the installer alone 0 of 5; the
+installer and Bash.exe 0 of 5. The rule set before the run: that group hanging clears us. All runs together, Defender
+changed: 4 of 18 with our installer, 1 of 5 with another program, 0 of 5 with nothing run; settings untouched: 0 of 11.
+[CLAUDE] so it goes with that machine once its Defender settings are changed and a new program is run, whoever's; why is
+unknown and is GitHub's or Microsoft's. The earlier 4-of-8 reading was right about the combination, not about us.
+**Defender:** real-time, behavior and cloud protection on, exclusions removed, the EICAR control caught, the installer
+marked as from the internet and run: no detection on Server 2022, Server 2025 and Windows 11 ARM. Branch defender-spike
+deleted; its runs stay on the Actions page. PowerShell was used there only, by his word.
+**For the lasting test, Claude's position (not asked yet):** the Defender part on windows-2022 and windows-2025 only, with
+the EICAR control as a gate (not caught: the run says nothing); the installer started by cmd; installer-1f's checks that
+apply (the log beside the installer, a re-run over the same version, input ending at the PATH question); then release.sh
+starts the workflow after a release and waits, up to ~10 minutes. The automatic step he said yes to comes with it.
+
+## 2026-12-25 -- BUG FIXED (bugs list 54): an interrupt ends the wait itself; and Ctrl+C again stops a script waiting for the keyboard
+**Status:** Built (his "yes": the `timeout` fix deployed locally, then the lasting installer test, nothing pushed until he has
+seen both). **Cause:** a builtin runs on a thread nothing can kill; `timeout`, Ctrl+C and `kill` of a job set a flag it reads
+between reads, and one inside a read never got there. **Fix (Bash/Evaluator/BlockedIo.cs):** every wait registers, then looks
+at the flag; RequestInterrupt sets the flag, then wakes: an in-process pipe by its monitor, a read inside Windows by
+CancelSynchronousIo, given under the registry's lock so a thread that has left its read is never cancelled in something
+else, repeated every 5 ms (a pulse ends the pause) for the moment between registering and the read, 2 s at most. StdinStream
+wraps this process's stdin; DeviceStream (`//./...`, /dev/tty) stays a FileStream, its CopyTo overridden (FileStream's own goes
+past Read: found by the named-pipe spike, the unit cases did not see it). StoppedException is turned into the shell's
+interrupt in TryExecute (else a child shell died of it unhandled, and a killed `( cat ) &` gave 1), except under `timeout`,
+whose interrupt it is.
+**Found on the way:** (a) from 1206 (published in 1219 and 1236) Ctrl+C no longer ended a script waiting in `read` or `cat`
+at a console: the handler keeps the process alive and the wait went on. [CLAUDE] 1206's test had only loops and `sleep`.
+Fixed here. (b) bugs list 56: a background job's output is lost when the loop or group that started it is redirected to a
+file and ends first; GNU keeps it; in 1236 too. (c) bugs list 57: grep of a device by name, "Stream does not support
+seeking". (d) to check, not measured against GNU: an INT during `<( sleep 6 )` seemed lost (rc 0, the script went on).
+**Tests:** timeout_blocked_gnu (GNU: 19 commands, own stdin, a child shell, a full pipe, a killed job, nothing lost), red on
+1236 in 23 lines; blocked_read_ctrl_c (authored, a real Ctrl+C in a windowless console), red on 1236. Suite 371/0 on the JIT
+build. NOT covered: /dev/tty (needs a visible window), a write blocked in a full Windows pipe (stdout), a serial port (55).
+
+## 2026-12-25 -- RECORD: DEPLOYED 1249 (bugs list 54); BUILT, NOT PUSHED: the lasting installer test, started by release.sh
+**Status:** AWAITING HIM: both to be shown before anything is pushed (his "yes"). **Deployed** `1.0.0+hg.90431d02146e 1249`
+(rollback *.rev1236): suite (--detached) 377/0, battery 221 of 237; the installed build stops a waiting `cat` at 1014 ms. Speed,
+1236 / 1249, 25 alternating rounds, medians: pipeline 0.0977 / 0.0958, coreutils 0.0418 / 0.0420, loop 0.1564 / 0.1546, find
+0.0131 / 0.0129: no slower.
+**The test:** installer.yml has two jobs, each on windows-2022 and windows-2025: install (published.sh, now 38 checks: the log
+beside the installer says what the output says, a re-run of the same version changes nothing, the input ending at the PATH
+question takes its default; from installer-1f's three) and defender (protection on, the EICAR file as the gate, "no
+verdict" when it is not caught; the installer marked as from the internet and started by cmd, "y" to PATH; two minutes
+later any detection of ours, or a file gone, fails). Windows 11 ARM is left out (it hangs, see above). tools/installer-test.sh
+starts it with the publish token, waits up to 15 minutes, prints each job and each failed check; release.sh runs it last;
+a failure is exit 3, which publish.sh reports as published, released, test failed: the release stays, retracting is his.
+**Tried:** published.sh rehearsed under Git Bash 4.4 with every install redirected: 38/38, and 37/38 with the log broken on
+purpose; installer-test.sh for real against the workflow now on GitHub: hg-1241 passed (run 51821441303), hg-1197 failed with
+its two reasons (run 51821544430). NOT tried: the defender job as written, and release.sh's and publish.sh's new endings.
+
+## 2026-12-25 -- RECORD: the finished installer test tried on GitHub: hg-1241 passes, a control fails; each run is recorded
+**Status:** Step 1 of his "yes, go" (record the results; try the test; fix bugs list 56; benchmark and publish). His question
+*"the publish script now includes running the workflow and recoring the result?"*: it ran it and only printed; now
+tools/installer-test.sh adds an entry to tests/installer/results.md (each job's outcome, count, failed checks, Defender's verdict,
+the InstallGen, the run's link, a line for the run by hand), committed here after the publish and out with the next one.
+Tried from a temporary branch (installer-test-trial, deleted): hg-1241 PASSED, install 38/38 and Defender "nothing of ours was
+flagged", on both servers (run 51827985801). Control (run 51828374850): hg-1197 with a second EICAR file under another name:
+FAILED on all four, the install jobs on PATH's type and USING.md, the defender jobs on "DEFENDER FLAGGED": so both can fail.
+The control's entry is left out of results.md: it would read as a release flagged. Also his "1/ live == deployed?": yes; the words
+are deployed (this machine) and published (GitHub), "live" is not used.
+
+## 2026-12-25 -- BUG FIXED (bugs list 56): a background job has its own handle on the file its output goes to
+**Status:** Built (step 2 of his "yes, go"); deploy follows. Wider than first logged: a loop, group, function, `2>`, `>>`, `3>`
+and nested redirects all lost a job's output when they ended first, and 8 jobs writing 10 lines each to one file left 53
+lines, 44 whole (one shared StreamWriter). **Fix (JobOutput.cs):** at `&` each file the job's stdout, stderr and descriptors
+lead to is opened again for the job, appending (the kernel puts each write at the end), with a writer of its own (one for
+both after 2>&1); the starting shell's own `> f` (RedirectFile) writes at the end from then on too, as bash's fork shares one
+offset. Programs already got a handle of their own. **Test:** job_output_file_gnu (GNU), red on 1249 in 12 lines; suite 372/0 on
+the JIT build. Not covered: `<>`, `setsid -f` of a builtin.
+**OPEN, HIS (bugs list 58):** the same loss through a pipe (`{ job & echo now; } | cat`) and `$( )`. bash waits there until every
+job has closed the pipe, so matching it makes C#Bash wait where it returns today: `x=$(server & echo $!)` hangs in bash,
+returns here. [CLAUDE] position: match bash, except for a job whose own redirects take its output elsewhere (bash does not
+wait for those either); not built without his word, because calls that return now could then wait.
+
+## 2026-12-25 -- DOC REVIEW for the publish of 1254 (step 3 of his "yes, go"); RECORD: DEPLOYED 1254
+**Status:** Done; the publish follows. DEPLOYED `1.0.0+hg.abf29c4f4a51 1254` (rollback *.rev1249): suite (--detached) 378/0, battery
+221 of 237. Benchmark of 1254, 10:43-10:48, all four other local sessions holding and told over after; every row's output
+equal in all three shells; against 1236's run of the same morning every row within 3 % but `find`, 0.016 / 0.015 (the last digit);
+the machine as fast as then (launch -18.4 % / -26.3 %, sieve -6.5 % / -10.3 %). README, PERFORMANCE, perf-history (29 builds),
+378 cases, KNOWN_ISSUES "Fixed in build 1254 (first released as hg-1255)". The installer is built with InstallGen 0.7.2 from
+E:/Claude/Installer/release/ (installer-1f has ended; its PROJECT_CONTEXT, 2026-12-25: finished, committed, no run under a live
+Defender yet); a trial one passed installer.sh. This publish is the first whose release.sh starts the installer test itself.

@@ -357,7 +357,7 @@ public sealed class Evaluator
 	// architect, 2026-10-04: never Thread.Sleep for synchronization).
 	private volatile bool _interrupted;
 	private readonly ManualResetEventSlim _interruptEvent = new(false);
-	public void RequestInterrupt() { _interrupted = true;  _interruptEvent.Set(); }
+	public void RequestInterrupt() { _interrupted = true;  _interruptEvent.Set(); BlockedIo.Wake(); }
 	public void ClearInterrupt()   { _interrupted = false; _interruptEvent.Reset(); }
 	public bool Interrupted => _interrupted || (_parent?.Interrupted ?? false);
 
@@ -903,13 +903,15 @@ public sealed class Evaluator
 		{
 		var job = new BackgroundJob { Id = NextJobId(), Command = DescribeNode(node), Background = true, Finished = _jobFinished,
 			Stages = node is Pipeline p ? p.Commands.Select(s => DescribeNode(s.Command)).ToList() : [] };
-		var stdio = ConsoleMux.Capture();   // the job writes wherever its parent was writing
+		var stdio = ConsoleMux.Capture();   // the job writes wherever its parent was writing, a file through its own handle (below)
 		// Its own copy of the shell, taken NOW, as bash forks one at `&`. Jobs ran on this shell's own
 		// state: `for f in *; do gzip "$f" & done` read $f after the loop had moved on (the last file,
 		// every time), and a job's `cd` or assignment changed the parent (DECISIONS 2026-10-05).
 		var shell = new Evaluator(this, sharesInterrupts: false) { _subshellBase = _subshellBase + _subshellDepth + 1 };
 		shell._env.Detach();   // this shell goes on and may `cd`: the job resolves its paths itself (2026-10-17)
 		job.Shell = shell;
+		var output = new JobOutput();
+		stdio = output.Own(stdio, shell._fds);
 		job.Thread = new Thread(() =>
 			{
 			ConsoleMux.Apply(stdio);
@@ -919,7 +921,7 @@ public sealed class Evaluator
 			catch (ExitException ex) { job.ExitCode = ex.Code; }
 			catch (InterruptException) { job.ExitCode = 128 + job.KillSignal; }   // `kill -SIG %n`
 			catch          { job.ExitCode = 1; }
-			finally        { job.Done = true; }
+			finally        { output.Dispose(); job.Done = true; }
 			}) { IsBackground = true };
 		_jobs.Add(job);
 		_env.LastBackgroundPid = job.Pid;
@@ -1318,7 +1320,7 @@ public sealed class Evaluator
 	public static System.IO.Stream? CurrentRawStdin()
 		{
 		var raw = ConsoleMux.RawIn
-		       ?? (ConsoleMux.InSlot is null && Console.IsInputRedirected ? Console.OpenStandardInput() : null);
+		       ?? (ConsoleMux.InSlot is null && Console.IsInputRedirected ? new StdinStream() : null);
 		if (raw is null) return null;
 		if (ConsoleMux.In is LfReader lf && lf.TakeBuffered() is { Length: > 0 } pending)
 			return new PrefixedStream(ShellEncoding.Utf8.GetBytes(pending), raw);
@@ -3336,7 +3338,7 @@ public sealed class Evaluator
 						break;
 						}
 					System.IO.FileStream fs;
-					try { fs = append ? ShellFile.Append(target) : ShellFile.Create(target); }
+					try { fs = append ? ShellFile.Append(target) : ShellFile.CreateForRedirect(target); }
 					catch (Exception ex) { throw RedirectFailed(scope, $"{rawTarget}: {RedirectMessage(target, ex, kind is not RedirectKind.Input)}"); }
 					// ShellEncoding, not the default: StreamWriter's default UTF-8 THROWS on a lone
 					// surrogate, so `printf '\xff' > file` died with an encoder error (2026-09-12).
@@ -3393,7 +3395,7 @@ public sealed class Evaluator
 						{
 						// 3>file: open a numbered descriptor for later `>&3` / `read -u 3`
 						System.IO.FileStream nfs;
-						try { nfs = append ? ShellFile.Append(target) : ShellFile.Create(target); }
+						try { nfs = append ? ShellFile.Append(target) : ShellFile.CreateForRedirect(target); }
 						catch (Exception ex) { throw RedirectFailed(scope, $"{rawTarget}: {RedirectMessage(target, ex, kind is not RedirectKind.Input)}"); }
 						scope.TrackFd(_fds, ShellToken,fd, nfs);
 						break;
@@ -3402,7 +3404,7 @@ public sealed class Evaluator
 					if (Options.NoClobber && r.Kind == RedirectKind.Output && File.Exists(target))
 						{ throw RedirectFailed(scope, $"{rawTarget}: cannot overwrite existing file"); }
 					System.IO.FileStream fs;
-					try { fs = append ? ShellFile.Append(target) : ShellFile.Create(target); }
+					try { fs = append ? ShellFile.Append(target) : ShellFile.CreateForRedirect(target); }
 					catch (Exception ex) { throw RedirectFailed(scope, $"{rawTarget}: {RedirectMessage(target, ex, kind is not RedirectKind.Input)}"); }
 					// ShellEncoding, not the default: StreamWriter's default UTF-8 THROWS on a lone
 					// surrogate, so `printf '\xff' > file` died with an encoder error (2026-09-12).
@@ -3612,7 +3614,7 @@ public sealed class Evaluator
 			: new TextWriterStream(w);
 		return fd switch
 			{
-			0 => ConsoleMux.RawIn ?? (ConsoleMux.InSwapped ? System.IO.Stream.Null : Console.OpenStandardInput()),
+			0 => ConsoleMux.RawIn ?? (ConsoleMux.InSwapped ? System.IO.Stream.Null : new StdinStream()),
 			1 => ConsoleMux.OutSwapped ? Onto(ConsoleMux.Out) : Console.OpenStandardOutput(),
 			_ => ConsoleMux.ErrSwapped ? Onto(ConsoleMux.Err) : Console.OpenStandardError(),
 			};

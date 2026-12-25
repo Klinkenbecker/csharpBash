@@ -1,7 +1,14 @@
-# The published installer, really installed on clean Windows machines (what is checked: tests/installer/published.sh).
-# Started by hand: the repository's Actions page, "Published installer", "Run workflow". Not on the release event: a
-# release appears before its installer has been uploaded.
+# The published installer, tested on clean Windows machines as a user meets it.
+#   install    really installs it and checks the result (tests/installer/published.sh)
+#   defender   runs it, marked as downloaded from the internet, with Microsoft Defender's live protection switched on (it is
+#              off on these machines); fails when Defender flags anything of ours, or was not working
+# Started by tools/installer-test.sh, which tools/release.sh runs once the installer is up; or by hand: the repository's Actions
+# page, "Published installer", "Run workflow". Not on the release event: a release appears before its installer is uploaded.
+# PowerShell only sets Defender up and reads what it found; the installer is started by cmd, as a user starts it.
+# Not here: Windows 11 (GitHub has it on ARM only, and those machines stop answering once Defender's settings are changed and any
+# new program runs), Windows 10, and the installer's own window.
 name: Published installer
+run-name: Published installer ${{ inputs.tag || '(latest)' }}
 
 on:
   workflow_dispatch:
@@ -33,3 +40,64 @@ jobs:
           TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: bash repo/tests/installer/published.sh "$TAG"
+
+  defender:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag }}
+      SETUP: C:\Users\Public\Downloads\csharpBash-setup.exe
+      CONTROL: C:\Users\Public\Downloads\control.com
+    steps:
+      - name: Switch Defender on
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          foreach ($p in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $p }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableBlockAtFirstSeen $false -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples
+          Start-Sleep 20
+          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, BehaviorMonitorEnabled, IoavProtectionEnabled, AntivirusSignatureVersion
+          exit 0
+      - name: Defender must catch the EICAR test file, or this run says nothing
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # in pieces, so this file is not itself taken for it
+          $s = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-' + 'ANTIVIRUS-TEST-FILE!$H+H*'
+          try { [IO.File]::WriteAllText($env:CONTROL, $s) } catch { "write refused" }
+          foreach ($i in 1..12) {
+            Start-Sleep 5
+            if (@(Get-MpThreatDetection | Where-Object { $_.Resources -match 'control\.com' }).Count) { "caught: Defender is working"; exit 0 }
+          }
+          "::error::DEFENDER WAS NOT WORKING (the EICAR test file was not caught): no verdict on the installer"
+          exit 1
+      - name: Download the installer, marked as from the internet
+        shell: cmd
+        run: |
+          set "URL=https://github.com/%GITHUB_REPOSITORY%/releases/latest/download/csharpBash-setup.exe"
+          if not "%TAG%"=="" set "URL=https://github.com/%GITHUB_REPOSITORY%/releases/download/%TAG%/csharpBash-setup.exe"
+          curl.exe -sSfL --retry 3 -o "%SETUP%" "%URL%" || exit /b 1
+          (echo [ZoneTransfer]&echo ZoneId=3)> "%SETUP%:Zone.Identifier"
+          more < "%SETUP%:Zone.Identifier"
+          certutil -hashfile "%SETUP%" SHA256
+      - name: Run it, answering yes to PATH
+        shell: cmd
+        run: |
+          echo y| "%SETUP%"
+          if errorlevel 1 echo ::error::the installer ended with %ERRORLEVEL% under Defender& exit /b 1
+      - name: Two minutes later, what Defender says
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Start-Sleep 120
+          if (-not (Get-MpComputerStatus).RealTimeProtectionEnabled) { "::error::DEFENDER WAS NOT WORKING at the end: no verdict"; exit 1 }
+          $ours = @(Get-MpThreatDetection | Where-Object { -not ($_.Resources -match 'control\.com') })
+          foreach ($d in $ours) { "::error::DEFENDER FLAGGED $((Get-MpThreat | Where-Object ThreatID -eq $d.ThreatID).ThreatName): $($d.Resources -join ' | ')" }
+          foreach ($f in $env:SETUP, "$env:USERPROFILE\.bash\bin\Bash.exe", "$env:USERPROFILE\.bash\bin\wombat.exe") { if (-not (Test-Path $f)) { "::error::GONE: $f"; $gone = 1 } }
+          if ($ours.Count -or $gone) { exit 1 }
+          "nothing of ours was flagged"

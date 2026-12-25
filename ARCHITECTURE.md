@@ -513,7 +513,7 @@ prompt. The standard bash startup sequence this mirrors is captured in
 
 There is no Unix signal delivery on Windows, so:
 
-- **Ctrl-C** is handled by a polled interrupt flag. `Console.CancelKeyPress` calls
+- **Ctrl-C** is handled by an interrupt flag, and a builtin waiting in a read has the wait ended. `Console.CancelKeyPress` calls
   `RequestInterrupt`; loop and command boundaries call `CheckInterrupt`, which throws
   `InterruptException`; the REPL catches it, prints a newline, and sets `$?` to 130. During
   line editing the editor takes Ctrl-C as input instead.

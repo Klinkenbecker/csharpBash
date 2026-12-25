@@ -197,6 +197,16 @@ public sealed partial class Builtins(ShellEnvironment env, Evaluator eval)
 			Unserviced.Log(ex.Tool, ex.Option, ex.Message, args, "failed, exit 2");
 			return true;
 			}
+		// stopped while it waited or looped because its shell is interrupted (Ctrl+C, `kill` of the job): the shell acts on it
+		// here, its INT trap or InterruptException; it passed for a broken pipe, which nothing above a lone command catches.
+		// Under `timeout` the interrupt is timeout's own, which ends the command there.
+		catch (StoppedException) when (Evaluator.CurrentJob is not { Background: false })
+			{
+			try { FlushBuffered(); } catch (Exception) { }   // before what a trap prints
+			_eval.CheckInterrupt();
+			exitCode = 130;
+			return true;
+			}
 		// a write to a stdout closed or open for reading (`>&-`, `1< f`): bash's EBADF, in bash's words for its builtins
 		// (`bash: line 1: echo: write error: Bad file descriptor`) and GNU's for a tool (`cat: write error: ...`), status 1
 		// (KNOWN_ISSUES 2026-11-16: it was written as usual, or nowhere)

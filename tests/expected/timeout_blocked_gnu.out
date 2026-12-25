@@ -1,0 +1,34 @@
+awk 1: 124 in time
+cat -: 124 in time
+cat -n: 124 in time
+cat: 124 in time
+cut -c1: 124 in time
+grep x: 124 in time
+head -3: 124 in time
+md5sum: 124 in time
+nl: 124 in time
+od -c: 124 in time
+sed s/a/b/: 124 in time
+sort: 124 in time
+tail -1: 124 in time
+tee /dev/null: 124 in time
+tr a b: 124 in time
+uniq: 124 in time
+wc -c: 124 in time
+wc -l: 124 in time
+xargs echo: 124 in time
+== the shell's own stdin
+cat: 124 in time
+goes on
+== a child shell waiting
+124 in time
+== a full pipe
+yes: 124 in time
+== a job killed while it waits
+143
+== nothing lost
+one
+124
+two
+== again and again
+124 124 124 124 124 124 124 124 124 124 

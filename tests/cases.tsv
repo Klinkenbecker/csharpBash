@@ -377,3 +377,6 @@ keeper_console	cases/keeper_console.sh			2026-12-19 (RULED: the keeper replaces 
 read_console_keys	cases/read_console_keys.sh			2026-12-19: read from a console with -t or -n reads key by key: -t gives up with 142 keeping what was typed, -n needs no Enter (authored)
 script_ctrl_c	cases/script_ctrl_c.sh			2026-12-19 (bugs list 51): Ctrl+C in a console reaches a script as an interrupt: the INT trap runs, a loop running a program in $( ) stops with 130 (authored)
 kill_status_gnu	cases/kill_status_gnu.sh			2026-12-24 (bugs list 53): wait gives 128 + the signal for a program or ( ) job ended by kill or pkill (was 255, or 143 for any signal); pkill -0 only looks (it ended the program) (GNU)
+timeout_blocked_gnu	cases/timeout_blocked_gnu.sh			2026-12-25 (bugs list 54): timeout and kill end a builtin that is waiting for input or for room in a pipe; it went on until the input ended (GNU)
+blocked_read_ctrl_c	cases/blocked_read_ctrl_c.sh			2026-12-25: Ctrl+C and timeout end a script waiting for the keyboard (read, cat); from 1206 it waited on (authored)
+job_output_file_gnu	cases/job_output_file_gnu.sh			2026-12-25 (bugs list 56): a background job keeps its own handle on the file its output goes to: it was lost when the redirect ended first, and jobs at once spoiled each other's lines (GNU)

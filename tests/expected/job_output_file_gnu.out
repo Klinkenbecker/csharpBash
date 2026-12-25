@@ -1,0 +1,17 @@
+loop: job 1 job 2 job 3 
+group: x 
+stderr: x 
+append: first x 
+fd 3: x 
+function: x 
+2>&1: x e 
+nested: in / out 
+a program's output: there
+a pipeline: 1 
+a job's job: top mid deep 
+8 jobs of 10 lines: 80, whole: 80
+taking turns: a job b c d 
+exec: a job b 
+fd 3, turns: a job b 
+written meanwhile: later 
+nothing holds them

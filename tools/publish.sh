@@ -112,4 +112,6 @@ echo "publish: GitHub main = git $("$GIT" rev-parse --short HEAD) = hg rev $tip"
 # 6. the release: the installer built from the deployed Bash.exe, and its .sha256, attached to GitHub release hg-<tip>
 #    (docs/installer-plan.md, phase 1), made only when the newest release lacks this Bash.exe or this Wombat build; its
 #    own contract tool, so a release that fails after the push above can be retried alone
-bash "$root/tools/release.sh" "$tokfile" || die "pushed, but the release failed: retry with 'bash tools/release.sh <token-file>'"
+bash "$root/tools/release.sh" "$tokfile"; rrc=$?
+[ $rrc -ne 3 ] || die "published and released, but the installer test on GitHub failed or did not start (above): whether to retract the release is the architect's"
+[ $rrc -eq 0 ] || die "pushed, but the release failed: retry with 'bash tools/release.sh <token-file>'"

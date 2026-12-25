@@ -7,7 +7,7 @@
 #
 # IT REALLY INSTALLS: it changes this user's PATH and deletes ~/.bash. It refuses to run outside GitHub Actions, and
 # where ~/.bash already exists. (tools/installer.sh has the check that is safe anywhere, a redirected install.)
-# Not tested here: Microsoft Defender, which is off on GitHub's machines, and the installer's window.
+# Not tested here: Microsoft Defender (the workflow's other job) and the installer's window.
 # Exit 0: every check passed; 1: one or more failed, each on a line of its own; 2: it could not run.
 # Control: hg-1197's installer writes PATH back as REG_SZ, so a run for that tag must fail.
 set -u
@@ -65,12 +65,19 @@ installed() { # installed <when>: the released build is there, whole, and runs
 	check "$1: git.exe is wombat.exe" [ "$bin/git.exe" -ef "$bin/wombat.exe" ]
 }
 
+report() { tr -d '\r' | grep -E '^  .*(written|left alone|hard link|copy of|PATH:)|^Done'; }   # what was done, line by line
+log_agrees() { # log_agrees <output>: <installer>.log ends with this run, saying the same
+	[ -s "$setup.log" ] || { echo "      no $setup.log"; return 1; }
+	is "$(awk '/^=====/ { last = "" } { last = last $0 "\n" } END { printf "%s", last }' "$setup.log" | report)" "$(report < "$1")"
+}
+
 # ── 1. a first install, every question at its default: PATH untouched ──
 old='%USERPROFILE%\published-test;C:\published test'
 path_set "$old"
 "$setup" --silent < /dev/null > "$work/1.txt" 2>&1; rc=$?
 echo "== 1. first install, --silent"; cat "$work/1.txt"
 check "first install: exit 0" is $rc 0
+check "first install: its log says the same as its output" log_agrees "$work/1.txt"
 installed "first install"
 for f in KNOWN_ISSUES.md KNOWN_LIMITATIONS.md USING.md bin/claude.cmd etc/gitconfig etc/csharpBash.config wombat/README.md; do
 	check "first install: $f is there" [ -s "$home/$f" ]
@@ -93,6 +100,7 @@ echo '# a setting of the user' >> "$home/etc/csharpBash.config"
 printf 'y\n' | "$setup" > "$work/3.txt" 2>&1; rc=${PIPESTATUS[1]}
 cat "$work/3.txt"
 check "PATH yes: exit 0" is "$rc" 0
+check "PATH yes: its log says the same as its output" log_agrees "$work/3.txt"
 check "PATH yes: the folder is on PATH, once" is "$(path_count "$USERPROFILE\\.bash\\bin")" 1
 check "PATH yes: the entry with a %variable% is kept as written" is "$(path_count '%USERPROFILE%\published-test')" 1
 check "PATH yes: the other entry is kept" is "$(path_count 'C:\published test')" 1
@@ -100,7 +108,14 @@ check "PATH yes: PATH still expands %variables%" is "$(path_type)" REG_EXPAND_SZ
 check "PATH yes: the user's csharpBash.config is kept" grep -qxF '# a setting of the user' "$home/etc/csharpBash.config"
 "$setup" --silent < /dev/null > "$work/3b.txt" 2>&1; rc=$?
 check "a third install: exit 0" is $rc 0
+check "a third install: the same version again changes nothing" has "$work/3b.txt" "Done. 0 files installed,"
 check "a third install: the folder is still on PATH once" is "$(path_count "$USERPROFILE\\.bash\\bin")" 1
+
+# the input ends at the PATH question: its default, no; the install itself is done
+path_set "$old"
+"$setup" < /dev/null > "$work/3c.txt" 2>&1; rc=$?
+check "input ends at the PATH question: exit 0" is $rc 0
+check "input ends at the PATH question: PATH unchanged" is "$(path_type) $(path_raw)" "REG_EXPAND_SZ $old"
 
 # ── 4. over the release before it, while that one is running ──
 if [ -n "$older" ]; then

@@ -30,13 +30,15 @@
 #   5. this machine's own install (~/.bash/bin) is upgraded by running the downloaded installer --silent (PATH: its
 #      default, not added), then checked: the released build (its stamp and SHA-256), sh.exe the same file
 #      (2026-11-02), the start file and KNOWN_ISSUES.md (2026-11-07), and KNOWN_LIMITATIONS.md (2026-11-12).
+#   6. tools/installer-test.sh: the published installer tested on GitHub's machines (2026-12-25); failed: exit 3, the
+#      release stays.
 # The token reaches curl on its standard input (`--config -`), never on a command line, and nothing prints it.
 # --dry-run: everything up to the first request, then what would be sent; needs no token and no network.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 die() { echo "release: $*" >&2; exit 2; }
-. "$root/tools/build-config.sh"; build_config git   # as publish.sh: configured in tools/build.config, never searched for
+. "$root/tools/build-config.sh"; build_config git installgen   # as publish.sh: configured in tools/build.config, never searched for
 GIT=$bc_git
 REPO=Klinkenbecker/csharpBash
 [ $# -ge 1 ] || die "usage: tools/release.sh <token-file> [--dry-run]"
@@ -163,3 +165,9 @@ grep -qxF "**This copy:** installed with $stamp." "$HOME/.bash/KNOWN_ISSUES.md" 
 grep -qxF "**This copy:** installed with $stamp." "$HOME/.bash/KNOWN_LIMITATIONS.md" 2>/dev/null ||
 	{ echo "release: $HOME/.bash/KNOWN_LIMITATIONS.md does not name $stamp after the install" >&2; exit 1; }
 echo "release: this machine's install upgraded by it: $bin/Bash.exe = $stamp; $(grep -o 'sh\.exe: \(hard link\|copy of\)[^\r]*' "$work/install.log" | head -1)"
+
+# 6. the published installer tested on GitHub's machines, really installed and run under a live Defender (2026-12-25; the
+#    architect's yes): waited for, up to 15 minutes. The release is out by now: a failure says so with a status of its own,
+#    3, and retracts nothing, which is his to decide
+built=$("$bc_installgen" --version 2>/dev/null | head -1 | tr -d '\r')
+bash "$root/tools/installer-test.sh" "$tokfile" "$tag" --built-with "${built:-unknown}" || exit 3

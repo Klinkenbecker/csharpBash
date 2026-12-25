@@ -1,9 +1,9 @@
 # Project Context: Bash
 
-> ## RESUME HERE — 2026-12-24 (bash-8d). The block it replaces is in hg (PROJECT_CONTEXT at hg 1229) and DECISIONS.
-> **TRUE STATE:** PUBLISHED hg-1229 = C#Bash build 1219 (GitHub main = git f5620ef = hg 1229; release hg-1229, the installer built with InstallGen 0.6.2). DEPLOYED 1236 (bugs list 53: `wait` after `kill`, `pkill -0`; ~/.bash/bin and dist/; rollback *.rev1219), NOT published. Suite 375 (6 AOT-only); battery 221 of 237. README's table: the quiet 1219 run (2026-12-23). KNOWN_ISSUES: Open: none. Bugs list: empty (53, `wait` after `kill`, fixed in 1236).
+> ## RESUME HERE — 2026-12-25 (bash-8d). The block it replaces is in hg (PROJECT_CONTEXT at hg 1241) and DECISIONS.
+> **TRUE STATE:** PUBLISHED hg-1241 = C#Bash build 1236 (GitHub main = git 6ab502d = hg 1241; release hg-1241, the installer built with InstallGen 0.7.1). DEPLOYED 1249 (bugs list 54: waits ended by timeout, kill, Ctrl+C; ~/.bash/bin and dist/; rollback *.rev1236), NOT published. Suite 377 (6 AOT-only); battery 221 of 237. README's table: the quiet 1236 run (2026-12-25). KNOWN_ISSUES: Open: three. Bugs list: 58 (a job's output lost through a pipe or `$( )`: HIS question first, DECISIONS "BUG FIXED (bugs list 56)"), 55 (`cat` of a serial port wrote nothing; needs a port), 57 (`grep` of a device); none started (the next number is 59). AFTER EACH RELEASE release.sh starts the installer test itself (tools/installer-test.sh; built 2026-12-25, NOT pushed yet); ask him for the VM run.
 > **DONE since hg-1153 (DECISIONS has each, with his words; do NOT re-open):** the session's keeper REPLACED detached starts (ruled 2026-12-19, the first Bash call starts it tied to claude.exe; DEPLOYED 1189; the 2026-12-11 detached patches RETIRED, never apply); `read -t` on pipes (1180) and consoles (1191); `((` inside `$(( ))` (1184); Ctrl+C reaches scripts, INT traps run (bugs list 51, 1206); USING.md installed in ~/.bash with "For an AI assistant working in this shell" (1208; CLAUDE.md points at that heading by name: keep it; guy-d9 7de21b0); step 3: tools/publish-aot.sh replaced publish-aot.cmd (1218-1219); CRLF pushed back at its sources (his rulings 2026-12-19: ~/.gitconfig core.autocrlf=false, .editorconfig at F:/Koliada and E:/Claude, guy-d9's CRLF hook 0c2f23b, Koliada.NET LF on the console); the awk `$0` change DROPPED (KNOWN_LIMITATIONS documents it; awk-crlf-v1.patch unused: do NOT apply); the code-page warning's wording ruled final, `--keeper` internal; the `pipeline` ratio drop of 2026-12-19 explained (load sensitivity; PERFORMANCE note, pushed at hg-1203).
-> **AWAITING THE ARCHITECT (do NOT decide):** (0) THE INSTALLER TEST ON GITHUB (.github/workflows/installer.yml + tests/installer/published.sh): written, rehearsed, NOT pushed; he asked to see it before anything is pushed, and tools/publish.sh pushes every tracked file: get his go before the next publish (DECISIONS 2026-12-25). (1) older: a nightly publish ("still pondering"); the optimization hunt's batch A (DECISIONS "RECORD: the hot-path review's findings", his answer pending); a "Claude Code call" row in the benchmark.
+> **AWAITING THE ARCHITECT (do NOT decide):** (0a) THE LASTING INSTALLER TEST and 1249: built, shown to him; his go to try it from a temporary branch and publish. (0) HIS VM RUN of the hg-1241 installer on guy-windows10, Defender on (flagged = retract; tell installer-1f the result). (1) older: a nightly publish ("still pondering"); the optimization hunt's batch A (DECISIONS "RECORD: the hot-path review's findings", his answer pending); a "Claude Code call" row in the benchmark.
 > **INSTALLER:** both holds ENDED (installer-1f, 2026-12-24): E:/Claude/Installer/release/ (InstallGen 0.7.1) is safe to build with. **RULED (Installer DEC-122, his "yes"): BEFORE a release is published, its finished installer is downloaded in a browser on the VM guy-windows10 and run there by his hands with Defender on; flagged = it does not go out.** **FOR C#BASH, AMENDED by him the same day: publish first, as now; he then downloads the published installer on the VM and runs it; flagged = RETRACT the release (DECISIONS "RULED: publish first, test after, retract if flagged"). release.sh stays as it is; the report of each publish asks him for that run.** hg-1229 ran there with no alert (installer-1f's reading of his words). The 1219 slowdown of 2026-12-20 was that run's, not the build's: do NOT hunt it.
 > **Logged, not chased:** the older items in DECISIONS "RECORD: batten-down ..." (2026-12-04, 2026-12-07).
 > **SESSIONS:** this one is bash-8d. ~/.claude owner: guy-98. OWED: the Wombat session, when live: wsl's arguments released (hg-1086 on); `git commit -qm` handed on, `-q -m` served (DECISIONS "RECORD: DEPLOYED 1102").
@@ -762,13 +762,12 @@ are sourced through `Evaluator.SourceFile`; `-c`/scripts run via `Evaluator.RunS
       safe for external commands, races on internal state (documented).
 
 ## Signal handling
-- SIGINT (Ctrl+C) while a command runs sets `Evaluator._interrupted` from the REPL's
-  `Console.CancelKeyPress` handler (e.Cancel=true so the shell survives); loop/command
-  boundaries (`ExecScript`/`ExecFor`/`ExecWhile`) and `sleep` poll `CheckInterrupt()`
-  and throw `InterruptException` (exit 130). External children get the console's
-  CTRL_C_EVENT directly. During line editing the editor sets `TreatControlCAsInput`,
-  so Ctrl+C is a key (clear-line) there. Only the interactive REPL registers the
-  handler — scripts/-c keep default terminate-on-Ctrl+C. NEEDS interactive testing.
+- SIGINT (Ctrl+C) while a command runs sets `Evaluator._interrupted` from the `Console.CancelKeyPress` handler (e.Cancel=true,
+  so the shell survives), registered in every mode when the shell has a console at its start; loop/command boundaries
+  (`ExecScript`/`ExecFor`/`ExecWhile`) and `sleep` call `CheckInterrupt()`, which throws `InterruptException` (exit 130). A
+  builtin waiting in a read, or for room in a pipe, has the wait itself ended (`BlockedIo`). External children get the
+  console's CTRL_C_EVENT directly. During line editing the editor sets `TreatControlCAsInput`, so Ctrl+C is a key
+  (clear-line) there.
 - An INT trap (`trap '…' INT`), if set, runs in `CheckInterrupt()` instead of
   aborting; `trap '' INT` ignores Ctrl+C. EXIT trap runs once at every shell-exit
   path (`Evaluator.RunExitTrap`).

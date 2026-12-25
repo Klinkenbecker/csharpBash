@@ -11,7 +11,13 @@ Report a new issue, with the build, as a GitHub issue.
 
 ## Open: wrong answers, being worked on
 
-None.
+- **What a background job writes after its pipeline stage or `$( )` has ended is lost** (found 2026-12-25): `{ (sleep 1; echo late) &
+  echo now; } | cat` prints `now` alone, and so does `$( ... )`; bash's waits for the job and prints both. Until then: `wait` before
+  the closing brace or parenthesis.
+- **`cat` from a serial port wrote nothing** (reported 2026-12-25, seen once): `cat //./COM14 > file` with 512 bytes a second
+  arriving. Being looked into. Until then: read the port with a program of its own.
+- **`grep` of a device by name** (found 2026-12-25): `grep x //./pipe/name` says "Stream does not support seeking". Until then:
+  `cat //./pipe/name | grep x`.
 
 ## Requested, not built yet
 
@@ -29,6 +35,19 @@ the fixed list when it is built, or to KNOWN_LIMITATIONS, "Not available", if it
 - **`sort -g` and `-M` in-process** (asked for once, 2026-12-10), with their per-key forms (`-k2,2g`): today they go to
   the next `sort` on the fallback chain, which on a PATH holding an old Windows build of sort writes CRLF lines and
   checks less (it takes `-gM`). Until then: pipe through `tr -d '\r'`, or sort with awk.
+
+## Fixed in build 1254 (first released as hg-1255), since hg-1241 (build 1236)
+
+- **1254:** The output of a background job was lost when the loop, group or function that started it had its output in a file
+  and ended first (found 2026-12-25): `for i in 1 2; do (sleep 1; echo $i) & done > f; wait` left f empty. Jobs writing to one
+  file at once spoiled each other's lines. Each job now has its own handle on the file, and all write at its end.
+
+- **1249:** Ctrl+C did not stop a script that was waiting for the keyboard (found 2026-12-25; in builds 1219 and 1236): `read`
+  or `cat` in a script run in a console window waited on, and its INT trap did not run. It ends with 130, or the trap runs.
+- **1249:** `timeout` did not stop a built-in command that was waiting for input, or for room in a full pipe (reported 2026-12-25):
+  `sleep 60 | timeout 2 cat` took 60 s; `grep`, `sort`, `awk` and the other text commands alike, and a named pipe or a device
+  read by name. The wait itself is ended now, and so is that of a background job killed while it waits (status 143; it
+  went on until its input ended).
 
 ## Fixed in build 1236 (first released as hg-1241), since hg-1229 (build 1219)
 

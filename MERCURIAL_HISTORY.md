@@ -12,11 +12,25 @@ The full history is preserved two ways:
   hg update
   ```
 
-Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1242 changesets.
+Authored by `Guy <guy@koliada.com>`, co-authored by Claude (Anthropic). 1256 changesets.
 
 
 | rev | date | summary |
 |----:|------------|---------|
+| 1255 | 2026-12-25 | docs: the doc review for the publish of build 1254: the 2026-12-25 benchmark, KNOWN_ISSUES |
+| 1254 | 2026-12-25 | BUG FIXED (bugs list 56): a background job has its own handle on the file its output goes to; 58 logged (pipes and captures) |
+| 1253 | 2026-12-25 | RECORD: the finished installer test tried on GitHub: hg-1241 passes, the control fails |
+| 1252 | 2026-12-25 | tests/installer/results.md: hg-1241 passed (the trial of the finished test) |
+| 1251 | 2026-12-25 | The installer test records each run in tests/installer/results.md; release.sh names the InstallGen |
+| 1250 | 2026-12-25 | The lasting installer test: 38 checks, a run under a live Defender, started by release.sh (built, not pushed); RECORD: DEPLOYED 1249 |
+| 1249 | 2026-12-25 | BUG FIXED (bugs list 54): an interrupt ends a builtin's wait itself (timeout, kill, Ctrl+C at a console); bugs 56 and 57 logged |
+| 1248 | 2026-12-25 | RESULT: Defender at GitHub flags nothing of hg-1241; the Windows 11 ARM hang is not ours |
+| 1247 | 2026-12-25 | RECORD: bugs list 54 (timeout cannot stop a built-in blocked on input) and 55 (cat of a serial port) |
+| 1246 | 2026-12-25 | RECORD: Windows 11 ARM on GitHub hangs only with Defender changed and the installer run (4 of 8); open |
+| 1245 | 2026-12-25 | RULED: the GitHub workflow checks installers until the Installer project has its own repository; the Defender results so far |
+| 1244 | 2026-12-25 | RULED: PowerShell in our GitHub tests only facilitates the testing; neither user nor AI depends on it |
+| 1243 | 2026-12-25 | RULED: the Defender experiment is the installer's alone; C#Bash is never started through PowerShell |
+| 1242 | 2026-12-25 | RECORD: PUBLISHED hg-1241 (build 1236); the installer test passed on GitHub, its control failed as it must |
 | 1241 | 2026-12-25 | docs: the doc review for the publish of build 1236: the 2026-12-25 benchmark, KNOWN_ISSUES, the installer test named |
 | 1240 | 2026-12-25 | The published installer tested on GitHub's machines: workflow and script (rehearsed, not pushed) |
 | 1239 | 2026-12-25 | RECORD: kill -INT stays dropped; the reason corrected (the session's hidden console) |

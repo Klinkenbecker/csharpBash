@@ -1,0 +1,7 @@
+cat: rc=3
+INT trap ran
+read: rc=3
+INT trap ran
+plain: rc=130
+timed: rc=0
+cat: 124

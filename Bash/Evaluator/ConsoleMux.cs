@@ -61,7 +61,7 @@ public static class ConsoleMux
 		_realOut = Console.Out;
 		_realErr = Console.Error;
 		// a redirected stdin (a pipe, a file) gets LF-only lines by block scan; a console stays as is
-		_realIn  = Console.IsInputRedirected ? new LfReader(Console.OpenStandardInput()) { Handle = ChildLauncher.StdHandle(0) } : Console.In;
+		_realIn  = Console.IsInputRedirected ? new LfReader(new StdinStream()) { Handle = ChildLauncher.StdHandle(0) } : Console.In;
 		if (_realIn is LfReader) AppDomain.CurrentDomain.ProcessExit += (_, _) => GiveBackStdin();
 		var mo = new MuxWriter(false);
 		var me = new MuxWriter(true);
@@ -162,13 +162,17 @@ public static class ConsoleMux
 	private sealed class MuxReader : TextReader
 		{
 		private TextReader T => In;
-		public override int Peek() => T.Peek();
-		public override int Read() => T.Read();
-		public override int Read(char[] buffer, int index, int count) => T.Read(buffer, index, count);
+		// the console itself is read inside Windows: a wait there is ended through BlockedIo; a redirected stdin's own stream
+		// (StdinStream) does so itself
+		private static TResult Ask<TResult>(TextReader t, Func<TextReader, TResult> read) =>
+			ReferenceEquals(t, _realIn) && t is not LfReader ? BlockedIo.Read(t, read) : read(t);
+		public override int Peek() => Ask(T, static t => t.Peek());
+		public override int Read() => Ask(T, static t => t.Read());
+		public override int Read(char[] buffer, int index, int count) => Ask(T, t => t.Read(buffer, index, count));
 		public override int Read(Span<char> buffer) => T.Read(buffer);
 		public override int ReadBlock(char[] buffer, int index, int count) => T.ReadBlock(buffer, index, count);
-		public override string? ReadLine() => T.ReadLine();
-		public override string ReadToEnd() => T.ReadToEnd();
+		public override string? ReadLine() => Ask(T, static t => t.ReadLine());
+		public override string ReadToEnd() => Ask(T, static t => t.ReadToEnd());
 		}
 	}
 
@@ -297,7 +301,7 @@ public sealed class PipeBuffer
 		lock (_lock)
 			{
 			if (_readClosed) throw new BrokenPipeException();
-			while (_size >= _capacity && !_readClosed) Monitor.Wait(_lock);
+			if (_size >= _capacity && !_readClosed) BlockedIo.WaitOn(_lock, () => _size < _capacity || _readClosed);
 			if (_readClosed) throw new BrokenPipeException();
 			var copy = new byte[count];
 			Buffer.BlockCopy(buffer, offset, copy, 0, count);
@@ -312,7 +316,7 @@ public sealed class PipeBuffer
 		ConsoleMux.StopIfInterrupted();   // ends the reading builtin when its shell is interrupted (timeout, Ctrl+C)
 		lock (_lock)
 			{
-			while (_chunks.Count == 0 && !_writeClosed) Monitor.Wait(_lock);
+			if (_chunks.Count == 0 && !_writeClosed) BlockedIo.WaitOn(_lock, () => _chunks.Count > 0 || _writeClosed);
 			if (_chunks.Count == 0) return 0;
 			var head = _chunks.Peek();
 			int avail = head.Length - _readOffset;

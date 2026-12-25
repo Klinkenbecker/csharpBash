@@ -210,10 +210,13 @@ public static class ShellFile
 	[System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
 	private static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out ByHandleFileInformation info);
 
-	public static FileStream OpenRead(string path) => NotADirectory(path, () => new(path, FileMode.Open, FileAccess.Read, Share));
+	public static FileStream OpenRead(string path) => NotADirectory(path, () => DeviceStream.Is(path) ? new DeviceStream(path, Share) : new FileStream(path, FileMode.Open, FileAccess.Read, Share));
 
 	/// <summary>`&gt; file`: created, or truncated.</summary>
 	public static FileStream Create(string path) => NotADirectory(path, () => new(path, FileMode.Create, FileAccess.Write, Share));
+
+	/// <summary>A redirect's `&gt; file`: as <see cref="Create"/>, and a background job can share it.</summary>
+	public static FileStream CreateForRedirect(string path) => NotADirectory(path, () => new RedirectFile(path));
 
 	/// <summary>True when a directory on the way to <paramref name="path"/> is a file (bash's ENOTDIR).</summary>
 	public static bool ThroughAFile(string path)
@@ -253,6 +256,8 @@ public static class ShellFile
 	/// with; .NET names such a stream "[Unknown]", and a child's handle reopened by that name went to a new file.</summary>
 	public static string PathOf(FileStream fs) => s_paths.TryGetValue(fs, out var p) ? p : fs.Name;
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FileStream, string> s_paths = new();
+	/// <summary>A stream <see cref="Append"/> opened.</summary>
+	public static bool IsAppend(FileStream fs) => s_paths.TryGetValue(fs, out _);
 
 	public static byte[] ReadAllBytes(string path)
 		{
@@ -316,8 +321,8 @@ public static class ShellFile
 		"null" => Stream.Null,
 		"zero" => new ZeroStream(),
 		"random" => new RandomStream(),
-		"tty" => new FileStream(OpenTty("CONIN$", ChildLauncher.Access.Read), FileAccess.Read),
-		"fd:0" => Evaluator.CurrentRawStdin() ?? Console.OpenStandardInput(),
+		"tty" => new DeviceStream(OpenTty("CONIN$", ChildLauncher.Access.Read)),
+		"fd:0" => Evaluator.CurrentRawStdin() ?? new StdinStream(),
 		var fd => ShellEnvironment.Active?.FdStream?.Invoke(DeviceFd(path)) is { CanRead: true } s ? s
 		        : throw new IOException($"{path}: Bad file descriptor"),
 		};
